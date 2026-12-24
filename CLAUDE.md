@@ -8,7 +8,7 @@ People use this every day on computers, iPads and phones. This folder is the liv
 
 1. It must feel like an old kids' network site, not a modern app and not YouTube.
 2. Only use videos from official channels or rights holders. No fan uploads, and no downloading or restreaming.
-3. Never test many YouTube videos quickly (see "Testing videos").
+3. Don't play lots of YouTube videos to test them. Use `check.html` (see "Testing videos").
 4. Never remove a show for good. Move it to `removed-shows.json`.
 5. Ask before deploying, changing hosting, or making the site public.
 
@@ -20,7 +20,7 @@ People use this every day on computers, iPads and phones. This folder is the liv
 | `episodes.json` | Every episode on the channel, one per line |
 | `breaks.json` | Commercials (`"kind": "ad"`) and Sprout clips (`"kind": "sprout"`) |
 | `removed-shows.json` | Shows taken off after feedback. The site never loads it. |
-| `check.html` | Plays every video and lists the broken ones. Read the warning below first. |
+| `check.html` | Episode finder: finds, checks and adds episodes, and checks what is already on |
 | `CLAUDE.md` | This file. The web server serves it too, so keep personal details and secrets out. |
 
 External requests: the YouTube IFrame API and one Google Font (Grandstander).
@@ -46,7 +46,7 @@ If YouTube's script can't load, the site switches to demo mode and shows "Previe
 | Field | Needed | Meaning |
 |---|---|---|
 | `id` | yes, unless `parts` or `file` | YouTube video ID |
-| `show` | yes | Must match a key in `ICONS` exactly, or it won't appear under Shows |
+| `show` | yes | Spelled the same on every episode. Matches its key in `ICONS`; a show without one gets a star icon. |
 | `title` | yes | Plain title. Remove emojis, "FULL EPISODE" and channel names. |
 | `block` | yes | Part of the day (see "Schedule") |
 | `seconds` | yes | Real length. The schedule depends on it. |
@@ -63,12 +63,17 @@ If YouTube's script can't load, the site switches to demo mode and shows "Previe
 
 ### Add a show
 
-1. Find an official source, and check the uploader's name, not just the title.
-2. Check that it embeds, that `seconds` is right, and that there is no ad or logo burned into the picture. Look at a few frames.
-3. Add the episodes to `episodes.json`.
-4. In `index.html`, add the show to `ICONS` and add a matching `<symbol id="i-name" viewBox="0 0 48 48"><g class="ic">...</g></symbol>`.
-5. If it is in the `SOON` list ("Coming soon to Thicket"), take it out.
-6. Run the checks below.
+Open `check.html` through the web server:
+
+1. Paste playlist, video or channel links, or type a show's name.
+2. Look at the three pictures for each video. They are frames from inside it, so ads and logos in the corners show up there.
+3. Check the show's name, time of day and titles, then press Add ticked. Repeat for other shows.
+4. Download the new `episodes.json` and replace the old one.
+5. Run the data check below, look at `git diff`, and commit.
+
+The page joins short videos, splits long ones, tidies titles, skips anything already on, and marks shows that were removed. Channels Thicket already uses are ticked for you. Any other channel is marked as new, because a person has to decide whether it is official.
+
+To give the show its own icon, add it to `ICONS` in `index.html` with a matching `<symbol id="i-name" viewBox="0 0 48 48"><g class="ic">...</g></symbol>`. Shows that are on drop out of "Coming soon" (`SOON`) by themselves.
 
 Icons are simple objects, not characters from the show: thick brown outline, flat bright fills, one white shine line (`class="s"`). Match the existing ones.
 
@@ -95,7 +100,7 @@ for e in eps + old:
     assert e['block'] in blocks, n
     assert e['seconds'] > 100, n
     assert e.get('id') or e.get('file') or e.get('parts'), n
-    assert e['show'] in icons.replace("\\'", "'"), 'no icon: ' + n
+print('star icon only:', sorted({e['show'] for e in eps if e['show'] not in icons}) or 'none')
 both = {e['show'] for e in eps} & {e['show'] for e in old}
 assert not both, f'on the site and removed: {both}'
 print(len(eps), 'episodes,', len({e['show'] for e in eps}), 'shows,', round(sum(e['seconds'] for e in eps) / 3600), 'hours')
@@ -104,15 +109,22 @@ EOF
 
 ## Testing videos
 
-**YouTube blocks this network if you test too fast.** It has happened twice. About 75 videos in four minutes was enough, and videos were then refused for up to ten minutes for anyone on the same connection.
+**YouTube blocks this network if videos are played too fast.** It has happened twice. About 75 videos in four minutes was enough, and everything was then refused for up to ten minutes for anyone on the same connection.
 
-- Leave at least 7 seconds between videos, and use one player.
-- Stop after a few failures in a row, then try a video known to work.
-- **A rate limit looks exactly like a real block: both give error 150.** Never delete videos because of errors during a fast run.
-- Real error 150 or 101: the owner turned off embedding. Error 100: removed or private.
-- Error 5 usually means that browser can't play a protected video. It may still work for viewers.
+`check.html` avoids this by never playing anything:
 
-**Don't run `check.html` on the full list as it is.** It plays videos back to back, so it will hit the limit and then report good videos as broken. Add a pause between videos first, or test a short list. Its output also drops episodes that use `file`, so don't paste it over `episodes.json` without comparing.
+| Needed | How it gets it |
+|---|---|
+| Title and channel | YouTube's oEmbed lookup |
+| Length, and whether it can be embedded | `cueVideoById`, which loads a video's details without playing it. About 0.1 seconds each, with a 0.5 second gap (`GAP`). |
+| Ads and logos | YouTube's own still frames, `i.ytimg.com/vi/ID/hq1.jpg` to `hq3.jpg` |
+
+- **A rate limit looks exactly like a real block: both give error 150.** After four failures in a row the page tries a video that just worked. If that fails too, it stops, blames nothing, and offers Carry on. Keep that behaviour.
+- oEmbed answers normally even when embedding is blocked, so it can't be used to check that.
+- Playlists are read with a new player each time. A player asked for a second playlist answers with the one before it.
+- Without an API key, a playlist stops at 200 videos, and channel names (`@name`) and searching by name don't work.
+- With a YouTube Data API key it checks 50 videos per request. Google allows 100 searches a day and 10,000 units a day for the rest, and each lookup costs 1. The key is saved only in that browser. Never put it in a file here.
+- A video that passes can still fail for a viewer, for example in another country. The site skips to the next one.
 
 ## Schedule
 
@@ -201,6 +213,13 @@ Stickers, birthdays, language, volume and game progress are in `localStorage` un
 4. Check widths of 320, 390, 760, 1100 and 1440: nothing overflows and no labels overlap.
 5. Check both languages. Spanish text is longer.
 6. If the schedule code changed, check all six blocks and a night after midnight.
+
+## Git
+
+- Commit after each change, with a short message that says what changed for viewers.
+- `episodes.json` and `removed-shows.json` keep one episode per line, so diffs show exactly which episodes changed. Don't reformat them.
+- `videos/` is ignored. Disc rips must never be committed or pushed.
+- The web server also serves `.git`, so anyone who can open the site can read the history. Keep secrets out of commits, and leave `.git` behind when copying the site to a host.
 
 ## Hosting
 

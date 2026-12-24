@@ -1,83 +1,342 @@
 <!DOCTYPE html>
 <html lang="en">
 <meta charset="utf-8">
-<title>Episode check</title>
-<h1>Episode check</h1>
-<p>Plays each video muted for a moment, then records its length or its error. Keep this tab in front.</p>
-<button id="go" disabled>Start</button> <span id="status" role="status">Loading...</span>
-<div><div id="player"></div></div>
-<h2>Problems</h2>
+<meta name="viewport" content="width=device-width">
+<title>Thicket episode finder</title>
+<style>
+:root{color-scheme:light}
+body{font:16px/1.45 system-ui,sans-serif;max-width:1080px;margin:0 auto;padding:20px;background:#fbf7ea;color:#2a2350}
+h1{margin:0 0 4px}h2{margin:32px 0 6px}p{margin:6px 0}
+input,select,textarea,button{font:inherit;color:inherit;border:2px solid #b9ab86;border-radius:8px;padding:6px 10px;background:#fff}
+textarea{width:100%;box-sizing:border-box}
+button{background:#4a7f17;border-color:#35600d;color:#fff;font-weight:600;cursor:pointer}button:disabled{opacity:.5;cursor:default}
+button.plain{background:#fff;color:#35600d}
+:focus-visible{outline:3px solid #2f80c8;outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0}.bar label{display:grid;font-size:14px}
+#status{font-weight:600;min-height:1.5em}
+#rows{list-style:none;padding:0;margin:0}
+#rows li{display:grid;grid-template-columns:28px 366px 1fr;gap:12px;align-items:center;padding:8px;border-top:1px solid #d9cda9}
+#rows li.no{opacity:.6}
+#rows input[type=checkbox]{width:22px;height:22px}
+.pics{display:flex;gap:3px;padding:0;border:0;background:none}.pics img{width:120px;height:90px;object-fit:cover;background:#ddd;border-radius:4px}
+.pics.big{grid-column:1/-1;order:9}.pics.big img{width:33%;height:auto}
+.what input[type=text]{width:100%;box-sizing:border-box}.what small{display:block;margin-top:4px}.what input[type=number]{width:52px;padding:1px 4px}
+b.warn{color:#a3370f}
+#player,#lister{position:fixed;right:8px;bottom:8px;width:200px;height:113px;pointer-events:none;opacity:.35}
+@media(max-width:760px){#rows li{grid-template-columns:28px 1fr}.what{grid-column:1/-1}.pics img{width:30%;height:auto}}
+</style>
+
+<h1>Episode finder</h1>
+<p>Find a show, tick the episodes you want, and download a new <code>episodes.json</code>. Nothing on the channel changes until you replace the file.</p>
+
+<h2>1. Find</h2>
+<form id="find">
+  <label for="q">Paste YouTube links (videos, playlists or channels, one per line), or type a show's name</label>
+  <textarea id="q" rows="3"></textarea>
+  <div class="bar"><button id="go" disabled>Look up</button><button type="button" class="plain" id="stop" hidden>Stop</button><button type="button" class="plain" id="on" hidden>Carry on</button></div>
+</form>
+<p id="status" role="status">Loading...</p>
+
+<section id="pick" hidden>
+  <h2>2. Pick</h2>
+  <p>The three pictures come from inside each video. Click them to make them bigger, and look for ads or logos in the corners.</p>
+  <div id="channels"></div>
+  <div class="bar">
+    <label>Show <input id="show" list="shows" size="28"></label><datalist id="shows"></datalist>
+    <label>Time of day <select id="block"><option value="wake-up">6 am, Rise and Wiggle</option><option value="sunny">9 am, Sunny Side Porch</option><option value="make-and-build">12 pm, Make and Build</option><option value="explorers">3 pm, Creature Trail</option><option value="big-kid">5 pm, Treehouse Club</option><option value="good-night">6 pm, Lantern Time</option></select></label>
+    <label>Short videos <select id="join"><option value="1">One video per episode</option><option value="2">Join 2 per episode</option><option value="3">Join 3 per episode</option><option value="4">Join 4 per episode</option></select></label>
+    <label>When <select id="month"><option value="">All year</option><option value="12">Only in December</option><option value="10">Only in October</option></select></label>
+  </div>
+  <div class="bar"><button id="add">Add ticked</button><button class="plain" id="all">Tick all that work</button><button class="plain" id="none">Untick all</button></div>
+  <ul id="rows"></ul>
+</section>
+
+<section id="done" hidden>
+  <h2>3. Save</h2>
+  <p id="tally"></p>
+  <div class="bar"><button id="save">Download episodes.json</button><button class="plain" id="copy">Copy only the new lines</button></div>
+  <p>Then put the downloaded file in the Thicket TV folder in place of the old one.</p>
+</section>
+
+<h2>Check what's already on</h2>
+<p>Looks for videos that stopped working and lengths that are wrong.</p>
+<div class="bar"><button id="audit" disabled>Check the whole channel</button></div>
 <ul id="bad"></ul>
-<h2><label for="out">New episodes.json (working videos only)</label></h2>
-<textarea id="out" rows="15" cols="100" readonly></textarea>
+
+<h2>Go faster (optional)</h2>
+<p>With a free <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API key</a>, you can search by name here, use any channel link, and check 50 videos at once. The key stays in this browser.</p>
+<div class="bar"><label>API key <input id="key" type="password" autocomplete="off" size="42"></label></div>
+<div id="player"></div>
+
 <script>
-const $ = id => document.getElementById(id);
-let eps, player, settle, currentId;
+const $ = id => document.getElementById(id), wait = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`);
+const GAP = 500; // ms between videos without a key: YouTube refuses everything for about ten minutes if it is asked too fast
+// channels already used on Thicket, all run by the shows' owners or hosts
+const OFFICIAL = new Set('michelelepe carlyciarrocchitv veggietales fisherprice caillou pingu treehousedirect officialmaxruby disneykids muppetsstudio zoboomafoowildbrain jimhensoncompany pbskids wildbrainnursery yogabbagabbawildbrain lazytown barney scholastic-kids misterrogersneighborhood blueyofficialchannel disneyjr bobross_thejoyofpainting berenstainbearsofficial hensonfamilyhub octonauts themagicschoolbusofficial curiousgeorge kidzuko readingrainbowofficial sciencechannel disneychannelanimation webarebearsofficial stevenuniverse4066 doraofficial classicwiggles teletubbies thomasandfriends filmrisekids leapfrog boohbahwildbrain thebackyardigansofficial cliffordthebigreddogclassic frannysfeetwildbrain jayjaythejetplane_official scholasticclassic peepwgbh superwhy'.split(' '));
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem('finder-' + k)) ?? d; } catch { return d; } };
+const keep = (k, v) => { try { localStorage.setItem('finder-' + k, JSON.stringify(v)); } catch {} };
+read('channels', []).forEach(c => OFFICIAL.add(c));
 
-function finish(result) { if (settle) { const s = settle; settle = null; s(result); } }
+let lines = [], eps = [], gone = [], breaks = [], added = [], rows = [], player, stopped = false, again = null;
+const say = t => $('status').textContent = t;
+const idsOf = e => e.parts ? e.parts.map(p => p.id) : e.id ? [e.id] : [];
+const clock = s => s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '';
 
-const tested = {}; // several episodes can come from one long video: play each video once
-function test(id) {
-  return tested[id] ??= new Promise(resolve => {
-    const timer = setTimeout(() => finish({ error: 'timeout' }), 30000);
-    settle = r => { clearTimeout(timer); resolve(r); };
-    currentId = id;
-    player.loadVideoById(id);
+/* ---- asking YouTube ---- */
+async function api(what, q) {
+  const r = await fetch(`https://www.googleapis.com/youtube/v3/${what}?` + new URLSearchParams({...q, key: $('key').value.trim()})), j = await r.json();
+  if (!r.ok) throw Error('YouTube API: ' + j.error.message);
+  return j;
+}
+async function names(ids, each) { // title and channel, without the player
+  let k = 0;
+  await Promise.all([1, 2, 3, 4].map(async () => { while (k < ids.length) {
+    const id = ids[k++];
+    try { const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id)); each(id, r.ok ? await r.json() : null); } catch { each(id, null); }
+  } }));
+}
+function cue(id) { // the player loads a video's details without playing it: { seconds } or { error }
+  return new Promise(async done => {
+    player.failed = 0; player.cueVideoById(id);
+    for (let i = 0; i < 80; i++) {
+      await wait(60);
+      const d = player.getVideoData() || {}, s = Math.round(player.getDuration() || 0);
+      if (d.video_id === id && d.title && s) return done({seconds: s});
+      if (player.failed) return done({error: player.failed === 100 ? 'removed or private' : 'its owner blocks other sites'});
+    }
+    done({error: 'no answer'});
   });
 }
-
-async function run() {
-  $('go').disabled = true;
-  player.mute();
-  const good = [];
-  for (const [i, ep] of eps.entries()) {
-    $('status').textContent = `${i + 1} / ${eps.length}: ${ep.show || 'Break'} - ${ep.title}`;
-    if (ep.parts) { // a show made of short videos: keep the parts that play
-      const parts = [];
-      for (const p of ep.parts) {
-        const r = await test(p.id);
-        if (!r.error) { parts.push(p.start === undefined ? { ...p, seconds: r.seconds } : p); continue; }
-        const li = document.createElement('li');
-        li.textContent = `${ep.show} - ${p.title} (${p.id}): ${r.error}`;
-        $('bad').append(li);
+const seconds = d => { const m = /P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/.exec(d) || []; return (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0); };
+async function lengths(ids, each) { // calls each(id, {seconds} or {error}); returns the ids that were not checked
+  stopped = false;
+  if ($('key').value.trim()) {
+    for (let i = 0; i < ids.length && !stopped; i += 50) {
+      const some = ids.slice(i, i + 50), here = navigator.language.split('-')[1] || 'US', got = {};
+      for (const v of (await api('videos', {part: 'contentDetails,status', id: some.join(), maxResults: 50})).items) {
+        const c = v.contentDetails, r = c.regionRestriction || {};
+        got[v.id] = !v.status.embeddable ? {error: 'its owner blocks other sites'} : c.contentRating?.ytRating ? {error: 'age restricted'}
+          : r.blocked?.includes(here) || r.allowed && !r.allowed.includes(here) ? {error: 'not available in this country'} : {seconds: seconds(c.duration)};
       }
-      // only one of the seven daily songs plays each day, so count one
-      const daily = parts.filter(p => p.day !== undefined);
-      if (parts.length) good.push({ ...ep, parts, seconds: parts.filter(p => p.day === undefined).reduce((n, p) => n + p.seconds, daily[0]?.seconds || 0) });
-      continue;
+      some.forEach(id => each(id, got[id] || {error: 'removed or private'})); say(`Checked ${Math.min(i + 50, ids.length)} of ${ids.length}`);
     }
-    const r = await test(ep.id);
-    if (r.error) {
-      const li = document.createElement('li');
-      li.textContent = `${ep.show || 'Break'} - ${ep.title} (${ep.id}): ${r.error}`;
-      $('bad').append(li);
-    } else good.push({ ...ep, seconds: ep.start === undefined ? r.seconds : ep.seconds });
-    $('out').value = '[\n' + good.filter(e => e.show).map(e => JSON.stringify(e)).join(',\n') + '\n]\n';
+    return [];
   }
-  player.stopVideo();
-  $('status').textContent = `Done: ${good.length} of ${eps.length} play.`;
+  let good = idsOf(eps[0])[0], row = [];
+  for (let i = 0; i < ids.length; i++) {
+    if (stopped) return ids.slice(i - row.length);
+    say(`Checking ${i + 1} of ${ids.length}. About ${Math.ceil((ids.length - i) * .65 / 60)} min left.`);
+    const r = await cue(ids[i]);
+    if (r.error) { // hold it back until we know that YouTube is still answering
+      row.push([ids[i], r]);
+      if (row.length >= 4 || i === ids.length - 1) {
+        await wait(GAP);
+        if ((await cue(good)).error) { stopped = 'limit'; return ids.slice(i + 1 - row.length); }
+        row.forEach(x => each(...x)); row = [];
+      }
+    } else { row.forEach(x => each(...x)); row = []; good = ids[i]; each(ids[i], r); }
+    await wait(GAP);
+  }
+  return [];
 }
-
-function onYouTubeIframeAPIReady() {
-  player = new YT.Player('player', {
-    width: 640, height: 360,
-    playerVars: { controls: 0, rel: 0, playsinline: 1 },
-    events: {
-      onReady: async () => {
-        eps = [...await (await fetch('episodes.json')).json(), ...await (await fetch('breaks.json')).json()];
-        $('status').textContent = `${eps.length} videos ready.`;
-        $('go').disabled = false;
-      },
-      onStateChange: e => {
-        // the id check ignores late events from the previous video
-        const s = Math.round(player.getDuration());
-        if (e.data === YT.PlayerState.PLAYING && s && player.getVideoUrl().includes(currentId)) finish({ seconds: s });
-      },
-      onError: e => finish({ error: 'YouTube error ' + e.data })
-    }
+const LIMIT = 'YouTube is refusing everything for now, so the rest was not checked. Nothing is wrong with those videos. Wait ten minutes, then press Carry on.';
+async function playlist(id) {
+  const out = [];
+  if ($('key').value.trim()) {
+    let pageToken = '';
+    do { const j = await api('playlistItems', {part: 'contentDetails', playlistId: id, maxResults: 50, ...(pageToken && {pageToken})}); out.push(...j.items.map(i => i.contentDetails.videoId)); pageToken = j.nextPageToken; } while (pageToken && out.length < 1000);
+    return out;
+  }
+  return new Promise((ok, no) => { // a new player each time: an old one answers with the playlist before
+    const box = document.createElement('div'); box.id = 'lister'; document.body.append(box); let tries = 0;
+    const end = (f, v) => { clearInterval(timer); p.destroy(); $('lister')?.remove(); f(v); };
+    const p = new YT.Player(box, {playerVars: {controls: 0, listType: 'playlist', list: id}});
+    const timer = setInterval(() => {
+      const l = p.getPlaylist?.();
+      if (l?.length) end(ok, l.slice()); else if (++tries > 40) end(no, Error(`Could not open the playlist ${id}. It may be private or empty.`));
+    }, 250);
   });
 }
-$('go').onclick = run;
+async function idsFrom(text) { // links, IDs or a show's name to video IDs
+  const ids = [], key = $('key').value.trim();
+  for (const l of text.split('\n').map(s => s.trim()).filter(Boolean)) {
+    const list = /[?&]list=([\w-]+)/.exec(l), video = /(?:[?&]v=|youtu\.be\/|\/(?:shorts|embed|live)\/)([\w-]{11})/.exec(l), uc = /\/channel\/UC([\w-]{22})/.exec(l), at = /youtube\.com\/(@[^/?\s]+)/.exec(l);
+    if (list && !/^(RD|WL|LL)/.test(list[1])) ids.push(...await playlist(list[1]));
+    else if (video) ids.push(video[1]);
+    else if (uc) ids.push(...await playlist('UU' + uc[1]));
+    else if (at) {
+      if (!key) throw Error(`${at[1]} is a channel name, which needs an API key. Without one, open the channel's Playlists tab and paste a playlist link.`);
+      const c = (await api('channels', {part: 'contentDetails', forHandle: at[1]})).items?.[0]; if (!c) throw Error(`No channel called ${at[1]}.`);
+      ids.push(...await playlist(c.contentDetails.relatedPlaylists.uploads));
+    } else if (/^[\w-]{11}$/.test(l) && /[\d_-]|[a-z][A-Z]/.test(l)) ids.push(l);
+    else if (key) ids.push(...(await api('search', {part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: 50, q: l + ' full episode'})).items.map(i => i.id.videoId));
+    else {
+      say(''); $('status').innerHTML = `Without an API key, search on YouTube instead: <a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(l + ' full episodes')}">look for ${esc(l)}</a>, then paste the links here. A playlist link brings in the whole list.`;
+      return null;
+    }
+  }
+  return [...new Set(ids)];
+}
+
+/* ---- tidy titles ---- */
+const plain = s => s.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '');
+function tidy(title, show, channel) {
+  const drop = [show, channel, (channel || '').replace(/\s*-.*$/, '')].filter(Boolean).map(plain);
+  let t = title.replace(/[\p{Extended_Pictographic}\u200d\ufe0f\u20e3]/gu, '').replace(/#\w+|@\w+/g, '').replace(/[“”]/g, '"').replace(/’/g, "'");
+  const names = [show, show?.replace(/^The /, ''), show?.split("'s ")[0]].filter(Boolean).map(s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const bits = t.split(/\s*\|\s*/).map(b => {
+    b = b.replace(/\b(first |new )?full episodes?\b!?/gi, '').replace(/\bS(eason)?\s*\d+\s*,?\s*E(p(isode)?)?\.?\s*\d+\b/gi, '').replace(/[\s:,–-]*\b(ep(isode)?\.?\s*\d+|season \d+)\s*$/i, '');
+    b = b.replace(/^[\w' ]+ - \d+ - /, '');
+    for (const n of names) b = b.replace(new RegExp(`^\\s*${n}\\s*(\\d+\\s*)?([:–-]+\\s*(\\d+\\s*[:–-]+\\s*)?|"|$)`, 'i'), '');
+    return b.replace(/^[\s"!:,–-]+|[\s":,–-]+$/g, '').replace(/\s*\/\s*/g, ' / ').replace(/\s+/g, ' ');
+  }).filter(b => b && !drop.includes(plain(b)) && !/^(classic )?(wildbrain|compilation|kids (cartoons?|shows?|videos?)|cartoons? for (kids|children))$/i.test(b));
+  t = bits.sort((a, b) => b.length - a.length)[0] || title;
+  return t === t.toUpperCase() && /[A-Z]{4}/.test(t) ? t.toLowerCase().replace(/(^|[\s/"(-])([a-z])/g, (_, a, b) => a + b.toUpperCase()) : t;
+}
+
+/* ---- the list to pick from ---- */
+const works = r => r.seconds >= 60 && !r.error && !r.on;
+function guess() { // which show is this?
+  const all = plain(rows.map(r => r.title + ' ' + r.channel).join(' '));
+  return [...new Set([...eps, ...gone].map(e => e.show))].filter(s => all.includes(plain(s))).map(s => [all.split(plain(s)).length, s]).sort((a, b) => b[0] - a[0])[0]?.[1] || '';
+}
+function setShow(s) {
+  $('show').value = s; const e = [...eps].reverse().find(e => e.show === s) || gone.find(e => e.show === s); if (e) $('block').value = e.block;
+  rows.forEach(r => { if (!r.typed) r.name = tidy(r.title, s, r.channel); });
+}
+function draw() {
+  $('pick').hidden = !rows.length;
+  const news = [...new Map(rows.filter(r => r.handle && !OFFICIAL.has(r.handle)).map(r => [r.handle, r.channel]))];
+  $('channels').innerHTML = news.length ? `<p><b class="warn">New to Thicket.</b> Only use these if the show's real owner runs the channel, not a fan:</p>` + news.map(([h, c]) => `<p><a target="_blank" rel="noopener" href="https://www.youtube.com/${h.startsWith('uc') ? '' : '@'}${esc(h)}">${esc(c)}</a> <button class="plain" data-trust="${esc(h)}">It's the real one</button></p>`).join('') : '';
+  $('rows').innerHTML = rows.map((r, i) => `<li class="${r.on || r.error ? 'no' : ''}"><input type="checkbox" data-i="${i}" aria-label="Use ${esc(r.name)}" ${r.use ? 'checked' : ''} ${works(r) ? '' : 'disabled'}>
+    <button class="pics${r.big ? ' big' : ''}" data-big="${i}" aria-label="Bigger pictures">${[1, 2, 3].map(n => `<img loading="lazy" alt="" src="https://i.ytimg.com/vi/${r.id}/hq${n}.jpg">`).join('')}</button>
+    <div class="what"><input type="text" data-name="${i}" aria-label="Title" value="${esc(r.name)}"><small><a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=${r.id}">${clock(r.seconds) || 'open'}</a> · ${esc(r.channel || 'unknown channel')}${r.handle && !OFFICIAL.has(r.handle) ? ' <b class="warn">new channel</b>' : ''}${r.on ? ` · <b>${r.on}</b>` : ''}${r.error ? ` · <b class="warn">${r.error}</b>` : ''}${works(r) && r.seconds > 1800 ? ` · split into <input type="number" min="1" max="12" data-split="${i}" value="${r.split}" aria-label="Split into this many episodes">` : ''}</small></div></li>`).join('');
+}
+async function measure(ids) {
+  const byId = new Map(rows.map(r => [r.id, r]));
+  const left = await lengths(ids, (id, r) => { const row = byId.get(id); Object.assign(row, r); row.split = r.seconds > 2700 ? Math.round(r.seconds / 1440) : 1; row.use = works(row) && OFFICIAL.has(row.handle); });
+  const s = rows.filter(works).map(r => r.seconds).sort((a, b) => a - b), mid = s[s.length >> 1];
+  $('join').value = mid < 900 ? Math.min(4, Math.max(2, Math.round(1200 / mid))) : 1;
+  draw();
+  $('on').hidden = !left.length; again = () => measure(left);
+  say(stopped === 'limit' ? LIMIT : `${s.length} of ${rows.length} can be added.` + (left.length ? ` ${left.length} not checked yet.` : ''));
+}
+async function busy(job) {
+  ['go', 'audit', 'on', 'add'].forEach(b => $(b).disabled = true); $('stop').hidden = false;
+  try { await job(); } catch (e) { say(e.message); }
+  ['go', 'audit', 'on', 'add'].forEach(b => $(b).disabled = false); $('stop').hidden = true;
+}
+$('stop').onclick = () => stopped = true;
+$('on').onclick = () => { $('on').hidden = true; busy(again); };
+$('find').onsubmit = e => {
+  e.preventDefault();
+  busy(async () => {
+    $('on').hidden = true; say('Looking...'); const ids = await idsFrom($('q').value); if (!ids) return;
+    if (!ids.length) return say('No videos found there.');
+    const on = new Set([...eps, ...added].flatMap(idsOf)), off = new Set(gone.flatMap(idsOf));
+    rows = ids.map(id => ({id, title: id, name: id, channel: '', split: 1, on: on.has(id) ? 'already on' : off.has(id) ? 'removed earlier, see removed-shows.json' : ''}));
+    const byId = new Map(rows.map(r => [r.id, r]));
+    await names(ids, (id, j) => { if (j) Object.assign(byId.get(id), {title: j.title, channel: j.author_name.trim(), handle: j.author_url.split('/').pop().replace('@', '').toLowerCase()}); });
+    setShow(guess()); draw();
+    await measure(rows.filter(r => !r.on).map(r => r.id));
+  });
+};
+$('show').onchange = () => { setShow($('show').value.trim()); draw(); };
+$('rows').onclick = e => { const b = e.target.closest('[data-big]'); if (b) { rows[b.dataset.big].big ^= 1; b.classList.toggle('big'); } };
+$('rows').onchange = e => {
+  const d = e.target.dataset;
+  if (d.i) rows[d.i].use = e.target.checked;
+  if (d.name) Object.assign(rows[d.name], {name: e.target.value.trim(), typed: true});
+  if (d.split) rows[d.split].split = Math.max(1, +e.target.value || 1);
+};
+$('channels').onclick = e => {
+  const h = e.target.dataset.trust; if (!h) return;
+  OFFICIAL.add(h); keep('channels', [...read('channels', []), h]); rows.forEach(r => { if (r.handle === h) r.use = works(r); }); draw();
+};
+$('all').onclick = () => { rows.forEach(r => r.use = works(r)); draw(); };
+$('none').onclick = () => { rows.forEach(r => r.use = false); draw(); };
+
+/* ---- turning videos into episodes ---- */
+function episodes(list, show, block, join, month) {
+  const ep = (id, title, rest) => ({...(id && {id}), show, title, block, ...(month && {month}), ...rest}), out = [];
+  if (join > 1) for (let i = 0; i < list.length; i += join) {
+    const p = list.slice(i, i + join);
+    if (p.length === 1) out.push(ep(p[0].id, p[0].name, {seconds: p[0].seconds}));
+    else out.push(ep(0, `${p[0].name} / ${p[1].name}` + (p.length > 2 ? ' and more' : ''), {seconds: p.reduce((n, x) => n + x.seconds, 0), parts: p.map(x => ({id: x.id, title: x.name, seconds: x.seconds}))}));
+  } else for (const r of list) {
+    const n = r.split, s = Math.floor(r.seconds / n);
+    if (n === 1) out.push(ep(r.id, r.name, {seconds: r.seconds}));
+    else for (let k = 0; k < n; k++) out.push(ep(r.id, `${r.name}, part ${k + 1}`, {seconds: s, start: k * s}));
+  }
+  return out;
+}
+const line = e => JSON.stringify(e, null, 1).replace(/([[{])\n\s*/g, '$1').replace(/\n\s*([\]}])/g, '$1').replace(/\n\s*/g, ' '); // one episode per line, spaced like the rest of the file
+const file = l => '[\n' + l.join(',\n') + '\n]\n';
+$('add').onclick = () => {
+  const show = $('show').value.trim(), list = rows.filter(r => r.use && works(r));
+  if (!show) { say('Type the name of the show first.'); return $('show').focus(); }
+  if (!list.length) return say('Tick at least one episode first.');
+  const odd = list.find(r => !r.name); if (odd) return say('One of the ticked episodes has no title.');
+  const more = episodes(list, show, $('block').value, +$('join').value, +$('month').value || 0);
+  added.push(...more); list.forEach(r => { r.on = 'added'; r.use = false; }); draw(); shown();
+  say(`Added ${more.length} episodes of ${show}. Look up another show, or save below.` + (gone.some(e => e.show === show) ? ' Note: this show is also in removed-shows.json.' : ''));
+};
+function shown() {
+  $('done').hidden = !added.length && !fixed; const c = {}; added.forEach(e => c[e.show] = (c[e.show] || 0) + 1);
+  $('tally').textContent = [Object.entries(c).map(([s, n]) => `${n} new for ${s}`).join(', '), fixed].filter(Boolean).join('. ') + '.';
+}
+$('save').onclick = () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([file([...lines, ...added.map(line)])], {type: 'application/json'})); a.download = 'episodes.json'; a.click();
+};
+$('copy').onclick = () => navigator.clipboard.writeText(added.map(line).join(',\n')).then(() => say('Copied. Paste them before the last ] in episodes.json, with a comma after the line above.'), () => say('The browser did not allow copying. Use Download instead.'));
+
+/* ---- checking what is on ---- */
+let fixed = '';
+$('audit').onclick = () => {
+  const found = {}, all = [...new Set([...eps, ...breaks].flatMap(idsOf))]; $('bad').innerHTML = '';
+  const run = async ids => {
+    const left = await lengths(ids, (id, r) => found[id] = r);
+    $('on').hidden = !left.length; again = () => run(left);
+    if (left.length) return say(stopped === 'limit' ? LIMIT : `Stopped. ${left.length} not checked yet.`);
+    report(found);
+  };
+  busy(() => run(all));
+};
+function report(found) {
+  const out = [], next = []; let cut = 0, len = 0;
+  eps.forEach((e, i) => {
+    const wrong = v => v.start === undefined && found[v.id]?.seconds && Math.abs(found[v.id].seconds - v.seconds) > 3, dead = v => v.id && found[v.id]?.error;
+    const vs = e.parts || [e], bad = vs.filter(dead), off = vs.filter(wrong);
+    bad.forEach(v => out.push(`${e.show}, ${v.title}: ${found[v.id].error}`)); off.forEach(v => out.push(`${e.show}, ${v.title}: ${clock(v.seconds)} should be ${clock(found[v.id].seconds)}`));
+    if (!bad.length && !off.length) return next.push(lines[i]);
+    cut += bad.length; len += off.length; if (bad.length === vs.length) return;
+    const fix = v => wrong(v) ? {...v, seconds: found[v.id].seconds} : v;
+    if (!e.parts) return next.push(line(fix(e)));
+    const parts = e.parts.filter(p => !dead(p)).map(fix), day = parts.find(p => p.day !== undefined); // only one of the seven daily songs plays each day
+    next.push(line({...e, seconds: parts.filter(p => p.day === undefined).reduce((n, p) => n + p.seconds, day?.seconds || 0), parts}));
+  });
+  breaks.filter(b => found[b.id]?.error).forEach(b => out.push(`breaks.json, ${b.title}: ${found[b.id].error} (take this one out by hand)`));
+  $('bad').innerHTML = out.map(t => `<li>${esc(t)}</li>`).join('');
+  if (cut || len) { lines = next; eps = next.map(l => JSON.parse(l)); fixed = `${cut} broken videos taken out, ${len} lengths corrected`; shown(); }
+  say(out.length ? `Checked everything. ${out.length} problems, listed at the bottom.` + (cut || len ? ' The download in step 3 has them fixed.' : '') : 'Checked everything. No problems.');
+}
+
+/* ---- start ---- */
+$('key').value = read('key', ''); $('key').onchange = () => keep('key', $('key').value.trim());
+const get = f => fetch(f, {cache: 'no-store'}).then(r => { if (!r.ok) throw Error(f); return r.text(); });
+let filesReady = Promise.all([get('episodes.json'), get('removed-shows.json').catch(() => '[]'), get('breaks.json')]).then(([a, b, c]) => {
+  eps = JSON.parse(a); gone = JSON.parse(b); breaks = JSON.parse(c);
+  const l = a.trim().split('\n').slice(1, -1).map(s => s.trim().replace(/,$/, '')); // keep the file's own lines, so git shows only what changed
+  let same = l.length === eps.length; if (same) try { same = l.every((s, i) => JSON.stringify(JSON.parse(s)) === JSON.stringify(eps[i])); } catch { same = false; }
+  lines = same ? l : eps.map(line);
+  $('shows').innerHTML = [...new Set(eps.map(e => e.show))].sort().map(s => `<option value="${esc(s)}">`).join('');
+});
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player('player', {playerVars: {controls: 0}, events: {
+    onReady: () => filesReady.then(() => { player.mute(); $('go').disabled = $('audit').disabled = false; say(`Ready. ${eps.length} episodes on the channel now.`); }, e => say(`${e.message} did not load. Open this page from the web server.`)),
+    onError: e => player.failed = e.data}});
+}
+const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => say('YouTube did not load. Check the internet connection.'); document.head.append(s);
 </script>
-<script src="https://www.youtube.com/iframe_api"></script>
 </html>
