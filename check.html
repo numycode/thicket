@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Episode check</title>
+<h1>Episode check</h1>
+<p>Plays each video muted for a moment, then records its length or its error. Keep this tab in front.</p>
+<button id="go" disabled>Start</button> <span id="status" role="status">Loading...</span>
+<div><div id="player"></div></div>
+<h2>Problems</h2>
+<ul id="bad"></ul>
+<h2><label for="out">New episodes.json (working videos only)</label></h2>
+<textarea id="out" rows="15" cols="100" readonly></textarea>
+<script>
+const $ = id => document.getElementById(id);
+let eps, player, settle, currentId;
+
+function finish(result) { if (settle) { const s = settle; settle = null; s(result); } }
+
+const tested = {}; // several episodes can come from one long video: play each video once
+function test(id) {
+  return tested[id] ??= new Promise(resolve => {
+    const timer = setTimeout(() => finish({ error: 'timeout' }), 30000);
+    settle = r => { clearTimeout(timer); resolve(r); };
+    currentId = id;
+    player.loadVideoById(id);
+  });
+}
+
+async function run() {
+  $('go').disabled = true;
+  player.mute();
+  const good = [];
+  for (const [i, ep] of eps.entries()) {
+    $('status').textContent = `${i + 1} / ${eps.length}: ${ep.show || 'Break'} - ${ep.title}`;
+    if (ep.parts) { // a show made of short videos: keep the parts that play
+      const parts = [];
+      for (const p of ep.parts) {
+        const r = await test(p.id);
+        if (!r.error) { parts.push(p.start === undefined ? { ...p, seconds: r.seconds } : p); continue; }
+        const li = document.createElement('li');
+        li.textContent = `${ep.show} - ${p.title} (${p.id}): ${r.error}`;
+        $('bad').append(li);
+      }
+      // only one of the seven daily songs plays each day, so count one
+      const daily = parts.filter(p => p.day !== undefined);
+      if (parts.length) good.push({ ...ep, parts, seconds: parts.filter(p => p.day === undefined).reduce((n, p) => n + p.seconds, daily[0]?.seconds || 0) });
+      continue;
+    }
+    const r = await test(ep.id);
+    if (r.error) {
+      const li = document.createElement('li');
+      li.textContent = `${ep.show || 'Break'} - ${ep.title} (${ep.id}): ${r.error}`;
+      $('bad').append(li);
+    } else good.push({ ...ep, seconds: ep.start === undefined ? r.seconds : ep.seconds });
+    $('out').value = '[\n' + good.filter(e => e.show).map(e => JSON.stringify(e)).join(',\n') + '\n]\n';
+  }
+  player.stopVideo();
+  $('status').textContent = `Done: ${good.length} of ${eps.length} play.`;
+}
+
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player('player', {
+    width: 640, height: 360,
+    playerVars: { controls: 0, rel: 0, playsinline: 1 },
+    events: {
+      onReady: async () => {
+        eps = [...await (await fetch('episodes.json')).json(), ...await (await fetch('breaks.json')).json()];
+        $('status').textContent = `${eps.length} videos ready.`;
+        $('go').disabled = false;
+      },
+      onStateChange: e => {
+        // the id check ignores late events from the previous video
+        const s = Math.round(player.getDuration());
+        if (e.data === YT.PlayerState.PLAYING && s && player.getVideoUrl().includes(currentId)) finish({ seconds: s });
+      },
+      onError: e => finish({ error: 'YouTube error ' + e.data })
+    }
+  });
+}
+$('go').onclick = run;
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+</html>
