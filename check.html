@@ -81,6 +81,7 @@ read('channels', []).forEach(c => OFFICIAL.add(c));
 let lines = [], eps = [], gone = [], breaks = [], added = [], rows = [], player, stopped = false, again = null;
 const say = t => $('status').textContent = t;
 const idsOf = e => e.parts ? e.parts.map(p => p.id) : e.id ? [e.id] : [];
+const many = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
 const clock = s => s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '';
 
 /* ---- asking YouTube ---- */
@@ -282,7 +283,7 @@ $('add').onclick = () => {
   const odd = list.find(r => !r.name); if (odd) return say('One of the ticked episodes has no title.');
   const more = episodes(list, show, $('block').value, +$('join').value, +$('month').value || 0);
   added.push(...more); list.forEach(r => { r.on = 'added'; r.use = false; }); draw(); shown();
-  say(`Added ${more.length} episodes of ${show}. Look up another show, or save below.` + (gone.some(e => e.show === show) ? ' Note: this show is also in removed-shows.json.' : ''));
+  say(`Added ${many(more.length, 'episode')} of ${show}. Look up another show, or save below.` + (gone.some(e => e.show === show) ? ' Note: this show is also in removed-shows.json.' : ''));
 };
 function shown() {
   $('done').hidden = !added.length && !fixed; const c = {}; added.forEach(e => c[e.show] = (c[e.show] || 0) + 1);
@@ -321,8 +322,8 @@ function report(found) {
   });
   breaks.filter(b => found[b.id]?.error).forEach(b => out.push(`breaks.json, ${b.title}: ${found[b.id].error} (${[GONE, BLOCKED].includes(found[b.id].error) ? 'take this one out' : 'try it'} by hand)`));
   $('bad').innerHTML = out.map(t => `<li>${esc(t)}</li>`).join('');
-  if (cut || len) { lines = next; eps = next.map(l => JSON.parse(l)); fixed = `${cut} broken videos taken out, ${len} lengths corrected`; shown(); }
-  say(out.length ? `Checked everything. ${out.length} problems, listed at the bottom.` + (cut || len ? ' The download in step 3 has the fixes.' : '') : 'Checked everything. No problems.');
+  if (cut || len) { lines = next; eps = next.map(l => JSON.parse(l)); fixed = `${many(cut, 'broken video')} taken out, ${many(len, 'length')} corrected`; shown(); }
+  say(out.length ? `Checked everything. ${many(out.length, 'problem')}, listed at the bottom.` + (cut || len ? ' The download in step 3 has the fixes.' : '') : 'Checked everything. No problems.');
 }
 
 /* ---- start ---- */
@@ -337,7 +338,7 @@ let filesReady = Promise.all([get('episodes.json'), get('removed-shows.json').ca
 });
 function onYouTubeIframeAPIReady() {
   player = new YT.Player('player', {playerVars: {controls: 0}, events: {
-    onReady: () => filesReady.then(() => { player.mute(); $('go').disabled = $('audit').disabled = false; say(`Ready. ${eps.length} episodes on the channel now.`); }, e => say(`${e.message} did not load. Open this page from the web server.`)),
+    onReady: () => filesReady.then(() => { player.mute(); $('go').disabled = $('audit').disabled = false; say(`Ready. ${many(eps.length, 'episode')} on the channel now.`); }, e => say(`${e.message} did not load. Open this page from the web server.`)),
     onError: e => player.failed = e.data}});
 }
 const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => say('YouTube did not load. Check the internet connection.'); document.head.append(s);
