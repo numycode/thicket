@@ -27,6 +27,7 @@ Background for anyone working on the code: how it got here, why things are the w
 |---|---|
 | YouTube embeds instead of downloaded files | Streaming tools like yt-dlp were considered and turned down. Embeds from official channels need no storage and don't copy anything. |
 | No backend, no build | A few static files run anywhere, and there is nothing to maintain. |
+| One exception: `feedback.py` | Notes from viewers have to be saved somewhere. The owner chose their own server over Web3Forms and Formspree, which would store viewers' notes with an outside company. |
 | Schedule worked out from the clock | Every device shows the same thing with no server. |
 | A hash orders the shows each day | It varies daily but still agrees across devices. |
 | Commercials count as a fixed 170 seconds (`ADS`) | Their real length varies, so the schedule uses an average and `live()` corrects small drift. |
