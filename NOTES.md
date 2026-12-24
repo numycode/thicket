@@ -70,9 +70,12 @@ grep -n '/\* ----' index.html
 
 **Finder**
 - `cuePlaylist` on an existing player returns the previous playlist. This returned the wrong shows until each lookup got a new player.
+- Only "removed" and "embedding is off" take an episode out of the full check's download. A slow answer, error 5 or a country block is listed and left in, because the video may be fine.
 - `cueVideoById` gives no title when embedding is blocked. That is how blocked videos are spotted.
 
 **Page**
+- Browsers may keep using an old `episodes.json` for days, even after a reload, so the page loads it with `cache: 'no-cache'`.
+- The page can stay open for weeks. Anything that depends on the date belongs in `season()`, or is worked out when it is shown.
 - Two controls side by side can cover each other's tap area. Check with `document.elementFromPoint` at phone widths.
 - iPhones can't make a page full screen, so Big TV uses a CSS version (`fill()`).
 - Phones stop everything when locked. `back()` rejoins the schedule after a minute away.
@@ -113,7 +116,7 @@ npm install --no-save playwright && npx playwright install chromium   # first ti
 node test.js
 ```
 
-It turns the TV on, pauses and plays, walks two weeks of schedule to see that every show comes up, checks for sideways overflow at the five screen widths, and fails on any page error. Two traps it works around:
+It turns the TV on, pauses and plays, presses Live, walks two weeks of schedule to see that every show comes up, checks for sideways overflow at the five screen widths, moves the clock into other months, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
 
 - The page clips anything too wide, so `scrollWidth` looks fine even when something sticks out. The test turns the clipping off before measuring.
 - Playwright's fake clock swallows errors thrown inside timers, so the test reports those itself.

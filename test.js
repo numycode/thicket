@@ -10,6 +10,12 @@ const MOCK = `window.YT = {PlayerState: {ENDED: 0, PLAYING: 1, PAUSED: 2}, Playe
     playVideo: () => set(1), pauseVideo: () => set(2), stopVideo: () => st = 5, getPlayerState: () => st, getCurrentTime: () => 100, getDuration: () => 1500,
     mute() {}, unMute() {}, setVolume() {}, getOption: () => [], setOption() {}, destroy() {}});
   setTimeout(() => o.events.onReady({}), 10); }}; onYouTubeIframeAPIReady();`;
+// For check.html. Each video answers in its own way: a length in seconds, an error number, or nothing at all.
+const FINDER_MOCK = `window.YT = {Player: function (id, o) {
+  const answers = {good: 200, long: 300, gone: -100, blocked: -150, odd: -5, silent: 0}; let v;
+  Object.assign(this, {mute() {}, cueVideoById: x => { v = x; if (answers[x] < 0) setTimeout(() => o.events.onError({data: -answers[x]}), 10); },
+    getVideoData: () => answers[v] > 0 ? {video_id: v, title: v} : {}, getDuration: () => answers[v] > 0 ? answers[v] : 0});
+  setTimeout(() => o.events.onReady({}), 10); }}; onYouTubeIframeAPIReady();`;
 
 (async () => {
   const browser = await chromium.launch();
@@ -49,6 +55,22 @@ const MOCK = `window.YT = {PlayerState: {ENDED: 0, PLAYING: 1, PAUSED: 2}, Playe
     await page.clock.runFor(500);
     assert.deepEqual(await state(), ['show', 1], 'playing again should go back to the show');
 
+    // Four minutes into a show, Live joins it there instead of starting it again.
+    const late = await page.evaluate(() => { let t = Date.now(); while (Math.floor(onAt(new Date(t)).offset) !== 240) t += 1000; return t; });
+    await page.clock.setSystemTime(late);
+    await page.evaluate(() => air(eps[0], 0, { show: eps[0].show }));
+    await page.click('#live');
+    assert.equal(Math.floor(await page.evaluate('at')), 240, 'Live should join the show where it is now');
+
+    // The clip between two ads can't be paused, and an ad before your own video can.
+    await page.evaluate(() => commercials({ ...eps[0], file: 'videos/x.mp4' }, { block: BLOCKS[1], live: true }));
+    await page.clock.runFor(4600);
+    await page.click('#play');
+    await page.click('#play');
+    assert.ok(await page.evaluate("!$('ytbox').hidden"), 'the ad should come back after a pause');
+    for (let i = 0; i < 3; i++) { await page.evaluate('set(0)'); await page.clock.runFor(100); }
+    assert.ok(await page.evaluate("$('ident').innerHTML && $('play').disabled"), 'nothing to pause between ads');
+
     // Two weeks of schedule: every show should come up.
     const missing = await page.evaluate(() => {
       const on = new Set();
@@ -71,6 +93,42 @@ const MOCK = `window.YT = {PlayerState: {ENDED: 0, PLAYING: 1, PAUSED: 2}, Playe
       assert.ok(wide <= width + 2, // the menu strip sticks out 2px on purpose
         `the page is ${wide} wide on a ${width} screen`);
     }
+
+    // A page left open follows the months. 29 February birthdays move to the 28th.
+    const on = async day => { await page.clock.setSystemTime(day); return page.evaluate(() => { paint(); return [xmas(), eps.some(e => e.month === 12), !!document.querySelector('.snow')]; }); };
+    assert.deepEqual(await on('2026-12-20T17:00:00Z'), [true, true, true], 'Christmas in December');
+    assert.deepEqual(await on('2027-01-01T17:00:00Z'), [false, false, false], 'no Christmas in January');
+    await on('2027-02-28T17:00:00Z');
+    assert.equal(await page.evaluate("bdays = [{name: 'Leap', m: 1, d: 29}], today().length"), 1);
+
+    await page.evaluate("open('match')");
+    await page.reload();
+    await page.waitForFunction("eps.length && $('deck').children.length"); // the last game played opens with its cards
+
+    // The finder only takes out videos that are really gone, and splits long videos instead of joining them.
+    const finder = await browser.newPage();
+    finder.on('pageerror', e => errors.push(String(e)));
+    const list = ['good', 'long', 'gone', 'good', 'blocked', 'good', 'odd', 'good', 'silent', 'good'].map((id, i) => ({ id, show: 'Show', title: `${id} ${i}`, block: 'sunny', seconds: 200 }));
+    await finder.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.pathname === '/iframe_api') return route.fulfill({ body: FINDER_MOCK, contentType: 'text/javascript' });
+      if (url.pathname === '/episodes.json') return route.fulfill({ json: list });
+      if (url.pathname === '/breaks.json') return route.fulfill({ json: [] });
+      if (url.origin === SITE) return route.fulfill({ path: path.join(__dirname, url.pathname) });
+      return route.abort();
+    });
+    await finder.clock.install();
+    await finder.goto(`${SITE}/check.html`);
+    await finder.waitForFunction("eps.length");
+    await finder.clock.runFor(100);
+    await finder.click('#audit');
+    await finder.clock.runFor(30000);
+    assert.match(await finder.textContent('#status'), /^Checked everything/);
+    const kept = await finder.evaluate('lines.map(l => JSON.parse(l))');
+    assert.deepEqual(kept.map(e => e.id), list.map(e => e.id).filter(id => id !== 'gone' && id !== 'blocked'), 'episodes left after a check');
+    assert.equal(kept.find(e => e.id === 'long').seconds, 300, 'a wrong length should be corrected');
+    assert.deepEqual(await finder.evaluate(() => episodes([['a', 600, 1], ['b', 3600, 3], ['c', 600, 1]].map(([id, seconds, split]) => ({ id, name: id, seconds, split })), 'Show', 'sunny', 2, 0).map(e => e.seconds)), [1200, 1200, 1200, 1200]);
+
     assert.deepEqual(errors, [], 'errors on the page');
     console.log('all good');
   } finally {

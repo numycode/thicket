@@ -56,7 +56,6 @@ button{color:inherit;cursor:pointer}
     <g fill="#a5d64c" stroke="#4a7f17" stroke-width="2.5"><path d="M50 78Q80 74 92 100 62 112 50 78z"/><path d="M92 58Q122 48 142 70 114 88 92 58z"/></g>
   </symbol>
   <symbol id="i-tv" viewBox="0 0 48 48"><g class="ic"><path d="M17 5l7 8 7-8" fill="none"/><rect x="5" y="13" width="38" height="29" rx="7" fill="#e8772e"/><rect x="10" y="18" width="22" height="19" rx="4" fill="#9adcf0"/><circle cx="37.500" cy="22" r="1.800" fill="#fff"/><circle cx="37.500" cy="29" r="1.800" fill="#fff"/><path class="s" d="M14 25l5-4"/></g></symbol>
-  <symbol id="i-calendar" viewBox="0 0 48 48"><g class="ic"><rect x="6" y="9" width="36" height="33" rx="5" fill="#fff"/><path d="M6 19v-5q0-5 5-5h26q5 0 5 5v5z" fill="#e2503f"/><path d="M15 5v8M33 5v8" fill="none"/><path d="M14 27h4M22 27h4M30 27h4M14 34h4M22 34h4" fill="none"/></g></symbol>
   <symbol id="i-star" viewBox="0 0 48 48"><g class="ic"><path d="M24 4l6 13 14 2-10 10 2.500 14L24 36.500 11.500 43 14 29 4 19l14-2z" fill="#ffc72e"/><path class="s" d="M17 22l5-1"/></g></symbol>
   <symbol id="i-blocks" viewBox="0 0 48 48"><g class="ic"><rect x="15" y="5" width="18" height="18" rx="3" fill="#ffc72e"/><rect x="5" y="24" width="18" height="18" rx="3" fill="#e2503f"/><rect x="25" y="24" width="18" height="18" rx="3" fill="#4a9fe0"/><path d="M21 14h6M14 29v8M10 33h8M31 33a3 3 0 1 0 6 0 3 3 0 1 0-6 0" fill="none" stroke="#fff"/></g></symbol>
   <symbol id="i-cake" viewBox="0 0 48 48"><g class="ic"><path d="M24 4q5 5 0 8-5-3 0-8z" fill="#ffc72e"/><path d="M22 13h4v8h-4z" fill="#4a9fe0"/><path d="M7 42V26q0-5 5-5h24q5 0 5 5v16z" fill="#f7a8c2"/><path d="M7 29v-3q0-5 5-5h24q5 0 5 5v3q-4 6-8.500 0-4 6-8.500 0-4 6-8.500 0-4.500 6-8.500 0z" fill="#fff"/></g></symbol>
@@ -663,7 +662,7 @@ const GUESS = 1380;    // used until an episode's real length is known
 const LINES = ['Stretch up tall like a tree!','Can you hoot like an owl?','Time to get a glass of water.','Wiggle your toes. All ten?','Say hello to someone nearby.','Bramble found a very good stick.','What is brown and sticky? A stick!','Take one big, slow breath.','What do you call a sleepy tree? A slumber yard!','Somebody out there is glad you are here.','Can you find something green?','Bramble counted nine acorns. Then ate one.','Do a tiny dance. Nobody is looking.'];
 let out, gliding, gain = 1, leaving = 0;
 let playing = false, silent = false, heardAt = 0, onScreen = null, held, stuck; // the video itself
-let eps = [], clips = [], queue = [], yt = null, demo = false, mode = 'off', cur = null, at = 0, timer, fails = 0, line = Math.floor(Math.random() * 13), napAt = 0, resolvePlayer;
+let all = [], month, eps = [], clips = [], queue = [], yt = null, demo = false, mode = 'off', cur = null, at = 0, timer, fails = 0, line = Math.floor(Math.random() * 13), napAt = 0, resolvePlayer;
 const player = new Promise(r => resolvePlayer = r);
 
 /* ---- kept in this browser only ---- */
@@ -673,7 +672,7 @@ function save(k, v) { try { localStorage.setItem('thicket-' + k, JSON.stringify(
 /* ---- birthdays ---- */
 let bdays = load('birthdays', []);
 const MONTHS = Array.from({length: 12}, (_, i) => new Date(2024, i, 1).toLocaleString('en', {month: 'long'}));
-const today = () => { const d = new Date(); return bdays.filter(b => b.m === d.getMonth() && b.d === d.getDate()); };
+const today = () => { const d = new Date(), last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return bdays.filter(b => b.m === d.getMonth() && Math.min(b.d, last) === d.getDate()); }; // 29 February counts as the 28th in other years
 function drawCards() {
   $('cards').innerHTML = bdays.map((b, i) => `<li>${icon('cake')}<b class="t">${esc(b.name)}</b>${MONTHS[b.m]} ${b.d}<br><button data-gone="${i}" aria-label="Remove ${esc(b.name)}'s card">Remove</button></li>`).join('');
 }
@@ -788,13 +787,17 @@ function label() {
 }
 function quiet() { halt(); clearInterval(gliding); clearTimeout(stuck); playing = false; onScreen = null; $('file').pause(); yt?.stopVideo?.(); }
 
+function quip() { // in December, Bramble counts the days
+  const n = 25 - new Date().getDate(), l = xmas() && n >= 0 ? [n ? `${n} ${n === 1 ? 'sleep' : 'sleeps'} until Christmas!` : 'Merry Christmas!', ...LINES] : LINES;
+  return l[line++ % l.length];
+}
 function air(ep, from, ctx) { // Bramble first, then the show
   quiet(); if (cur?.ep.show !== ep.show) watched = 0;
   cur = {...ctx, ep}; at = from; mode = 'bumper'; paint(); label();
   const joining = from > 0;
   const kids = joining ? [] : today();
   card(kids.length ? `${icon('cake')}<p>Happy birthday to</p><h2>${esc(kids[line++ % kids.length].name)}!</h2><p>Next: ${esc(ep.show)}</p>`
-    : `${icon(ICONS[ep.show] || 'star')}<p>${joining ? "You're just in time for" : 'Coming up next'}</p><h2>${esc(ep.show)}</h2><p>${joining ? esc(ep.title) : LINES[line++ % LINES.length]}</p><button class="skip" data-skip>Start now</button>`);
+    : `${icon(ICONS[ep.show] || 'star')}<p>${joining ? "You're just in time for" : 'Coming up next'}</p><h2>${esc(ep.show)}</h2><p>${joining ? esc(ep.title) : quip()}</p><button class="skip" data-skip>Start now</button>`);
   acorns();
   if (kids.length) return jingle([0, 0, 2, 0, 5, 4]), after(roll, BREAK * 1000);
   jingle(ctx.block?.time === 'night' ? [7, 4, 0, null, 4, 0, -5] : [0, 4, 7, null, 9, 7, 12]);
@@ -846,7 +849,7 @@ async function clip() {
   halt();
   const mine = cur, c = queue.shift();
   if (!c) return cur.last ? live(cur.last) : air(cur.ep, 0, cur);
-  if (c.ident) { ident(); jingle([0, 4, 7, null, 12], .14); return after(clip, 4500); }
+  if (c.ident) { ident(); onScreen = null; label(); jingle([0, 4, 7, null, 12], .14); return after(clip, 4500); }
   await player;
   if (cur !== mine || mode !== 'ads') return;
   if (demo) {
@@ -868,7 +871,7 @@ function toYt() { // show the player, and make sure the video really starts
 function startMuted() { // browsers may refuse a video that starts with sound, but allow a silent one
   if (mode !== 'show' && mode !== 'ads') return;
   silent = true;
-  if (cur.ep.file) { $('file').muted = true; $('file').play().catch(() => {}); } else { yt.mute(); yt.playVideo(); }
+  if (onFile()) { $('file').muted = true; $('file').play().catch(() => {}); } else { yt.mute(); yt.playVideo(); }
   label();
 }
 function hear() { // any click or key on the page lets the sound come on
@@ -876,6 +879,7 @@ function hear() { // any click or key on the page lets the sound come on
   silent = false; heardAt = Date.now(); $('file').muted = false; yt?.unMute?.(); clearInterval(gliding); volume(1); label();
 }
 document.addEventListener('click', hear, true); document.addEventListener('keydown', hear, true);
+const onFile = () => mode === 'show' && !!cur.ep.file; // your own video is on, not YouTube: the ads before it are YouTube
 const canPause = () => mode === 'show' || (mode === 'ads' && !!onScreen);
 let pausedByHand = 0;
 function pause(byHand) { // Bramble takes over the screen; the video waits behind the scenes, so it never reloads
@@ -891,7 +895,7 @@ function resume() {
   if (long) return live(); // half an hour later, something else is on
   mode = held;
   if (demo) return roll();
-  if (cur.ep.file) { put('file'); $('file').play().catch(startMuted); } else { toYt(); yt.playVideo(); }
+  if (onFile()) { put('file'); $('file').play().catch(startMuted); } else { toYt(); yt.playVideo(); }
   label();
 }
 async function roll() {
@@ -924,7 +928,7 @@ function nudge() { // the browser held the video back: YouTube's own play button
 let watched = 0;
 setInterval(() => { // once a second: stop at the end of a part, and count time towards a sticker
   if (demo || !cur || document.hidden && !playing) return;
-  if (playing && onScreen && mode !== 'break' && !cur.ep.file) { // near the end, fade picture and sound together
+  if (playing && onScreen && mode !== 'break' && !onFile()) { // near the end, fade picture and sound together
     const v = onScreen, now = yt.getCurrentTime(), end = v.start !== undefined ? v.start + v.seconds : yt.getDuration(), left = end - now;
     if (!leaving && end > 5 && left < 1.9 && left > -2) {
       leaving = Date.now();
@@ -939,6 +943,7 @@ setInterval(() => { // once a second: stop at the end of a part, and count time 
   if (++watched === 180) award(ep.show);
 }, 1000);
 function live(done) { // join whatever is on right now; `done` is the episode that just finished here
+  pausedByHand = 0;
   const o = onAt(new Date()), secs = o.ep.seconds || GUESS, ctx = {block: o.b, live: true};
   if (done) { // straight after a break
     const l = lineup(o.b, o.start), i = l.indexOf(done);
@@ -959,7 +964,7 @@ let away = 0; // phones stop everything while they are locked or in another app
 function back() {
   const gone = away ? Date.now() - away : 0; away = 0; paint();
   if (gone < 60e3 || !cur || mode === 'off' || demo || pausedByHand) return;
-  if (mode === 'show' && yt?.getPlayerState?.() === 1) return; // it carried on by itself, as computers do
+  if (onFile() ? !$('file').paused : mode === 'show' && yt?.getPlayerState?.() === 1) return; // it carried on by itself, as computers do
   live();
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) away = Date.now(); else back(); });
@@ -1011,7 +1016,7 @@ document.onfullscreenchange = bigSign;
 document.addEventListener('keydown', e => { // space pauses, unless a control has the focus
   if (e.key === ' ' && (e.target === document.body || e.target === $('watch')) && !$('play').disabled) { e.preventDefault(); $('play').click(); }
 });
-$('live').onclick = live;
+$('live').onclick = () => live();
 $('skipads').onclick = () => { quiet(); if (cur.last) live(cur.last); else air(cur.ep, 0, cur); };
 $('play').onclick = () => mode === 'break' ? resume() : pause(true);
 $('vol').value = PHONE ? 100 : load('vol', 70); // phones use their own volume buttons
@@ -1317,12 +1322,13 @@ jar();
   const see = new IntersectionObserver(all => all.forEach(x => { const a = document.querySelector(`nav a[href="#${x.target.id}"]`); x.isIntersecting ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); }), {rootMargin: '-45% 0px -54% 0px'});
   document.querySelectorAll('nav a').forEach(a => see.observe(document.querySelector(a.hash)));
 }
-if (new Date().getMonth() === 11) { // December: Santa hat, snow, lights, tree and carols
-  document.body.classList.add('xmas');
-  const sleeps = 25 - new Date().getDate();
-  if (sleeps >= 0) LINES.unshift(sleeps ? `${sleeps} ${sleeps === 1 ? 'sleep' : 'sleeps'} until Christmas!` : 'Merry Christmas!');
-  $('lights').innerHTML = Array.from({length: 19}, (_, i) => `<i style="--c:${['#ff5a4d', '#ffd23f', '#5ccf52', '#4db4ff'][i % 4]}"></i>`).join('');
-  $('scene').insertAdjacentHTML('beforeend', Array.from({length: PHONE ? 0 : 16}, () => `<i class="snow" style="left:${rnd(-4, 100)}%;scale:${rnd(.5, 1.2).toFixed(2)};animation-duration:${rnd(9, 20).toFixed(1)}s;animation-delay:-${rnd(0, 20).toFixed(1)}s"></i>`).join(''));
+function season() { // a new month: its own episodes, and in December a Santa hat, snow, lights, tree and carols
+  month = new Date().getMonth() + 1; eps = all.filter(e => !e.month || e.month === month); lineups.clear();
+  document.body.classList.toggle('xmas', month === 12); dress();
+  $('lights').innerHTML = month === 12 ? Array.from({length: 19}, (_, i) => `<i style="--c:${['#ff5a4d', '#ffd23f', '#5ccf52', '#4db4ff'][i % 4]}"></i>`).join('') : '';
+  document.querySelectorAll('.snow').forEach(s => s.remove());
+  if (month === 12 && !PHONE) $('scene').insertAdjacentHTML('beforeend', Array.from({length: 16}, () => `<i class="snow" style="left:${rnd(-4, 100)}%;scale:${rnd(.5, 1.2).toFixed(2)};animation-duration:${rnd(9, 20).toFixed(1)}s;animation-delay:-${rnd(0, 20).toFixed(1)}s"></i>`).join(''));
+  build(); book();
 }
 document.addEventListener('click', e => { if (e.target.closest('nav a,.arr,#log button,#hunt button,.go')) jingle([12], .05, .07); }, true);
 
@@ -1398,6 +1404,7 @@ document.addEventListener('click', e => {
 });
 speak(lang);
 function paint() {
+  if (all.length && month !== new Date().getMonth() + 1) season(); // the page may have been open since last month
   const now = new Date(), b = blockAt(now).b;
   document.body.dataset.time = sky || (cur?.block || b).time;
   $('orbtoy').querySelector('use').setAttribute('href', document.body.dataset.time === 'night' ? '#i-moon' : '#i-sun');
@@ -1455,12 +1462,12 @@ function onYouTubeIframeAPIReady(again) {
     }
   });
 }
-Promise.all([fetch('episodes.json').then(r => r.json()), fetch('breaks.json').then(r => r.json()).catch(() => [])]).then(([list, breaks]) => {
-  const month = new Date().getMonth() + 1; list = list.filter(e => !e.month || e.month === month);
+const fresh = f => fetch(f, {cache: 'no-cache'}); // always ask for a newer file, or browsers keep an old schedule
+Promise.all([fresh('episodes.json').then(r => r.json()), fresh('breaks.json').then(r => r.json()).catch(() => [])]).then(([list, breaks]) => {
   if (list.some(e => !e.file)) clips = breaks; // your own files only: never contact YouTube
-  eps = list; eps.forEach(e => ICONS[e.show] ??= 'star'); // a new show gets a star until it has its own icon
-  build(); book(); paint(); setInterval(paint, 30000);
-  if (eps.every(e => e.file)) return;
+  all = list; all.forEach(e => ICONS[e.show] ??= 'star'); // a new show gets a star until it has its own icon
+  paint(); setInterval(paint, 30000); if (!$('g-match').hidden) deal();
+  if (all.every(e => e.file)) return;
   const s = document.createElement('script');
   s.src = 'https://www.youtube.com/iframe_api'; s.onerror = preview;
   document.head.append(s); setTimeout(preview, 20000);

@@ -96,6 +96,7 @@ async function names(ids, each) { // title and channel, without the player
     try { const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id)); each(id, r.ok ? await r.json() : null); } catch { each(id, null); }
   } }));
 }
+const GONE = 'removed or private', BLOCKED = 'its owner blocks other sites'; // only these take an episode off
 function cue(id) { // the player loads a video's details without playing it: { seconds } or { error }
   return new Promise(async done => {
     player.failed = 0; player.cueVideoById(id);
@@ -103,7 +104,7 @@ function cue(id) { // the player loads a video's details without playing it: { s
       await wait(60);
       const d = player.getVideoData() || {}, s = Math.round(player.getDuration() || 0);
       if (d.video_id === id && d.title && s) return done({seconds: s});
-      if (player.failed) return done({error: player.failed === 100 ? 'removed or private' : 'its owner blocks other sites'});
+      if (player.failed) return done({error: player.failed === 100 ? GONE : [101, 150].includes(player.failed) ? BLOCKED : 'did not load in this browser'});
     }
     done({error: 'no answer'});
   });
@@ -113,13 +114,13 @@ async function lengths(ids, each) { // calls each(id, {seconds} or {error}); ret
   stopped = false;
   if ($('key').value.trim()) {
     for (let i = 0; i < ids.length && !stopped; i += 50) {
-      const some = ids.slice(i, i + 50), here = navigator.language.split('-')[1] || 'US', got = {};
+      const some = ids.slice(i, i + 50), here = /-([A-Z]{2})$/.exec(navigator.language)?.[1] || 'US', got = {};
       for (const v of (await api('videos', {part: 'contentDetails,status', id: some.join(), maxResults: 50})).items) {
         const c = v.contentDetails, r = c.regionRestriction || {};
-        got[v.id] = !v.status.embeddable ? {error: 'its owner blocks other sites'} : c.contentRating?.ytRating ? {error: 'age restricted'}
+        got[v.id] = !v.status.embeddable ? {error: BLOCKED} : c.contentRating?.ytRating ? {error: 'age restricted'}
           : r.blocked?.includes(here) || r.allowed && !r.allowed.includes(here) ? {error: 'not available in this country'} : {seconds: seconds(c.duration)};
       }
-      some.forEach(id => each(id, got[id] || {error: 'removed or private'})); say(`Checked ${Math.min(i + 50, ids.length)} of ${ids.length}`);
+      some.forEach(id => each(id, got[id] || {error: GONE})); say(`Checked ${Math.min(i + 50, ids.length)} of ${ids.length}`);
     }
     return [];
   }
@@ -259,6 +260,7 @@ $('none').onclick = () => { rows.forEach(r => r.use = false); draw(); };
 
 /* ---- turning videos into episodes ---- */
 function episodes(list, show, block, join, month) {
+  if (join > 1 && list.some(r => r.split > 1)) return [...episodes(list.filter(r => r.split === 1), show, block, join, month), ...episodes(list.filter(r => r.split > 1), show, block, 1, month)]; // long ones are split, not joined
   const ep = (id, title, rest) => ({...(id && {id}), show, title, block, ...(month && {month}), ...rest}), out = [];
   if (join > 1) for (let i = 0; i < list.length; i += join) {
     const p = list.slice(i, i + join);
@@ -306,8 +308,9 @@ $('audit').onclick = () => {
 function report(found) {
   const out = [], next = []; let cut = 0, len = 0;
   eps.forEach((e, i) => {
-    const wrong = v => v.start === undefined && found[v.id]?.seconds && Math.abs(found[v.id].seconds - v.seconds) > 3, dead = v => v.id && found[v.id]?.error;
+    const wrong = v => v.start === undefined && found[v.id]?.seconds && Math.abs(found[v.id].seconds - v.seconds) > 3, dead = v => [GONE, BLOCKED].includes(found[v.id]?.error);
     const vs = e.parts || [e], bad = vs.filter(dead), off = vs.filter(wrong);
+    vs.filter(v => found[v.id]?.error && !dead(v)).forEach(v => out.push(`${e.show}, ${v.title}: ${found[v.id].error} (left in, try it by hand)`));
     bad.forEach(v => out.push(`${e.show}, ${v.title}: ${found[v.id].error}`)); off.forEach(v => out.push(`${e.show}, ${v.title}: ${clock(v.seconds)} should be ${clock(found[v.id].seconds)}`));
     if (!bad.length && !off.length) return next.push(lines[i]);
     cut += bad.length; len += off.length; if (bad.length === vs.length) return;
@@ -316,10 +319,10 @@ function report(found) {
     const parts = e.parts.filter(p => !dead(p)).map(fix), day = parts.find(p => p.day !== undefined); // only one of the seven daily songs plays each day
     next.push(line({...e, seconds: parts.filter(p => p.day === undefined).reduce((n, p) => n + p.seconds, day?.seconds || 0), parts}));
   });
-  breaks.filter(b => found[b.id]?.error).forEach(b => out.push(`breaks.json, ${b.title}: ${found[b.id].error} (take this one out by hand)`));
+  breaks.filter(b => found[b.id]?.error).forEach(b => out.push(`breaks.json, ${b.title}: ${found[b.id].error} (${[GONE, BLOCKED].includes(found[b.id].error) ? 'take this one out' : 'try it'} by hand)`));
   $('bad').innerHTML = out.map(t => `<li>${esc(t)}</li>`).join('');
   if (cut || len) { lines = next; eps = next.map(l => JSON.parse(l)); fixed = `${cut} broken videos taken out, ${len} lengths corrected`; shown(); }
-  say(out.length ? `Checked everything. ${out.length} problems, listed at the bottom.` + (cut || len ? ' The download in step 3 has them fixed.' : '') : 'Checked everything. No problems.');
+  say(out.length ? `Checked everything. ${out.length} problems, listed at the bottom.` + (cut || len ? ' The download in step 3 has the fixes.' : '') : 'Checked everything. No problems.');
 }
 
 /* ---- start ---- */
