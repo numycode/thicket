@@ -1,3 +1,5 @@
 .DS_Store
 # your own disc rips: big, and not for sharing
 videos/
+# Playwright, for test.js
+node_modules/

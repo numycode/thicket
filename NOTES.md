@@ -105,45 +105,17 @@ Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by 
 
 ## Testing without YouTube
 
-Stand in for YouTube's script so tests are quick, repeatable and can't trigger the rate limit. This needs Python with Playwright. Run it from the project folder:
+`test.js` stands in for YouTube's script, so it is quick, repeatable and can't trigger the rate limit. It needs Node with Playwright, but no web server. Run it from the project folder:
 
-```python
-import functools, http.server, threading
-from playwright.sync_api import sync_playwright
-
-MOCK = """window.YT = {PlayerState: {ENDED: 0, PLAYING: 1, PAUSED: 2}, Player: function (id, o) {
-  let st = -1, v = {}; window.set = s => { st = s; o.events.onStateChange({data: s}); };
-  Object.assign(this, {loadVideoById: x => { v = x; window.last = x.videoId; setTimeout(() => set(1), 10); }, cueVideoById: x => v = x,
-    playVideo: () => set(1), pauseVideo: () => set(2), stopVideo: () => st = 5, getPlayerState: () => st, getCurrentTime: () => 100, getDuration: () => 1500,
-    mute() {}, unMute() {}, setVolume() {}, getOption: () => [], setOption() {}, destroy() {}});
-  setTimeout(() => o.events.onReady({}), 10); }}; onYouTubeIframeAPIReady();"""
-
-handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory='.')
-server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
-threading.Thread(target=server.serve_forever, daemon=True).start()
-with sync_playwright() as p:
-    page = p.chromium.launch().new_context(timezone_id='America/New_York', viewport={'width': 1100, 'height': 900}).new_page()
-    errors = []; page.on('pageerror', lambda e: errors.append(str(e)))
-    page.route('**/iframe_api', lambda r: r.fulfill(body=MOCK, content_type='text/javascript'))
-    page.route('**/fonts.g*/**', lambda r: r.abort())
-    page.clock.install(time='2026-07-01T15:20:00Z')       # any moment you like
-    page.goto(f'http://127.0.0.1:{server.server_port}/index.html'); page.wait_for_function('eps.length')
-    page.click('#quiet')                                  # skip the loading game
-    page.click('#on'); page.clock.run_for(12000)          # through the bumper
-    assert page.evaluate('mode') == 'show', page.evaluate('mode')
-    page.click('#play'); page.clock.run_for(500)
-    assert page.evaluate('mode') == 'break'
-    # two weeks of schedule: every show should come up
-    missing = page.evaluate("""() => { const on = new Set; for (let t = Date.now(), end = t + 14 * 864e5; t < end;) {
-      const o = onAt(new Date(t)); on.add(o.ep.show); t = Math.min(+o.startAt + len(o.ep) * 1000, +o.end) + 1; }
-      return [...new Set(eps.map(e => e.show))].filter(s => !on.has(s)); }""")
-    assert not missing, missing
-    for w in (320, 390, 760, 1100, 1440):
-        page.set_viewport_size({'width': w, 'height': 800})
-        assert page.evaluate('document.documentElement.scrollWidth') <= w, w
-    assert not errors, errors
-    print('all good')
 ```
+npm install --no-save playwright && npx playwright install chromium   # first time only
+node test.js
+```
+
+It turns the TV on, pauses and plays, walks two weeks of schedule to see that every show comes up, checks for sideways overflow at the five screen widths, and fails on any page error. Two traps it works around:
+
+- The page clips anything too wide, so `scrollWidth` looks fine even when something sticks out. The test turns the clipping off before measuring.
+- Playwright's fake clock swallows errors thrown inside timers, so the test reports those itself.
 
 Top-level names such as `mode`, `cur`, `eps`, `onAt()` and `live()` can be used from `page.evaluate`. Also worth testing after player changes: an error from the player, sound being blocked, a video ending, and picking a show many times.
 
@@ -151,5 +123,3 @@ Top-level names such as `mode`, `cur`, `eps`, `onAt()` and `live()` can be used 
 
 - Oobi, Blue's Clues with Steve and other gaps, from discs.
 - Babar, Rupert or George Shrinks, if testers want more.
-- A saved test file in the repo, based on the script above.
-- A final name. "Thicket TV" is a placeholder.

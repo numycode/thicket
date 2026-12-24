@@ -1,10 +1,10 @@
 # Thicket TV
 
-A homemade TV channel website that recreates the feel of PBS Kids Sprout around 2007 for a nostalgic adult. One central TV plays episodes from many shows on a schedule, with bumpers and era commercials between them. The host is Bramble, a hedgehog. "Thicket TV" is a placeholder name.
+A homemade TV channel website that recreates the feel of PBS Kids Sprout around 2007 for a nostalgic adult. One central TV plays episodes from many shows on a schedule, with bumpers and era commercials between them. The host is Bramble, a hedgehog.
 
 People use this every day on computers, iPads and phones. The live site is a separate copy on a server (see "Hosting"), so changes here reach viewers only after a push and a pull.
 
-Read `NOTES.md` before changing the player, schedule, finder or show list. It has the history, the reasons, the traps already hit, and a test script that needs no YouTube.
+Read `NOTES.md` before changing the player, schedule, finder or show list. It has the history, the reasons, the traps already hit, and how to run the test that needs no YouTube.
 
 ## Rules that matter most
 
@@ -25,6 +25,7 @@ Read `NOTES.md` before changing the player, schedule, finder or show list. It ha
 | `breaks.json` | Commercials (`"kind": "ad"`) and Sprout clips (`"kind": "sprout"`) |
 | `removed-shows.json` | Shows taken off after feedback. The site never loads it. |
 | `check.html` | Episode finder: finds, checks and adds episodes, and checks what is already on |
+| `test.js` | Browser test with a stand-in for YouTube. The site never loads it. |
 | `NOTES.md` | History, reasons, known traps, what each show's sources looked like, and how to test |
 | `CLAUDE.md` | This file. The web server serves both of these. |
 
@@ -212,7 +213,7 @@ Stickers, birthdays, language, volume and game progress are in `localStorage` un
 
 ## Before you finish a change
 
-1. Run the data check above.
+1. Run the data check above, and `node test.js` (setup is in `NOTES.md`).
 2. Load the page and check the console for errors.
 3. Turn the TV on, pause, play, and pick a show from the list.
 4. Check widths of 320, 390, 760, 1100 and 1440: nothing overflows and no labels overlap.
