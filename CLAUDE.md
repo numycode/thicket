@@ -2,7 +2,9 @@
 
 A homemade TV channel website that recreates the feel of PBS Kids Sprout around 2007 for a nostalgic adult. One central TV plays episodes from many shows on a schedule, with bumpers and era commercials between them. The host is Bramble, a hedgehog. "Thicket TV" is a placeholder name.
 
-People use this every day on computers, iPads and phones. This folder is the live site: saving a file here changes what they see on their next refresh.
+People use this every day on computers, iPads and phones. The folder on the owner's Mac may be the live site, so saving a file there can change what they see on their next refresh. A fresh clone is not live.
+
+Read `NOTES.md` before changing the player, schedule, finder or show list. It has the history, the reasons, the traps already hit, and a test script that needs no YouTube.
 
 ## Rules that matter most
 
@@ -10,7 +12,8 @@ People use this every day on computers, iPads and phones. This folder is the liv
 2. Only use videos from official channels or rights holders. No fan uploads, and no downloading or restreaming.
 3. Don't play lots of YouTube videos to test them. Use `check.html` (see "Testing videos").
 4. Never remove a show for good. Move it to `removed-shows.json`.
-5. Ask before deploying, changing hosting, or making the site public.
+5. Ask before deploying, changing hosting, or making the site public. The code is public on GitHub, but the site is only for family and testers, so no GitHub Pages.
+6. This repo is public. Never commit names, places, network addresses, keys or video files.
 
 ## Files
 
@@ -21,7 +24,8 @@ People use this every day on computers, iPads and phones. This folder is the liv
 | `breaks.json` | Commercials (`"kind": "ad"`) and Sprout clips (`"kind": "sprout"`) |
 | `removed-shows.json` | Shows taken off after feedback. The site never loads it. |
 | `check.html` | Episode finder: finds, checks and adds episodes, and checks what is already on |
-| `CLAUDE.md` | This file. The web server serves it too, so keep personal details and secrets out. |
+| `NOTES.md` | History, reasons, known traps, what each show's sources looked like, and how to test |
+| `CLAUDE.md` | This file. The web server serves both of these. |
 
 External requests: the YouTube IFrame API and one Google Font (Grandstander).
 
@@ -216,14 +220,21 @@ Stickers, birthdays, language, volume and game progress are in `localStorage` un
 
 ## Git
 
-- Commit after each change, with a short message that says what changed for viewers.
+- The repo is `github.com/numycode/thicket`, branch `main`. Commit after each change, with a short message that says what changed for viewers. Ask before pushing if nobody asked you to.
+- Use the owner's GitHub noreply address as the author (see `git log`). Commits made by Claude end with `Co-Authored-By: Claude <noreply@anthropic.com>`.
+- The repo uses SHA-256, because GitHub created it that way. It needs git 2.29 or later, and can't share history with a SHA-1 repo. "The receiving end does not support this repository's hash algorithm" means the two sides don't match.
 - `episodes.json` and `removed-shows.json` keep one episode per line, so diffs show exactly which episodes changed. Don't reformat them.
 - `videos/` is ignored. Disc rips must never be committed or pushed.
 - The web server also serves `.git`, so anyone who can open the site can read the history. Keep secrets out of commits, and leave `.git` behind when copying the site to a host.
 
 ## Hosting
 
-It currently runs on a local web server on a Mac. The plan under discussion is an always-on server reachable only over Tailscale, using `tailscale serve` (never `funnel`, which makes it public). Nothing has been moved yet.
+It started on a local web server on a Mac. The plan is an always-on server that only the owner's private network can reach, using `tailscale serve` (never `funnel`, which makes it public). Steps were given on 24 December 2026, but whether it has moved isn't recorded here, so ask.
+
+- Copy the files over without `.git`. The project folder stays the real copy, and the server only gets copies.
+- `tailscale serve` can serve a folder directly on Linux. The Mac app can only pass on a port.
+- Cloudflare Workers was the other option. It was dropped because everyone who uses the site is on the private network, and because of its 25 MB limit per file.
+- Vercel was considered and has no advantage here.
 
 Disc rips must never go on a public host.
 
