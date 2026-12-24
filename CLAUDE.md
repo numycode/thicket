@@ -1,6 +1,6 @@
 # Thicket TV
 
-A homemade TV channel website that recreates the feel of PBS Kids Sprout around 2007 for a nostalgic adult. One central TV plays episodes from many shows on a schedule, with bumpers and era commercials between them. The host is Bramble, a hedgehog. "Thicket TV" is a placeholder name.
+A homemade TV channel website that recreates the feel of PBS Kids Sprout around 2007 for a nostalgic adult. One central TV plays episodes from many shows on a schedule, with bumpers and era commercials between them. The host is Bramble, a hedgehog.
 
 People use this every day on computers, iPads and phones. The live site is a separate copy on a server (see "Hosting"), so changes here reach viewers only after a push and a pull.
 
