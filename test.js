@@ -34,20 +34,20 @@ const MOCK = `window.YT = {PlayerState: {ENDED: 0, PLAYING: 1, PAUSED: 2}, Playe
     });
     await page.goto(`${SITE}/index.html`);
     await page.waitForFunction('eps.length');
-    const mode = () => page.evaluate('mode');
+    const state = () => page.evaluate('[mode, yt.getPlayerState()]'); // player: 1 playing, 2 paused
 
     await page.click('#quiet'); // skip the loading game
     await page.click('#on');
     await page.clock.runFor(12000); // through the bumper
-    assert.equal(await mode(), 'show', 'turning the TV on should reach a show');
+    assert.deepEqual(await state(), ['show', 1], 'turning the TV on should reach a show');
     assert.ok(await page.evaluate('window.last'), 'the show should load a YouTube video');
 
     await page.click('#play');
     await page.clock.runFor(500);
-    assert.equal(await mode(), 'break', 'pausing should bring up the break card');
+    assert.deepEqual(await state(), ['break', 2], 'pausing should bring up the break card and pause the video');
     await page.click('#play');
     await page.clock.runFor(500);
-    assert.equal(await mode(), 'show', 'playing again should go back to the show');
+    assert.deepEqual(await state(), ['show', 1], 'playing again should go back to the show');
 
     // Two weeks of schedule: every show should come up.
     const missing = await page.evaluate(() => {
