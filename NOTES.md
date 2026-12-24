@@ -88,6 +88,13 @@ grep -n '/\* ----' index.html
 - **Small lists:** Arthur 3, The Muppets 3, Fraggle Rock 4, LeapFrog 4. Official sources had no more when last checked.
 - **Two LeapFrog videos** (`_TynRmHMhCA`, `WD5TVriftSc`) belong to YouTube Movies. They fail with error 5 in some test browsers but play for viewers.
 
+## Where the commercials came from
+
+Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by when the ad was made, not when it was uploaded.
+
+- **Crayola** and **Mattel** have some from 2008 to 2012 among thousands of newer videos. Crayola's 2008 ones are short "Creative Workshop" spots, and Mattel's are all Hot Wheels.
+- **Snackeez** (`@snackeez5690`) has only 2015 and later, **Hasbro Brands** (`@hasbrobrandsofficial`) only 2015 to 2017, and **Moose Top TV Commercials** only 2017 and later. Nothing was used from them.
+
 ## Not proven yet
 
 - The whole finder page on the live server was never watched end to end by whoever wrote it. The full check has been used for real and worked.
