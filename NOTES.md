@@ -143,6 +143,6 @@ Top-level names such as `mode`, `cur`, `eps`, `onAt()` and `live()` can be used 
 ## Ideas not done
 
 - Oobi, Blue's Clues with Steve and other gaps, from discs.
-- More Babar, Rupert or George Shrinks, if testers like them.
+- Babar, Rupert or George Shrinks, if testers want more.
 - A saved test file in the repo, based on the script above.
 - A final name. "Thicket TV" is a placeholder.
