@@ -7,6 +7,7 @@ Background for anyone working on the code: how it got here, why things are the w
 - 642 episodes, 46 shows, about 272 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
 - `breaks.json` has 37 commercials and 10 Sprout clips.
 - The finder's full check, run with a real API key, found no dead videos. It found 12 wrong lengths, which are fixed.
+- The site runs on an always-on server on a private network, and the owner confirmed it works. Before that it ran on a local web server on a Mac.
 - Several people test it on computers, an iPad and phones. Feedback comes as short messages and marked-up screenshots.
 
 ## How it got here
@@ -16,6 +17,7 @@ Background for anyone working on the code: how it got here, why things are the w
 3. Added on request: autoplay, station breaks with era commercials, the Sprout morning and night shows, the Christmas theme, phone layout, playroom games, Spanish.
 4. The show list grew to 59 shows, then testers cut 14 and asked for Bear in the Big Blue House.
 5. `check.html` became the episode finder, and the project moved to git.
+6. The site moved from the Mac to the server, which gets updates with `git pull`.
 
 `index.html` used to be produced by one-off scripts. Those are gone. It is the source now, so edit it directly.
 
@@ -30,6 +32,9 @@ Background for anyone working on the code: how it got here, why things are the w
 | Commercials count as a fixed 170 seconds (`ADS`) | Their real length varies, so the schedule uses an average and `live()` corrects small drift. |
 | Pausing covers the video with a Bramble card | YouTube shows its own "More videos" panel when paused. |
 | Picking a show plays a random episode of it | It should feel like a channel, not an episode menu. |
+| Tailscale serves the folder, not nginx or Caddy | The files are static and only the private network needs them. It also provides HTTPS. |
+| Not Cloudflare Workers | Everyone who uses the site is on the private network, and files there are limited to 25 MB, which rules out disc rips. |
+| Not Vercel | It would be another public host, with no advantage here. |
 | The language button is a menu tile | A toggle switch was tried first and looked AI-made. |
 
 ## Finding your way around `index.html`

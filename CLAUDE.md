@@ -2,7 +2,7 @@
 
 A homemade TV channel website that recreates the feel of PBS Kids Sprout around 2007 for a nostalgic adult. One central TV plays episodes from many shows on a schedule, with bumpers and era commercials between them. The host is Bramble, a hedgehog. "Thicket TV" is a placeholder name.
 
-People use this every day on computers, iPads and phones. The folder on the owner's Mac may be the live site, so saving a file there can change what they see on their next refresh. A fresh clone is not live.
+People use this every day on computers, iPads and phones. The live site is a separate copy on a server (see "Hosting"), so changes here reach viewers only after a push and a pull.
 
 Read `NOTES.md` before changing the player, schedule, finder or show list. It has the history, the reasons, the traps already hit, and a test script that needs no YouTube.
 
@@ -37,7 +37,7 @@ It needs a web server, because it loads JSON with `fetch` and YouTube embeds don
 cd "Thicket TV" && python3 -m http.server 8000
 ```
 
-Then open `http://localhost:8000`. The live server may use another port, so don't stop or replace it without asking.
+Then open `http://localhost:8000`. This is only for trying changes. It is not the live site.
 
 If YouTube's script can't load, the site switches to demo mode and shows "Preview" cards instead of videos. That is expected in sandboxed previews and is not a bug.
 
@@ -225,16 +225,20 @@ Stickers, birthdays, language, volume and game progress are in `localStorage` un
 - The repo uses SHA-256, because GitHub created it that way. It needs git 2.29 or later, and can't share history with a SHA-1 repo. "The receiving end does not support this repository's hash algorithm" means the two sides don't match.
 - `episodes.json` and `removed-shows.json` keep one episode per line, so diffs show exactly which episodes changed. Don't reformat them.
 - `videos/` is ignored. Disc rips must never be committed or pushed.
-- The web server also serves `.git`, so anyone who can open the site can read the history. Keep secrets out of commits, and leave `.git` behind when copying the site to a host.
+- Keep secrets out of commits. A local test server also serves `.git`.
 
 ## Hosting
 
-It started on a local web server on a Mac. The plan is an always-on server that only the owner's private network can reach, using `tailscale serve` (never `funnel`, which makes it public). Steps were given on 24 December 2026, but whether it has moved isn't recorded here, so ask.
+Live since 24 December 2026 on an always-on Linux server that only the owner's private network can reach. Its name and address are left out because this repo is public. Ask the owner if you need them.
 
-- Copy the files over without `.git`. The project folder stays the real copy, and the server only gets copies.
-- `tailscale serve` can serve a folder directly on Linux. The Mac app can only pass on a port.
-- Cloudflare Workers was the other option. It was dropped because everyone who uses the site is on the private network, and because of its 25 MB limit per file.
-- Vercel was considered and has no advantage here.
+- The server has a clone of this repo in `/srv/thicket`. Its git data is in `/srv/thicket.git`, so the history isn't served with the site.
+- Tailscale serves the folder directly: `tailscale serve --bg --https=8443 /srv/thicket`. There is no web server to manage. Port 443 on that machine belongs to something else, so leave it alone.
+- **To update the site:** commit, push, then run `git -C /srv/thicket pull --ff-only` on the server. Pushing alone changes nothing for viewers.
+- **To undo a bad update:** revert the commit, push, and pull again.
+- **To take it down:** `tailscale serve --https=8443 off`.
+- Never edit files on the server, or the next pull may refuse to run.
+- Never use `tailscale funnel`. It would make the site public.
+- `videos/` isn't in git, so disc rips have to be copied to the server separately. Check the free space first.
 
 Disc rips must never go on a public host.
 
