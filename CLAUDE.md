@@ -46,7 +46,7 @@ If YouTube's script can't load, the site switches to demo mode and shows "Previe
 ## Episodes
 
 ```json
-{"id": "d0zt3IEC2SQ", "show": "Bear in the Big Blue House", "title": "Home Is Where the Bear Is", "block": "sunny", "ratio": "4:3", "seconds": 1495}
+{"id": "d0zt3IEC2SQ", "show": "Bear in the Big Blue House", "title": "Home Is Where the Bear Is", "block": "sunny", "seconds": 1495}
 ```
 
 | Field | Needed | Meaning |
@@ -61,7 +61,6 @@ If YouTube's script can't load, the site switches to demo mode and shows "Previe
 | `parts` | no | Several short videos played as one episode: a list of `{id, title, seconds}`. The episode's `seconds` is their total. |
 | `parts[].day` | no | 0 (Sunday) to 6. That part only plays on that weekday. Count only one of the seven in the total. |
 | `file` | no | Path to your own video, such as `videos/name.mp4`, instead of a YouTube `id` |
-| `ratio` | no | Not used by the page |
 
 - `start: 0` is not the same as leaving `start` out. With it, the video is cut at `seconds`. Use it for uploads with junk at the end.
 - Shows that already air can have their episodes in more than one block.
