@@ -1403,7 +1403,7 @@ function build() {
   $('shows12').innerHTML = names.map(s => `<button data-show="${esc(s)}">${icon(ICONS[s])}${esc(s)}</button>`).join('');
   $('all').innerHTML = names.map((s, i) => { const n = eps.filter(e => e.show === s).length; return `<li><button data-show="${esc(s)}" style="--c:${COLORS[i % COLORS.length]}"><span class="pic">${icon(ICONS[s])}</span>${esc(s)}<small>${n} to watch</small></button></li>`; }).join('');
   $('blocks').innerHTML = BLOCKS.filter(b => b.id !== 'overnight').map(b => `<button data-block="${b.id}">${icon(b.icon)}<span>${b.name}<small>${hour(b.from)} to ${hour(b.to)}<br>${b.about}</small></span></button>`).join('');
-  $('soonlist').textContent = SOON.join(', ') + '.';
+  $('soonlist').textContent = SOON.filter(s => !names.includes(s)).join(', ') + '.';
   $('ticks').innerHTML = Array.from({length: 12}, (_, i) => `<circle r="${i % 3 ? 2.5 : 4.5}" transform="rotate(${i * 30}) translate(0 -43)"/>`).join('');
 }
 function preview() { if (!yt) { demo = true; resolvePlayer(); } }
@@ -1440,7 +1440,8 @@ function onYouTubeIframeAPIReady(again) {
 Promise.all([fetch('episodes.json').then(r => r.json()), fetch('breaks.json').then(r => r.json()).catch(() => [])]).then(([list, breaks]) => {
   const month = new Date().getMonth() + 1; list = list.filter(e => !e.month || e.month === month);
   if (list.some(e => !e.file)) clips = breaks; // your own files only: never contact YouTube
-  eps = list; build(); book(); paint(); setInterval(paint, 30000);
+  eps = list; eps.forEach(e => ICONS[e.show] ??= 'star'); // a new show gets a star until it has its own icon
+  build(); book(); paint(); setInterval(paint, 30000);
   if (eps.every(e => e.file)) return;
   const s = document.createElement('script');
   s.src = 'https://www.youtube.com/iframe_api'; s.onerror = preview;
