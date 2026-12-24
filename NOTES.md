@@ -4,7 +4,7 @@ Background for anyone working on the code: how it got here, why things are the w
 
 ## Where things stand (24 December 2026)
 
-- 703 episodes, 49 shows, about 296 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
+- 663 episodes, 46 shows, about 280 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
 - `breaks.json` has 37 commercials and 10 Sprout clips.
 - The finder's full check, run with a real API key, found no dead videos. It found 12 wrong lengths, which are fixed.
 - The site runs on an always-on server on a private network, and the owner confirmed it works. Before that it ran on a local web server on a Mac.
@@ -79,7 +79,7 @@ grep -n '/\* ----' index.html
 
 ## What was found for each show
 
-- **Treehouse Direct** is run by Nelvana and has full seasons: Little Bear, Franklin, Max & Ruby, The Berenstain Bears, The Backyardigans, and several removed shows. It also has Babar, Rupert and George Shrinks, about a season of each added so far, and Seven Little Monsters, which was never added. One source says the first season of Seven Little Monsters is blocked in the US.
+- **Treehouse Direct** is run by Nelvana and has full seasons: Little Bear, Franklin, Max & Ruby, The Berenstain Bears, The Backyardigans, and several removed shows. It also has Babar, Rupert and George Shrinks, which the owner turned down, and Seven Little Monsters, which was never added. One source says the first season of Seven Little Monsters is blocked in the US.
 - **PBS KIDS** blocks embedding on many older videos, such as its Peep episodes. The Peep channel's own copies work.
 - **Four Mister Rogers videos** refused to embed and were taken out.
 - **Oobi** left Paramount+ in the US in December 2024 and never had its own DVD. The copies on YouTube and the Internet Archive are fan uploads.
@@ -123,4 +123,3 @@ Top-level names such as `mode`, `cur`, `eps`, `onAt()` and `live()` can be used 
 ## Ideas not done
 
 - Oobi, Blue's Clues with Steve and other gaps, from discs.
-- Babar, Rupert or George Shrinks, if testers want more.
