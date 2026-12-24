@@ -1,0 +1,12 @@
+[Unit]
+Description=Thicket TV feedback box
+
+[Service]
+ExecStart=/usr/bin/python3 /srv/thicket/feedback.py /var/lib/thicket-feedback/feedback.jsonl
+DynamicUser=yes
+StateDirectory=thicket-feedback
+StateDirectoryMode=0700
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
