@@ -4,7 +4,7 @@ Background for anyone working on the code: how it got here, why things are the w
 
 ## Where things stand (24 December 2026)
 
-- 642 episodes, 46 shows, about 272 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
+- 703 episodes, 49 shows, about 296 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
 - `breaks.json` has 37 commercials and 10 Sprout clips.
 - The finder's full check, run with a real API key, found no dead videos. It found 12 wrong lengths, which are fixed.
 - The site runs on an always-on server on a private network, and the owner confirmed it works. Before that it ran on a local web server on a Mac.
@@ -78,14 +78,15 @@ grep -n '/\* ----' index.html
 
 ## What was found for each show
 
-- **Treehouse Direct** is run by Nelvana and has full seasons: Little Bear, Franklin, Max & Ruby, The Berenstain Bears, The Backyardigans, and several removed shows. It also has Babar, Rupert, George Shrinks and Seven Little Monsters, which were never added. One source says the first season of Seven Little Monsters is blocked in the US.
+- **Treehouse Direct** is run by Nelvana and has full seasons: Little Bear, Franklin, Max & Ruby, The Berenstain Bears, The Backyardigans, and several removed shows. It also has Babar, Rupert and George Shrinks, about a season of each added so far, and Seven Little Monsters, which was never added. One source says the first season of Seven Little Monsters is blocked in the US.
 - **PBS KIDS** blocks embedding on many older videos, such as its Peep episodes. The Peep channel's own copies work.
 - **Four Mister Rogers videos** refused to embed and were taken out.
 - **Oobi** left Paramount+ in the US in December 2024 and never had its own DVD. The copies on YouTube and the Internet Archive are fan uploads.
 - **Doc McStuffins** has seven DVDs, a clean source for full episodes.
 - **Bear in the Big Blue House** has over a dozen DVDs, mostly three episodes each.
 - **Bob the Builder** has official videos, but only of the 2015 remake, so it was left out. The classic series is only on fan channels.
-- **Small lists:** Arthur 3, The Muppets 3, Fraggle Rock 4, LeapFrog 4. Official sources had no more when last checked.
+- **Small lists:** Bear in the Big Blue House 2, LeapFrog 4, The Muppets 6. Official sources had no more full episodes when last checked.
+- **Arthur** has its own official channel (`@arthur`) with over 100 full episodes, but they are blocked in the US. PBS KIDS allows embedding on only some of its Arthur episodes.
 - **Two LeapFrog videos** (`_TynRmHMhCA`, `WD5TVriftSc`) belong to YouTube Movies. They fail with error 5 in some test browsers but play for viewers.
 
 ## Not proven yet
@@ -142,6 +143,6 @@ Top-level names such as `mode`, `cur`, `eps`, `onAt()` and `live()` can be used 
 ## Ideas not done
 
 - Oobi, Blue's Clues with Steve and other gaps, from discs.
-- Babar, Rupert or George Shrinks, if testers want more.
+- More Babar, Rupert or George Shrinks, if testers like them.
 - A saved test file in the repo, based on the script above.
 - A final name. "Thicket TV" is a placeholder.
