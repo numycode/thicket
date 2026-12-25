@@ -35,6 +35,7 @@ Background for anyone working on the code: how it got here, why things are the w
 | PostHog's number is in `localStorage`, not a cookie | Safari deletes both after 7 days without a tap or click on the site, so a cookie wouldn't last longer. |
 | The About section talks about tracking in one short line | The owner asked for it to be short and in Bramble's words. The people who use the site have agreed to the counting. |
 | Thumbs vote for the show, not the episode, and don't change the schedule | The owner wants to collect votes first, then decide what they should do. |
+| Two PostHog scouts were written for Thicket, Broken videos and Show ratings | The ready-made ones look for changes in large audiences, and none covered `problem` or `vote`. Broken videos looks for the same failure in two browsers or on two days, because percentages mean nothing with a few viewers. |
 | The thumbs sit small under the show's title | In their own row on phones they looked as heavy as the main controls. |
 | Schedule worked out from the clock | Every device shows the same thing with no server. |
 | A hash orders the shows each day | It varies daily but still agrees across devices. |
@@ -143,6 +144,7 @@ A passkey is a signature, so nobody can collect one today and break it later. Th
 - Its script silently sends nothing from an automated browser, because it takes it for a bot. `test.js` uses a stand-in, so it can't show whether the real script works.
 - Events take 2 to 4 minutes to show up, and not in order. An empty list right after a visit doesn't mean it is broken.
 - Its SQL reads a date without a time zone in the project's own time zone, not UTC. `now() - INTERVAL 1 HOUR` avoids the question.
+- Every scout run costs money, even when it finds nothing: about $0.08 to $0.13 each in December 2026. The Viewing depth and Visit to watch scouts need 30 and 50 viewers a week by their own rules, so a pre-check keeps them from starting until there are that many.
 - Until pull request 16 (25 December 2026) each visit counted as a new browser, so older visits can't be joined.
 
 ## What was found for each show
