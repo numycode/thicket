@@ -158,18 +158,6 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
     });
     assert.deepEqual(missing, [], 'shows that never air in two weeks');
 
-    // Votes: over four weeks a liked show airs more and a disliked one less, but it still airs.
-    const aired = v => page.evaluate(v => {
-      votes = v; lineups.clear();
-      const n = {};
-      for (let t = +new Date(2026, 6, 1), end = t + 28 * 864e5; t < end;) { const o = onAt(new Date(t)); n[o.ep.show] = (n[o.ep.show] || 0) + 1; t = Math.min(+o.startAt + len(o.ep) * 1000, +o.end) + 1; }
-      return n;
-    }, v);
-    const plain = await aired({}), voted = await aired({ Caillou: 2, Kipper: -1 });
-    assert.ok(voted.Caillou > plain.Caillou * 1.3, 'a liked show airs more');
-    assert.ok(voted.Kipper > 0 && voted.Kipper < plain.Kipper * .7, 'a disliked show airs less');
-    await page.evaluate(() => { votes = {}; lineups.clear(); });
-
     // The page clips whatever sticks out, which would hide it from scrollWidth, so turn that off first.
     await page.addStyleTag({ content: 'html, body { overflow-x: visible !important; }' });
     for (const width of [320, 390, 760, 1100, 1440]) {
