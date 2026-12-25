@@ -5,7 +5,7 @@ Background for anyone working on the code: how it got here, why things are the w
 ## Where things stand (24 December 2026)
 
 - 686 episodes, 46 shows, about 289 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
-- `breaks.json` has 57 commercials and 10 Sprout clips.
+- `breaks.json` has 100 commercials and 10 Sprout clips.
 - The finder's full check, run with a real API key, found no dead videos. It found 12 wrong lengths, which are fixed.
 - The site runs on an always-on server on a private network, and the owner confirmed it works. Before that it ran on a local web server on a Mac.
 - Several people test it on computers, an iPad and phones. Feedback comes as short messages and marked-up screenshots.
@@ -101,6 +101,9 @@ Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by 
 
 - **Crayola** and **Mattel** have some from 2008 to 2012 among thousands of newer videos. Crayola's 2008 ones are short "Creative Workshop" spots, and Mattel's are all Hot Wheels.
 - **Snackeez** (`@snackeez5690`) has only 2015 and later, **Hasbro Brands** (`@hasbrobrandsofficial`) only 2015 to 2017, and **Moose Top TV Commercials** only 2017 and later. Nothing was used from them.
+- **Toys and games:** MattelShop (Mattel's old shop channel), LEGOClubTV, WowWee, VTechToys, Radio Flyer, Melissa & Doug, Play-Doh Compound (the official one) and spindirect. "As seen on TV" ones are from OntelProducts, Hutton Miller and Infomercials, Inc., who sold or made them.
+- **Not toys:** Capri Sun, Pull-Ups, Kings Island, Knott's Berry Farm, The Children's Museum of Indianapolis, Starfall, Scholastic, letsmove (public service spots, some with PBS and Sesame Street characters) and Universal Kids (DreamWorks films).
+- **Looked at but not used:** Moose Toys has about 80 from 2008 to 2012, but it is an Australian company. Smokey Bear's and Tootsie Roll's older ones were made long before Sprout.
 
 ## Not proven yet
 
