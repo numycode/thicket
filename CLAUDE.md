@@ -23,6 +23,7 @@ Read `NOTES.md` before changing the player, schedule, finder or show list. It ha
 | `feedback.py` | Small service on the server that saves notes from the feedback box. `thicket-feedback.service` starts it, `test_feedback.py` checks it. |
 | `episodes.json` | Every episode on the channel, one per line |
 | `breaks.json` | Commercials (`"kind": "ad"`) and Sprout clips (`"kind": "sprout"`) |
+| `votes.json` | Likes minus dislikes for each show, such as `{"Bluey": 3, "Caillou": -1}`. Steers the schedule. |
 | `removed-shows.json` | Shows taken off after feedback. The site never loads it. |
 | `check.html` | Episode finder: finds, checks and adds episodes, and checks what is already on |
 | `test.js` | Browser test with a stand-in for YouTube. The site never loads it. |
@@ -100,6 +101,7 @@ icons = re.search(r'const ICONS = \{(.*?)\};', html, re.S).group(1)
 blocks = {'wake-up', 'sunny', 'make-and-build', 'explorers', 'big-kid', 'good-night'}
 eps, old = json.load(open('episodes.json')), json.load(open('removed-shows.json'))
 json.load(open('breaks.json'))
+assert set(json.load(open('votes.json'))) <= {e['show'] for e in eps + old}, 'votes.json has a show that is not spelled like its episodes'
 for e in eps + old:
     n = f"{e.get('show')} - {e.get('title')}"
     assert e['block'] in blocks, n
@@ -147,7 +149,7 @@ Set in `BLOCKS`. Times are the viewer's local time.
 
 - Nothing is stored on a server. `onAt(date)` works out what is on from the clock and the episode list, so devices in the same time zone agree.
 - `lineup()` takes turns between shows and reorders them each day. Don't replace its hash with `Math.random()`, or devices will disagree.
-- Shows in a block take turns equally, so a show with two episodes repeats them often.
+- Shows in a block take turns equally, so a show with two episodes repeats them often. A show above 0 in `votes.json` gets two turns a round, and one below 0 skips every other round. How far above or below doesn't matter. Sprout Mornings and The Good Night Show keep their fixed places.
 - `HOSTED` brings back Sprout Mornings every 2 shows in the morning and The Good Night Show every 3 at night.
 - Changing any length shifts the rest of that block for the day.
 
@@ -267,7 +269,7 @@ These four also have `device` (`computer`, `tablet` or `phone`).
 - **Turn it on:** put the project token in `/srv/thicket/posthog.txt` on the server. Git ignores that file. Without it PostHog's script isn't loaded and nothing is sent, so copies on other computers don't count. Recordings also need "Record user sessions" on in the PostHog project. The missing file shows as a 404 in the console, which is expected.
 - **Turn it off:** delete that file. Pages that are already open keep counting and recording until they are reloaded.
 - Never send birthdays, notes or anything else that says who is watching. Put `class="ph-no-capture"` on anything that shows them: it keeps the element out of recordings and click tracking. PostHog hides typed text by itself. The About section promises this, so change its words, in both languages, if what is sent changes.
-- A changed or withdrawn vote is another event. Likes for a show are its events with `vote` up minus those with `was` up, and the same for down. Votes don't change the schedule.
+- A changed or withdrawn vote is another event. Likes for a show are its events with `vote` up minus those with `was` up, and the same for down. Votes don't change the schedule by themselves: put the totals from the "Likes and dislikes by show" chart into `votes.json`, commit, and pull on the server. That way every device still agrees on what is on.
 - `persistence: 'memory'` means no cookies and nothing kept in the browser. Each visit gets a new random number, so visits can't be joined into a person. Keep it, and don't call `identify`: children may be watching.
 - PostHog is sent the site's address, but only the private network can open it. Don't turn the referrer off for the whole page to hide it: YouTube refuses to play embeds without it (error 153).
 - Recordings show the page but not the video, because YouTube's player is a separate page inside it.
