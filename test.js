@@ -61,6 +61,17 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
     await page.clock.runFor(500);
     assert.deepEqual(await state(), ['show', 1], 'playing again should go back to the show');
 
+    // A thumb is sent and remembered, the other one replaces it, and pressing it again takes it back.
+    const pressed = () => page.evaluate("[...document.querySelectorAll('[data-vote]')].map(b => b.getAttribute('aria-pressed')).join()");
+    await page.click('[data-vote=up]');
+    assert.equal(await pressed(), 'true,false');
+    await page.click('[data-vote=down]');
+    assert.equal(await pressed(), 'false,true');
+    assert.deepEqual(await page.evaluate("load('votes')"), { [await page.evaluate('cur.ep.show')]: 'down' });
+    await page.click('[data-vote=down]');
+    assert.equal(await pressed(), 'false,false');
+    assert.deepEqual(await page.evaluate("sent.splice(1).map(e => [e.event, e.properties.show === cur.ep.show, e.properties.vote, e.properties.was])"), [['vote', true, 'up', 'none'], ['vote', true, 'down', 'up'], ['vote', true, 'none', 'down']]);
+
     // What is counted: the visit, the seconds watched and what went wrong.
     const before = await page.evaluate('seconds');
     await page.clock.runFor(20000);
@@ -126,6 +137,7 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
     // The clip between two ads can't be paused, and an ad before your own video can.
     await page.evaluate(() => commercials({ ...eps[0], file: 'videos/x.mp4' }, { block: BLOCKS[1], live: true }));
     await page.clock.runFor(4600);
+    assert.ok(await page.evaluate("$('votes').hidden"), 'an ad gets no thumbs');
     await page.click('#play');
     await page.click('#play');
     assert.ok(await page.evaluate("!$('ytbox').hidden"), 'the ad should come back after a pause');
