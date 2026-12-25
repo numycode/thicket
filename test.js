@@ -79,7 +79,7 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
     await page.evaluate("sendWatched(), pageError(Error('oops at ' + location.host)), pageError(Error('oops at ' + location.host))");
     const sent = await page.evaluate('sent');
     assert.deepEqual(sent.map(e => e.event), ['visit', 'watch', 'problem'], 'the same page error is sent once');
-    assert.equal(sent[1].properties.seconds, before + 20, 'every second on the screen counts');
+    assert.ok(Math.abs(sent[1].properties.seconds - before - 20) <= 1, 'every second on the screen counts'); // sent as a whole number
     assert.equal(sent[1].properties.show, await page.evaluate('cur.ep.show'));
     assert.deepEqual(await page.evaluate('[setup.token, setup.persistence, setup.before_send({ properties: { $ip: "1.2.3.4" } }).properties.$ip]'), ['phc_test', 'localStorage', '0.0.0.0'], "the browser is remembered, and the viewer's address is replaced");
     // Names and notes must stay out of recordings and click tracking.
@@ -99,6 +99,31 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
     const id = await page.evaluate('fail(150)');
     const last = await page.evaluate('sent.at(-1)');
     assert.deepEqual([last.properties.what, last.properties.video], ['YouTube error 150', id]);
+
+    // An episode whose main video fails is skipped, not cut down to its short fillers. A second error for the same video changes nothing.
+    const failed = await page.evaluate(() => {
+      const e = eps.find(e => e.parts?.[0].seconds > e.seconds / 2), n = sent.length; air(e, 0, { show: e.show }); mode = 'show'; show(e.parts[0], 0);
+      window.fail(5); const next = cur.ep; window.fail(5);
+      return counter.then(() => [next !== e, cur.ep === next, next.show === e.show, mode, sent.slice(n).filter(s => s.event === 'problem').length]);
+    });
+    assert.deepEqual(failed, [true, true, true, 'bumper', 1], 'another episode of the same show comes on, and one problem is sent');
+
+    // Browsers hold a video back while the page is hidden. That isn't a problem, and a picked show is still on after coming back.
+    const problems = () => page.evaluate("sent.filter(e => e.event === 'problem').length"), sofar = await problems();
+    const held = await page.evaluate(() => { // a player that does nothing, as in a hidden page
+      const e = eps.find(e => e.id), { loadVideoById, playVideo } = yt; yt.loadVideoById = yt.playVideo = () => {}; window.wake = () => Object.assign(yt, { loadVideoById, playVideo });
+      air(e, 0, { show: e.show }); roll(); away = Date.now(); return e.show;
+    });
+    await page.clock.runFor(120000);
+    assert.equal(await problems(), sofar, 'a hidden page is not a problem');
+    await page.evaluate('wake(), back()');
+    assert.deepEqual(await page.evaluate('[mode, playing, cur.ep.show]'), ['show', true, held], 'coming back carries on with the picked show');
+
+    // Hidden pages get only a few timer turns, but the whole time counts.
+    await page.clock.runFor(1000);
+    const counted = await page.evaluate('seconds');
+    await page.clock.fastForward(20000);
+    assert.ok(Math.abs(await page.evaluate('seconds') - counted - 20) <= 2, 'time between turns is counted'); // the clock also runs on by itself
 
     // Four minutes into a show, Live joins it there instead of starting it again.
     const late = await page.evaluate(() => { let t = Date.now(); while (Math.floor(onAt(new Date(t)).offset) !== 240) t += 100; return t; }); // small steps land early in that second, so the running clock doesn't leave it

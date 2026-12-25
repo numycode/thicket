@@ -69,6 +69,10 @@ grep -n '/\* ----' index.html
 - Browsers can block sound without firing `onAutoplayBlocked`. `toYt()` also has a 6 second check that retries muted.
 - When a picked show's video failed, `broken()` used to play the next *scheduled* show, so Mister Rogers turned into Sid the Science Kid. `another()` fixed it.
 - The show after a station break is chosen once, when the break starts. It used to be chosen again after the ads, so the TV could say "Next: Caillou" and play Kipper, mostly after "Skip ads" or near the end of a block.
+- Browsers hold videos back while the page is hidden, and Safari gives hidden pages a timer turn only every 20 seconds or so. So a video that hasn't started isn't reported until the page is visible, and watch time is measured by the clock, not by counting turns. Before that, 3 minutes in a hidden tab counted as 9 seconds.
+- Coming back after a minute away used to jump to the schedule even when a show had been picked by hand. Now `back()` carries on with a picked show, and rejoins the schedule only when nothing was picked.
+- YouTube can send a second error for a video the TV has already left. `onError` ignores errors when nothing is on the screen.
+- When the main video of an episode with `parts` failed, only its short fillers played. Now the whole episode is skipped if the failed part is more than half of it.
 - YouTube remembers captions. Going back to English has to turn them off, or Spanish captions stick.
 - Changing language rebuilds the player at the same spot, because caption language is set when a player is made.
 
@@ -112,7 +116,7 @@ grep -n '/\* ----' index.html
 - **pbskids.org** can't be used: PBS retired its stations' PBS KIDS player in January 2024 and tells them to link to the site instead.
 - **Phineas and Ferb:** Disney Channel Animation has all 26 season 1 episodes, Star Wars and Mission Marvel free. Its long season 1 and summer compilations repeat those. Seasons 2 to 4 are on a channel named "Phineas and Ferb", but the one checked says "This video requires payment to watch", even though YouTube's API calls it embeddable. The newer season 5 uploads have a Disney+ ad in the corner, so the Halloween one (`dI_15M9ZCYE`) was left out.
 - **Wonder Pets** (2006) has no free official episodes in the US. The three checked on the US channel, one per season, need payment, even though YouTube's API calls them embeddable, and two other channels only play in Canada. Apple TV's channel has only trailers and a singalong for the reboot, In the City. Checked December 2026.
-- **Two LeapFrog videos** (`_TynRmHMhCA`, `WD5TVriftSc`) belong to YouTube Movies. They fail with error 5 in some test browsers but play for viewers.
+- **Two LeapFrog videos** (`_TynRmHMhCA`, `WD5TVriftSc`) belong to YouTube Movies. `WD5TVriftSc` failed with error 5 on a real iPhone in December 2026, and both fail in some test browsers, although YouTube's API calls them embeddable in the US. The TV skips an episode when that happens.
 
 ## Where the commercials came from
 

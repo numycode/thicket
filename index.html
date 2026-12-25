@@ -720,7 +720,7 @@ const counter = fetch('posthog.txt').then(r => r.ok ? r.text() : '').then(t => t
 })).catch(() => {}); // an ad blocker is not a problem
 function tell(event, more) { counter.then(c => c?.capture(event, {...more, device: DEVICE}, {send_instantly: true, transport: 'sendBeacon'})); } // a beacon still goes out as the page closes
 function arrive() { sendWatched(); tell('visit'); }
-function sendWatched() { if (seconds) tell('watch', {show: cur.ep.show, title: cur.ep.title, seconds}); seconds = 0; }
+function sendWatched() { const s = Math.round(seconds); if (s) tell('watch', {show: cur.ep.show, title: cur.ep.title, seconds: s}); seconds = 0; }
 function problem(what) { tell('problem', {what, show: mode === 'ads' ? 'Commercials' : cur?.ep.show, title: (onScreen || cur?.ep)?.title, video: onScreen?.id}); }
 const told = new Set(); // an error in a timer comes back every second, so each one is sent once
 function pageError(e) { const what = `page error: ${e?.message || e}`.slice(0, 200); if (!told.has(what)) { told.add(what); problem(what); } }
@@ -913,7 +913,7 @@ function toYt() { // show the player, and make sure the video really starts
   const v = onScreen;
   put('yt');
   const check = next => { clearTimeout(stuck); stuck = setTimeout(() => { if (onScreen === v && mode !== 'break' && !playing) next(); }, 6000); };
-  check(() => { startMuted(); check(nudge); });
+  check(() => { startMuted(); check(function wait() { if (away) check(wait); else nudge(); }); }); // browsers hold videos back while the page is hidden, which is not a problem
 }
 function startMuted() { // browsers may refuse a video that starts with sound, but allow a silent one
   if (mode !== 'show' && mode !== 'ads') return;
@@ -973,8 +973,9 @@ function nudge() { // the browser held the video back: YouTube's own play button
   problem('video did not start by itself');
   $('now').innerHTML = `Press play on the screen<small>Your browser wants a click before ${mode === 'ads' ? 'the commercials' : esc(cur.ep.show)} can start.</small>`;
 }
-let watched = 0;
+let watched = 0, ticked = performance.now();
 setInterval(() => { // once a second: stop at the end of a part, and count time towards a sticker
+  const t = performance.now(), gap = Math.min(60, (t - ticked) / 1000); ticked = t; // hidden pages get a turn only every so often, and none while asleep
   if (demo || !cur || document.hidden && !playing) return;
   if (playing && onScreen && mode !== 'break' && !onFile()) { // near the end, fade picture and sound together
     const v = onScreen, now = yt.getCurrentTime(), end = v.start !== undefined ? v.start + v.seconds : yt.getDuration(), left = end - now;
@@ -988,8 +989,8 @@ setInterval(() => { // once a second: stop at the end of a part, and count time 
   if (mode !== 'show') return;
   const ep = cur.ep;
   if (ep.file ? $('file').paused : !playing) return;
-  if (++seconds === 300) sendWatched();
-  if (++watched === 180) award(ep.show);
+  if ((seconds += gap) >= 300) sendWatched();
+  if ((watched += gap) >= 180) award(ep.show);
 }, 1000);
 function live() { // join whatever is on right now
   pausedByHand = 0;
@@ -1010,7 +1011,9 @@ function back() {
   if (gone > 30 * 60e3) arrive();
   if (gone < 60e3 || !cur || mode === 'off' || demo || pausedByHand) return;
   if (onFile() ? !$('file').paused : mode === 'show' && yt?.getPlayerState?.() === 1) return; // it carried on by itself, as computers do
-  live();
+  if (!cur.show) return live();
+  if (mode === 'show') { held = mode; mode = 'break'; } // picked by hand: carry on with it
+  resume();
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { away = Date.now(); sendWatched(); } else back(); });
 addEventListener('pageshow', e => { if (e.persisted) back(); });
@@ -1506,7 +1509,12 @@ function onYouTubeIframeAPIReady(again) {
         setTimeout(() => { if (v !== onScreen || playing || yt.getPlayerState() !== 2) return; if (Date.now() - heardAt < 2000) startMuted(); else pause(!document.hidden && !away); }, 250);
       } else if (data !== 3) playing = false; if (data === YT.PlayerState.ENDED) { if (mode === 'ads') clip(); else if (mode === 'show' && !cur.ep.file && !nextPart()) ended(); } },
       onAutoplayBlocked: () => { startMuted(); },
-      onError: ({data}) => { problem(`YouTube error ${data}`); if (mode === 'ads') clip(); else if (cur && !cur.ep.file && !nextPart()) broken(); }
+      onError: ({data}) => {
+        if (!onScreen) return; // a second error from a video the TV has already left
+        problem(`YouTube error ${data}`); if (mode === 'ads') return clip();
+        const main = cur?.ep.parts && onScreen.seconds > cur.ep.seconds / 2; // without its main part, only filler is left
+        if (cur && !cur.ep.file && (main || !nextPart())) broken();
+      }
     }
   });
 }

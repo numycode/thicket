@@ -182,7 +182,7 @@ Keep these behaviours. Each one was asked for or fixes a real bug:
 - Autoplay works. If the browser blocks sound, the video starts muted and the next click or key turns sound on.
 - Thicket does the pausing, not YouTube. The paused card hides YouTube's own pause screen.
 - No arrow-key skipping and no hold for 2x speed (`controls: 0`, `disablekb: 1`).
-- Picking a show stays on that show, even if a video fails. It must not jump to another show.
+- Picking a show stays on that show, even if a video fails or the phone was locked. It must not jump to another show.
 - The TV follows the schedule without a refresh.
 - Nothing is drawn on top of a playing video. Bumpers and games appear between videos.
 - The show named before a station break is the one that plays after it.
@@ -266,7 +266,7 @@ The live site uses PostHog, so the owner can see visits, watch time, votes, prob
 | `visit` | The page opens, or someone comes back after 30 minutes away | |
 | `watch` | An episode ends or changes, the TV is turned off, the page is hidden, or 5 minutes pass | `show`, `title`, `seconds` |
 | `vote` | A thumb under the TV is pressed | `show`, `title`, `vote` and `was` (`up`, `down` or `none`) |
-| `problem` | A video fails or won't start, YouTube doesn't load, or the page has an error | `what`, `show`, `title`, `video` |
+| `problem` | A video fails, or won't start while the page is visible, YouTube doesn't load, or the page has an error | `what`, `show`, `title`, `video` |
 
 These four also have `device` (`computer`, `tablet` or `phone`).
 
