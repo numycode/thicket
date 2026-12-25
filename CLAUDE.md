@@ -173,7 +173,6 @@ Set in `BLOCKS`. Times are the viewer's local time.
 | `broken()` / `another()` | Skip a video that won't play |
 | `pause()` / `resume()` | Pause and play |
 | `back()` | Catch up after a phone was locked |
-| `tuck()` / `stir()` | Put Big TV's buttons away / bring them back |
 | `paint()` / `build()` | Refresh the schedule / build the show lists |
 
 Keep these behaviours. Each one was asked for or fixes a real bug:
@@ -183,7 +182,7 @@ Keep these behaviours. Each one was asked for or fixes a real bug:
 - No arrow-key skipping and no hold for 2x speed (`controls: 0`, `disablekb: 1`).
 - Picking a show stays on that show, even if a video fails. It must not jump to another show.
 - The TV follows the schedule without a refresh.
-- Big TV puts its buttons and frame away after 4 seconds, so the picture fills the screen. Moving the mouse, a tap or a key brings them back. They stay while the TV is paused, off or muted by the browser.
+- Big TV keeps its buttons and wooden frame on screen at all times. Never hide them, not even when nobody touches anything.
 - Nothing is drawn on top of a playing video. Bumpers and games appear between videos.
 
 ## Look and feel

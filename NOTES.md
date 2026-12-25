@@ -33,8 +33,8 @@ Background for anyone working on the code: how it got here, why things are the w
 | A hash orders the shows each day | It varies daily but still agrees across devices. |
 | Commercials count as a fixed 170 seconds (`ADS`) | Their real length varies, so the schedule uses an average and `live()` corrects small drift. |
 | Pausing covers the video with a Bramble card | YouTube shows its own "More videos" panel when paused. |
-| Big TV puts its buttons and frame away after 4 seconds | They took up to a quarter of the width on laptops and sideways phones. The picture grows into the space, because nothing may be drawn over a playing video. |
 | A picked show starts after 5 seconds, not 9 | "Start now" was the most pressed button in PostHog's first days. |
+| Big TV always shows its buttons and frame | Hiding them after 4 seconds, so the picture could fill the screen, was built and turned down before it went live. The owner wants them there at all times. |
 | Picking a show plays a random episode of it | It should feel like a channel, not an episode menu. |
 | Tailscale serves the folder, not nginx or Caddy | The files are static and only the private network needs them. It also provides HTTPS. |
 | Not Cloudflare Workers | Everyone who uses the site is on the private network, and files there are limited to 25 MB, which rules out disc rips. |
@@ -82,8 +82,6 @@ grep -n '/\* ----' index.html
 - The page can stay open for weeks. Anything that depends on the date belongs in `season()`, or is worked out when it is shown.
 - Two controls side by side can cover each other's tap area. Check with `document.elementFromPoint` at phone widths.
 - iPhones can't make a page full screen, so Big TV uses a CSS version (`fill()`).
-- The page can't see the mouse or taps over YouTube's player. While Big TV's buttons are away, the player ignores the pointer (`pointer-events: none`) so that a move or tap can bring them back.
-- In `tuck()`, a tap counts on `click`, not when the finger lands, or it could press a button that just appeared under it. A mouse move counts only at a new place, because browsers can send one when the layout changes.
 - Phones stop everything when locked. `back()` rejoins the schedule after a minute away.
 
 ## What was found for each show
@@ -118,7 +116,6 @@ Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by 
 
 - The whole finder page on the live server was never watched end to end by whoever wrote it. The full check has been used for real and worked.
 - Real phones: layouts were checked in emulated screens, plus tester screenshots.
-- Big TV putting its buttons away was tried with a stand-in video in Chromium, not with real YouTube videos, in Safari or on a real phone or tablet.
 - Episodes that use `file` (your own MP4s) work in the code but no real disc rip has been tried.
 - Spanish captions depend on an undocumented YouTube option.
 
@@ -131,7 +128,7 @@ npm install --no-save playwright && npx playwright install chromium   # first ti
 node test.js
 ```
 
-It turns the TV on, pauses and plays, leaves Big TV alone until its buttons go away, presses Live, walks two weeks of schedule to see that every show comes up, checks for sideways overflow at the five screen widths, moves the clock into other months, checks what PostHog would be given and what is hidden from it, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
+It turns the TV on, pauses and plays, presses Live, walks two weeks of schedule to see that every show comes up, checks for sideways overflow at the five screen widths, moves the clock into other months, checks what PostHog would be given and what is hidden from it, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
 
 - The page clips anything too wide, so `scrollWidth` looks fine even when something sticks out. The test turns the clipping off before measuring.
 - Playwright's fake clock swallows errors thrown inside timers, so the test reports those itself.
