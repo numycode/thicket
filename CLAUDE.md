@@ -21,6 +21,7 @@ Read `NOTES.md` before changing the player, schedule, finder or show list. It ha
 |---|---|
 | `index.html` | The whole site: CSS, JavaScript and SVG art inline. No build step, no framework, no dependencies. |
 | `feedback.py` | Small service on the server that saves notes from the feedback box. `thicket-feedback.service` starts it, `test_feedback.py` checks it. |
+| `accounts.py` | Logins: passkeys, and what each login keeps. `feedback.py` runs it, `test_accounts.py` checks it. |
 | `episodes.json` | Every episode on the channel, one per line |
 | `breaks.json` | Commercials (`"kind": "ad"`) and Sprout clips (`"kind": "sprout"`) |
 | `removed-shows.json` | Shows taken off after feedback. The site never loads it. |
@@ -209,11 +210,13 @@ The page is written in English, and `speak()` swaps the text. Episodes don't cha
 
 ## Saved data
 
+A login also keeps favorite shows, stickers and Bramble's outfit on the server (see "Logging in"). Everything else, and all of it for someone who isn't logged in, stays in the browser.
+
 Stickers, birthdays, favorite shows, thumbs up and down, language, volume and game progress are in `localStorage` under keys starting with `thicket-`. They belong to one browser at one address, so changing the site's address or port resets them for everyone. Don't rename the keys.
 
 ## Before you finish a change
 
-1. Run the data check above, and `node test.js` (setup is in `NOTES.md`).
+1. Run the data check above, and `node test.js` (setup is in `NOTES.md`). After changing `accounts.py` or `feedback.py`, also run `python3 test_accounts.py` and `python3 test_feedback.py`.
 2. Load the page and check the console for errors.
 3. Turn the TV on, pause, play, and pick a show from the list.
 4. Check widths of 320, 390, 760, 1100 and 1440: nothing overflows and no labels overlap.
@@ -252,6 +255,33 @@ sudo tailscale serve --bg --https=8443 --set-path=/feedback http://127.0.0.1:809
 - **Turn it off:** `sudo tailscale serve --https=8443 --set-path=/feedback off`, then `sudo systemctl disable --now thicket-feedback`
 - If port 8090 is taken, add another number to the end of `ExecStart` and use it in the `tailscale serve` line.
 
+## Logging in
+
+"Log into Thicket" is optional. A login has a name and a passkey, with no email or password. It keeps favorite shows (`favs`), stickers (`stickers`, `tally`) and Bramble's outfit (`wear`), and brings them to every device that logs in. It never changes the schedule.
+
+- The page talks to `/account`. Tailscale passes it to `feedback.py`, which hands it to `accounts.py`. Logins are saved in `/var/lib/thicket-feedback/accounts.db` (SQLite), next to the notes and outside the site.
+- Change those four values with `keep()`, not `save()`, or they never reach the server.
+- Stickers from two devices are added together. For favorites and the outfit, the newest change wins.
+- Changes that couldn't be sent are listed in `thicket-unsent` and go with the next change or visit.
+- Logging out clears those values from the browser, once the server has them, so the next person starts fresh.
+- The browser stays logged in for a year with a cookie that the page can't read and only `/account` gets. The server keeps a scrambled copy.
+- **Passkeys belong to the site's hostname.** If it changes, nobody can log in with the old ones.
+- Names are unique. Like feedback, never save or log who Tailscale says sent a request.
+- On a computer without the service, the page shows a failed `account` request in the console, and "Logging in isn't working right now" if someone tries. That is expected.
+
+Set it up once, on the server, after pulling. The feedback box has to be set up first:
+
+```
+sudo apt install python3-cryptography
+sudo systemctl restart thicket-feedback
+sudo tailscale serve --bg --https=8443 --set-path=/account http://127.0.0.1:8090/account
+```
+
+- **See the names:** `sudo python3 -c "import sqlite3; print(sqlite3.connect('/var/lib/thicket-feedback/accounts.db').execute('SELECT name FROM users').fetchall())"`
+- **Remove a login,** for example when someone lost their passkey and wants the name again (their progress goes too): `sudo python3 -c "import sqlite3; c = sqlite3.connect('/var/lib/thicket-feedback/accounts.db'); c.execute('PRAGMA foreign_keys = ON'); c.execute('DELETE FROM users WHERE name = ?', ['NAME']); c.commit()"`
+- **Turn it off:** `sudo tailscale serve --https=8443 --set-path=/account off`
+- **Back it up:** copy `accounts.db`. Nothing else has these logins.
+
 ## Counting
 
 The live site uses PostHog, so the owner can see visits, watch time, votes, problems, clicks and recordings of how the page is used. The code is the "counting" section of `index.html`, which loads PostHog's script. The script sends clicks, page views and recordings by itself. Thicket adds four events:
@@ -267,11 +297,11 @@ These four also have `device` (`computer`, `tablet` or `phone`).
 
 - **Turn it on:** put the project token in `/srv/thicket/posthog.txt` on the server. Git ignores that file. Without it PostHog's script isn't loaded and nothing is sent, so copies on other computers don't count. Recordings also need "Record user sessions" on in the PostHog project. The missing file shows as a 404 in the console, which is expected.
 - **Turn it off:** delete that file. Pages that are already open keep counting and recording until they are reloaded.
-- The page never sends birthdays, notes or anything else that says who is watching. Put `class="ph-no-capture"` on anything that shows them: it keeps the element out of recordings and click tracking. PostHog hides typed text by itself. The About section promises this, so change its words, in both languages, if what is sent changes.
+- When someone logs in, the page tells PostHog their name with `identify()`, using the login's random ID, so all their devices are one person there. It never sends birthdays, notes or anything else that says who is watching. Put `class="ph-no-capture"` on anything that shows them: it keeps the element out of recordings and click tracking. PostHog hides typed text by itself. The About section promises this, so change its words, in both languages, if what is sent changes.
 - A changed or withdrawn vote is another event. Likes for a show are its events with `vote` up minus those with `was` up, and the same for down. Votes don't change the schedule. The owner wants to collect some first, then decide.
 - Each browser keeps a random number in `localStorage`, under a key starting with `ph_`, so PostHog knows when it comes back. The owner asked for this. There are no cookies: they wouldn't last longer in Safari, and they'd be sent to the server with every request. PostHog only falls back to a cookie if `localStorage` is blocked or full. Safari deletes the number after 7 days without a tap or click on Thicket, unless Thicket was added to the Home Screen. After that, or in a private window, the browser counts as a new one.
-- **Name a browser:** open it under People in PostHog and add a property called `name`. This needs `person_profiles: 'always'`. Names stay in PostHog; never put them in this repo or in the page.
-- Don't call `reset()`: it gives the browser a new number. To count visits in PostHog, count `visit` events. To count how many visits had some other event, count `$session_id`, not `distinct_id`; reloads within half an hour share one.
+- **Name a browser** that isn't logged in: open it under People in PostHog and add a property called `name`. This needs `person_profiles: 'always'`. Names stay in PostHog; never put them in this repo or in the page.
+- Only logging out calls `reset()`, so the next person isn't counted as the last one. Don't call it anywhere else: it gives the browser a new number. To count visits in PostHog, count `visit` events. To count how many visits had some other event, count `$session_id`, not `distinct_id`; reloads within half an hour share one.
 - PostHog is sent the site's address, but only the private network can open it. Don't turn the referrer off for the whole page to hide it: YouTube refuses to play embeds without it (error 153).
 - Recordings show the page but not the video, because YouTube's player is a separate page inside it.
 - PostHog's servers still see the address a request comes from. `$ip` is filled with zeros so it isn't saved with the event.

@@ -1,9 +1,13 @@
-"""Saves notes from the site's feedback box, one JSON line each. Setup is in CLAUDE.md, "Feedback".
+"""Saves notes from the site's feedback box, one JSON line each, and passes /account to accounts.py. Setup is in CLAUDE.md, "Feedback" and "Logging in".
 
 Run: python3 feedback.py path/to/feedback.jsonl [port]"""
 import json, os, sys
 from datetime import datetime
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+import accounts
 
 LONGEST = 1000       # characters in a note, same as maxlength in index.html
 FULL = 5_000_000     # shortcut: stops saving at 5 MB (thousands of notes) so nobody can fill the disk; empty the file if it is reached
@@ -13,14 +17,39 @@ class Box(BaseHTTPRequestHandler):
     timeout = 10     # seconds before a stalled sender is dropped
 
     def do_POST(self):
-        self.send_response(self.keep())
-        self.send_header('Content-Length', '0')
-        self.end_headers()
-
-    def keep(self):
+        self.cookie, body = None, b''
         # Other websites can't send JSON here without the browser asking first, and that question gets refused.
         if self.headers.get_content_type() != 'application/json':
-            return 415
+            status = 415
+        elif self.path.rstrip('/') == '/account':
+            status, body = self.account()
+        else:
+            status = self.keep()
+        self.send_response(status)
+        if self.cookie is not None:
+            self.send_header('Set-Cookie', f'thicket={self.cookie}; Path=/account; Max-Age={accounts.YEAR if self.cookie else 0}; HttpOnly; Secure; SameSite=Strict')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def account(self):
+        try:
+            size = int(self.headers['Content-Length'])
+            if not 0 < size <= accounts.BIGGEST + 5000:
+                return 413, b''
+            ask = json.loads(self.rfile.read(size))
+            cookie = SimpleCookie(self.headers['Cookie']).get('thicket')
+            reply, self.cookie = accounts.answer(Path(self.server.path).with_name('accounts.db'), self.server.asked, ask, self.headers['Host'], cookie.value if cookie else '')
+            return 200, json.dumps(reply).encode()
+        except accounts.No as no:
+            return no.args[0], b''
+        except (TypeError, ValueError, KeyError, AttributeError, IndexError, CookieError):
+            return 400, b''
+        except Exception as e:
+            print('logging in is broken:', repr(e), file=sys.stderr)
+            return 500, b''
+
+    def keep(self):
         try:
             size = int(self.headers['Content-Length'])
             if not 0 < size <= LONGEST * 12 + 100:  # one emoji can take 12 bytes in JSON
@@ -51,4 +80,5 @@ if __name__ == '__main__':
     os.umask(0o077)  # only the service's own user can read the notes
     server = HTTPServer(('127.0.0.1', int(sys.argv[2]) if len(sys.argv) > 2 else 8090), Box)
     server.path = sys.argv[1]
+    server.asked = {}  # passkey challenges that are waiting for an answer
     server.serve_forever()

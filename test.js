@@ -1,9 +1,14 @@
 // Browser test with a stand-in for YouTube, so it can't trigger the rate limit. How to run it: NOTES.md, "Testing without YouTube".
 const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const SITE = 'http://thicket.test';
+const SITE = 'http://localhost'; // browsers only allow passkeys on https or localhost
+const PORT = 8096; // where this test runs feedback.py, for logging in
 const MOCK = `window.YT = {PlayerState: {ENDED: 0, PLAYING: 1, PAUSED: 2}, Player: function (id, o) {
   let st = -1, v = {}; window.fail = data => { const id = window.last; o.events.onError({data}); return id; }; window.set = s => { st = s; o.events.onStateChange({data: s}); };
   Object.assign(this, {loadVideoById: x => { v = x; window.last = x.videoId; setTimeout(() => set(1), 10); }, cueVideoById: x => v = x,
@@ -19,9 +24,22 @@ const FINDER_MOCK = `window.YT = {Player: function (id, o) {
 
 // PostHog's script, replaced by a list of what it would be given.
 const POSTHOG = `window.sent = [];
-window.posthog = { init(token, config) { window.setup = { token, ...config }; }, capture(event, properties) { sent.push({ event, properties }); } };`;
+window.posthog = { init(token, config) { window.setup = { token, ...config }; }, identify(id, set) { sent.push({ event: 'identify', id, ...set }); }, reset() { sent.push({ event: 'reset' }); }, capture(event, properties) { sent.push({ event, properties }); } };`;
+
+// Hands a login request to the real service, as Tailscale does on the server.
+const account = route => new Promise((ok, no) => {
+  const q = route.request();
+  q.allHeaders().then(({ cookie = '' }) => {
+    const r = http.request({ port: PORT, host: '127.0.0.1', path: '/account', method: 'POST', headers: { 'Content-Type': q.headers()['content-type'], 'Content-Length': q.postDataBuffer().length, Host: 'localhost', Cookie: cookie } }, a => {
+      const body = []; a.on('data', b => body.push(b)).on('end', () => route.fulfill({ status: a.statusCode, headers: a.headers['set-cookie'] ? { 'set-cookie': a.headers['set-cookie'][0] } : {}, body: Buffer.concat(body) }).then(ok, no));
+    });
+    r.on('error', () => route.abort().then(ok, no)); r.end(q.postDataBuffer());
+  }, no);
+});
 
 (async () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'thicket-'));
+  const service = spawn('python3', [path.join(__dirname, 'feedback.py'), path.join(folder, 'feedback.jsonl'), PORT], { stdio: 'ignore' });
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ timezoneId: 'America/New_York', viewport: { width: 1100, height: 900 } });
@@ -32,6 +50,7 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
       const url = new URL(route.request().url());
       if (url.pathname === '/iframe_api') return route.fulfill({ body: MOCK, contentType: 'text/javascript' });
       if (url.pathname === '/posthog.txt') return route.fulfill({ body: 'phc_test\n' });
+      if (url.pathname === '/account') return account(route);
       if (url.host === 'us-assets.i.posthog.com') return route.fulfill({ body: POSTHOG, contentType: 'text/javascript' });
       if (url.origin === SITE) return route.fulfill({ path: path.join(__dirname, url.pathname) });
       return route.abort();
@@ -193,6 +212,64 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
     }
     await phone.close();
 
+    // Logging in with a passkey, on two devices that share it as a family's phones and computers do.
+    const device = async () => {
+      const p = await (await browser.newContext({ viewport: { width: 1100, height: 900 } })).newPage();
+      p.on('pageerror', e => errors.push(String(e)));
+      await p.route('**/*', serve);
+      const cdp = await p.context().newCDPSession(p);
+      await cdp.send('WebAuthn.enable');
+      const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+      await p.addInitScript(() => sessionStorage.setItem('thicket-seen', 1));
+      await p.goto(`${SITE}/index.html`);
+      await p.waitForFunction('eps.length');
+      return { p, cdp, authenticatorId };
+    };
+    const theirs = p => p.evaluate('waiting.then(() => ({ name: me?.name, stickers, tally, hat: wear?.Hats, favs, unsent: unsent.size }))');
+    const says = (p, text) => p.waitForFunction(t => $('lsay').textContent === t, text);
+    const { p: one, ...a } = await device(), { p: two, ...b } = await device();
+    await one.evaluate(() => { award('Bluey'); wear = { Hats: 'crown', Faces: '', Necks: '' }; keep('wear', wear); });
+    await one.click('[data-fav="Franklin"]');
+    await one.fill('#lname', 'Robin');
+    await one.click('#lform button');
+    await says(one, "You're in!");
+    assert.deepEqual(await theirs(one), { name: 'Robin', stickers: ['Bluey'], tally: {}, hat: 'crown', favs: ['Franklin'], unsent: 0 }, 'a new login starts with what the browser had');
+    assert.equal(await one.textContent('#hi'), 'Hi, Robin!');
+    const known = await one.evaluate("sent.find(e => e.event === 'identify')");
+    assert.deepEqual([known.name, known.id], ['Robin', await one.evaluate('me.id')], 'PostHog gets the name');
+    await two.fill('#lname', 'robin');
+    await two.click('#lform button');
+    await says(two, 'Someone already has that name. Try another one.');
+    const { credentials: [key] } = await a.cdp.send('WebAuthn.getCredentials', { authenticatorId: a.authenticatorId });
+    await b.cdp.send('WebAuthn.addCredential', { authenticatorId: b.authenticatorId, credential: key });
+    await two.evaluate(() => { award('Kipper'); keep('favs', favs = ['Bluey']); });
+    await two.click('#lin');
+    await says(two, "You're in!");
+    const both = { name: 'Robin', stickers: ['Bluey', 'Kipper'], tally: {}, hat: 'crown', favs: ['Franklin', 'Bluey'], unsent: 0 };
+    assert.deepEqual(await theirs(two), both, 'both devices together');
+    await one.reload();
+    await one.waitForFunction('eps.length');
+    assert.deepEqual(await theirs(one), both, 'still logged in after a reload, with what the other device added');
+    // Without a connection, changes wait and are sent later.
+    await one.route('**/account', route => route.abort());
+    await one.click('[data-fav="Franklin"]');
+    await one.evaluate('sync()');
+    assert.equal((await theirs(one)).unsent, 1);
+    await one.click('#leave');
+    await says(one, "That didn't work, so you're still logged in. Try again later.");
+    assert.equal((await theirs(one)).name, 'Robin');
+    await one.unroute('**/account');
+    await one.reload();
+    await one.waitForFunction('eps.length');
+    assert.deepEqual((await theirs(one)).favs, ['Bluey'], 'a change made offline survives a reload');
+    await one.click('#leave');
+    await says(one, 'See you soon! Everything is saved with your login.');
+    assert.deepEqual(await theirs(one), { name: undefined, stickers: [], tally: {}, hat: undefined, favs: [], unsent: 0 }, 'the next person starts fresh');
+    assert.equal(await one.evaluate("load('stickers').length + sent.filter(e => e.event === 'reset').length"), 1);
+    await two.evaluate('sync()');
+    assert.deepEqual(await theirs(two), { ...both, favs: ['Bluey'] }, 'logging out in one place loses nothing');
+    await one.context().close(); await two.context().close();
+
     // A page left open follows the months. 29 February birthdays move to the 28th.
     const on = async day => { await page.clock.setSystemTime(day); return page.evaluate(() => { paint(); return [xmas(), eps.some(e => e.month === 12), !!document.querySelector('.snow')]; }); };
     assert.deepEqual(await on('2026-12-20T17:00:00Z'), [true, true, true], 'Christmas in December');
@@ -231,6 +308,7 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
     assert.deepEqual(errors, [], 'errors on the page');
     console.log('all good');
   } finally {
+    service.kill(); fs.rmSync(folder, { recursive: true });
     await browser.close();
   }
 })().catch(e => { console.error(e); process.exit(1); });

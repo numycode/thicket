@@ -5,3 +5,5 @@ videos/
 node_modules/
 # the PostHog project token, only on the server
 posthog.txt
+# made by Python when a test runs
+__pycache__/

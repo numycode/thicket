@@ -38,6 +38,9 @@ Background for anyone working on the code: how it got here, why things are the w
 | Not Cloudflare Workers | Everyone who uses the site is on the private network, and files there are limited to 25 MB, which rules out disc rips. |
 | Not Vercel | It would be another public host, with no advantage here. |
 | Pressing a heart moves the show to the front straight away | It shows what the heart is for. The second click of a double click is ignored, because another card may be there by then. |
+| Our own passkeys, not Clerk | Clerk's live version needs a domain the owner controls, and the site is on a private Tailscale address. |
+| Logins live in `feedback.py`'s service | One service to run on the server instead of two. |
+| The login button is first in the strip of shows | The menu has no room for a seventh tile on phones. |
 | The language button is a menu tile | A toggle switch was tried first and looked AI-made. |
 
 ## Finding your way around `index.html`
@@ -54,6 +57,15 @@ grep -n '/\* ----' index.html
 - `body[data-time]` is `day`, `dusk` or `night`. `body.xmas` is on all December.
 - The playroom has five games in `GAMES`: dress up, colouring, matching, garden, music. Stickers for playing are in `TOYS`, and a show's sticker comes after watching it for 3 minutes.
 - Space pauses. Keys 1 to 8 play the mushrooms.
+
+## Adding a username and password later
+
+`accounts.py` keeps who someone is (`users`) apart from how they prove it (`passkeys`), and everything after logging in only looks at `sessions`. To add passwords:
+
+1. Add a table `passwords (user, salt, hash)` next to `passkeys`, using `hashlib.scrypt` from Python's standard library.
+2. In `answer()`, let `join` and `login` accept a `password` instead of a passkey. Both only have to end up with `user`. The session, cookie and saving stay as they are.
+3. Limit wrong guesses for each name. Passkeys can't be guessed, so nothing does that yet.
+4. On the page, add a password field to `#lform` and send it from `passkey()`'s place. `arrived()` handles the answer either way.
 
 ## Traps already hit
 
@@ -117,17 +129,18 @@ Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by 
 - Real phones: layouts were checked in emulated screens, plus tester screenshots.
 - Episodes that use `file` (your own MP4s) work in the code but no real disc rip has been tried.
 - Spanish captions depend on an undocumented YouTube option.
+- Passkeys were tested with Chromium's pretend device, not on a real iPhone, iPad, Mac or Windows computer, and `/account` was never tried through Tailscale.
 
 ## Testing without YouTube
 
-`test.js` stands in for YouTube's script, so it is quick, repeatable and can't trigger the rate limit. It needs Node with Playwright, but no web server. Run it from the project folder:
+`test.js` stands in for YouTube's script, so it is quick, repeatable and can't trigger the rate limit. It needs Node with Playwright, and Python with `cryptography` for logging in, but no web server. Run it from the project folder:
 
 ```
 npm install --no-save playwright && npx playwright install chromium   # first time only
 node test.js
 ```
 
-It turns the TV on, pauses and plays, presses Live, walks two weeks of schedule to see that every show comes up, checks that favorites reorder the show lists but not the schedule, checks for sideways overflow at the five screen widths, moves the clock into other months, checks what PostHog would be given and what is hidden from it, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
+It turns the TV on, pauses and plays, presses Live, walks two weeks of schedule to see that every show comes up, checks that favorites reorder the show lists but not the schedule, checks for sideways overflow at the five screen widths, moves the clock into other months, checks what PostHog would be given and what is hidden from it, logs in on two browsers with Chromium's pretend passkey device and the real `accounts.py`, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
 
 - The page clips anything too wide, so `scrollWidth` looks fine even when something sticks out. The test turns the clipping off before measuring.
 - Playwright's fake clock swallows errors thrown inside timers, so the test reports those itself.
