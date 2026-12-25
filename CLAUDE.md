@@ -29,7 +29,7 @@ Read `NOTES.md` before changing the player, schedule, finder or show list. It ha
 | `NOTES.md` | History, reasons, known traps, what each show's sources looked like, and how to test |
 | `CLAUDE.md` | This file. The web server serves both of these. |
 
-External requests: the YouTube IFrame API and one Google Font (Grandstander).
+External requests: the YouTube IFrame API, one Google Font (Grandstander), and on the live site PostHog's script (see "Counting").
 
 ## Running it
 
@@ -251,6 +251,28 @@ sudo tailscale serve --bg --https=8443 --set-path=/feedback http://127.0.0.1:809
 - **Turn it off:** `sudo tailscale serve --https=8443 --set-path=/feedback off`, then `sudo systemctl disable --now thicket-feedback`
 - If port 8090 is taken, add another number to the end of `ExecStart` and use it in the `tailscale serve` line.
 
+## Counting
+
+The live site uses PostHog, so the owner can see visits, watch time, problems, clicks and recordings of how the page is used. The code is the "counting" section of `index.html`, which loads PostHog's script. The script sends clicks, page views and recordings by itself. Thicket adds three events:
+
+| Event | When | What it holds |
+|---|---|---|
+| `visit` | The page opens, or someone comes back after 30 minutes away | |
+| `watch` | An episode ends or changes, the TV is turned off, the page is hidden, or 5 minutes pass | `show`, `title`, `seconds` |
+| `problem` | A video fails or won't start, YouTube doesn't load, or the page has an error | `what`, `show`, `title`, `video` |
+
+These three also have `device` (`computer`, `tablet` or `phone`).
+
+- **Turn it on:** put the project token in `/srv/thicket/posthog.txt` on the server. Git ignores that file. Without it PostHog's script isn't loaded and nothing is sent, so copies on other computers don't count. Recordings also need "Record user sessions" on in the PostHog project. The missing file shows as a 404 in the console, which is expected.
+- **Turn it off:** delete that file. Pages that are already open keep counting and recording until they are reloaded.
+- Never send birthdays, notes or anything else that says who is watching. Put `class="ph-no-capture"` on anything that shows them: it keeps the element out of recordings and click tracking. PostHog hides typed text by itself. The About section promises this, so change its words, in both languages, if what is sent changes.
+- `persistence: 'memory'` means no cookies and nothing kept in the browser. Each visit gets a new random number, so visits can't be joined into a person. Keep it, and don't call `identify`: children may be watching.
+- PostHog is sent the site's address, but only the private network can open it. Don't turn the referrer off for the whole page to hide it: YouTube refuses to play embeds without it (error 153).
+- Recordings show the page but not the video, because YouTube's player is a separate page inside it.
+- PostHog's servers still see the address a request comes from. `$ip` is filled with zeros so it isn't saved with the event.
+- YouTube error 150 can mean blocked or rate limited (see "Testing videos"), so one report doesn't prove a video is bad.
+- Ad blockers often block PostHog, so the numbers can be low.
+
 ## Hosting
 
 Live since 24 December 2026 on an always-on Linux server that only the owner's private network can reach. Its name and address are left out because this repo is public. Ask the owner if you need them.
@@ -260,7 +282,7 @@ Live since 24 December 2026 on an always-on Linux server that only the owner's p
 - **To update the site:** commit, push, then run `git -C /srv/thicket pull --ff-only` on the server. Pushing alone changes nothing for viewers.
 - **To undo a bad update:** revert the commit, push, and pull again.
 - **To take it down:** `tailscale serve --https=8443 off`. With the feedback box set up, it asks first, because this removes both paths.
-- Never edit files on the server, or the next pull may refuse to run.
+- Never edit the repo's files on the server, or the next pull may refuse to run.
 - Never use `tailscale funnel`. It would make the site public.
 - `videos/` isn't in git, so disc rips have to be copied to the server separately. Check the free space first.
 

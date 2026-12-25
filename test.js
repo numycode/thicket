@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 
 const SITE = 'http://thicket.test';
 const MOCK = `window.YT = {PlayerState: {ENDED: 0, PLAYING: 1, PAUSED: 2}, Player: function (id, o) {
-  let st = -1, v = {}; window.set = s => { st = s; o.events.onStateChange({data: s}); };
+  let st = -1, v = {}; window.fail = data => { const id = window.last; o.events.onError({data}); return id; }; window.set = s => { st = s; o.events.onStateChange({data: s}); };
   Object.assign(this, {loadVideoById: x => { v = x; window.last = x.videoId; setTimeout(() => set(1), 10); }, cueVideoById: x => v = x,
     playVideo: () => set(1), pauseVideo: () => set(2), stopVideo: () => st = 5, getPlayerState: () => st, getCurrentTime: () => 100, getDuration: () => 1500,
     mute() {}, unMute() {}, setVolume() {}, getOption: () => [], setOption() {}, destroy() {}});
@@ -17,6 +17,10 @@ const FINDER_MOCK = `window.YT = {Player: function (id, o) {
     getVideoData: () => answers[v] > 0 ? {video_id: v, title: v} : {}, getDuration: () => answers[v] > 0 ? answers[v] : 0});
   setTimeout(() => o.events.onReady({}), 10); }}; onYouTubeIframeAPIReady();`;
 
+// PostHog's script, replaced by a list of what it would be given.
+const POSTHOG = `window.sent = []; let visit = 0;
+window.posthog = { init(token, config) { window.setup = { token, ...config }; }, reset() { visit++; }, capture(event, properties) { sent.push({ event, properties, visit }); } };`;
+
 (async () => {
   const browser = await chromium.launch();
   try {
@@ -27,6 +31,8 @@ const FINDER_MOCK = `window.YT = {Player: function (id, o) {
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
       if (url.pathname === '/iframe_api') return route.fulfill({ body: MOCK, contentType: 'text/javascript' });
+      if (url.pathname === '/posthog.txt') return route.fulfill({ body: 'phc_test\n' });
+      if (url.host === 'us-assets.i.posthog.com') return route.fulfill({ body: POSTHOG, contentType: 'text/javascript' });
       if (url.origin === SITE) return route.fulfill({ path: path.join(__dirname, url.pathname) });
       return route.abort();
     });
@@ -55,8 +61,36 @@ const FINDER_MOCK = `window.YT = {Player: function (id, o) {
     await page.clock.runFor(500);
     assert.deepEqual(await state(), ['show', 1], 'playing again should go back to the show');
 
+    // What is counted: the visit, the seconds watched and what went wrong.
+    const before = await page.evaluate('seconds');
+    await page.clock.runFor(20000);
+    await page.evaluate("sendWatched(), pageError(Error('oops at ' + location.host)), pageError(Error('oops at ' + location.host))");
+    const sent = await page.evaluate('sent');
+    assert.deepEqual(sent.map(e => e.event), ['visit', 'watch', 'problem'], 'the same page error is sent once');
+    assert.equal(sent[1].properties.seconds, before + 20, 'every second on the screen counts');
+    assert.equal(sent[1].properties.show, await page.evaluate('cur.ep.show'));
+    assert.deepEqual(await page.evaluate('[setup.token, setup.persistence, setup.before_send({ properties: { $ip: "1.2.3.4" } }).properties.$ip]'), ['phc_test', 'memory', '0.0.0.0'], "no cookies, and the viewer's address is replaced");
+    // Names and notes must stay out of recordings and click tracking.
+    await page.evaluate(() => { const d = new Date(); bdays = [{ name: 'Robin', m: d.getMonth(), d: d.getDate() }]; air(eps[0], 0, { show: eps[0].show }); bdays = []; });
+    assert.equal(await page.evaluate("document.querySelector('#signbody h2').textContent"), 'Robin!');
+    assert.ok(await page.evaluate("['#bname', '#cards', '#ftext', '#signbody h2'].every(s => document.querySelector(s).closest('.ph-no-capture'))"), 'names and notes are hidden from PostHog');
+    await page.evaluate('roll()');
+    await page.clock.runFor(5000);
+    await page.evaluate("away = Date.now() - 31 * 60e3, back()");
+    assert.deepEqual(await page.evaluate('sent.slice(-2).map(e => [e.event, e.visit === sent[0].visit])'), [['watch', true], ['visit', false]], 'time watched before coming back belongs to the old visit');
+    await page.clock.runFor(5000);
+    await page.evaluate("turnOff('')");
+    assert.equal(await page.evaluate('sent.at(-1).event'), 'watch', 'turning the TV off sends what was watched');
+    assert.equal(await page.evaluate('new Set(sent.map(e => e.visit)).size'), 2, 'coming back after half an hour is a new visit');
+    // A video that refuses to play is reported, and the TV moves on.
+    await page.evaluate(() => { air(eps[0], 0, { show: eps[0].show }); roll(); });
+    await page.clock.runFor(500);
+    const id = await page.evaluate('fail(150)');
+    const last = await page.evaluate('sent.at(-1)');
+    assert.deepEqual([last.properties.what, last.properties.video], ['YouTube error 150', id]);
+
     // Four minutes into a show, Live joins it there instead of starting it again.
-    const late = await page.evaluate(() => { let t = Date.now(); while (Math.floor(onAt(new Date(t)).offset) !== 240) t += 1000; return t; });
+    const late = await page.evaluate(() => { let t = Date.now(); while (Math.floor(onAt(new Date(t)).offset) !== 240) t += 100; return t; }); // small steps land early in that second, so the running clock doesn't leave it
     await page.clock.setSystemTime(late);
     await page.evaluate(() => air(eps[0], 0, { show: eps[0].show }));
     await page.click('#live');

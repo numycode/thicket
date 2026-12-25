@@ -3,3 +3,5 @@
 videos/
 # Playwright, for test.js
 node_modules/
+# the PostHog project token, only on the server
+posthog.txt
