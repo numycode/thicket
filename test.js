@@ -40,8 +40,9 @@ const account = route => new Promise((ok, no) => {
 (async () => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'thicket-'));
   const service = spawn('python3', [path.join(__dirname, 'feedback.py'), path.join(folder, 'feedback.jsonl'), PORT], { stdio: 'ignore' });
-  const browser = await chromium.launch();
+  let browser;
   try {
+    browser = await chromium.launch();
     const page = await browser.newPage({ timezoneId: 'America/New_York', viewport: { width: 1100, height: 900 } });
     const errors = [];
     let shape = { width: 1600, height: 900 }; // what YouTube says about every video
@@ -289,8 +290,16 @@ const account = route => new Promise((ok, no) => {
     const { credentials: [key] } = await a.cdp.send('WebAuthn.getCredentials', { authenticatorId: a.authenticatorId });
     await b.cdp.send('WebAuthn.addCredential', { authenticatorId: b.authenticatorId, credential: key });
     await two.evaluate(() => { award('Kipper'); favs.Bluey = true; keep('favs', favs); });
+    // Lose the first merge response, then reopen with the same login.
+    const dropMerge = route => route.request().postDataJSON().do === 'save' ? route.abort() : route.fallback();
+    await two.route('**/account', dropMerge);
     await two.click('#lin');
     await says(two, "You're in!");
+    await theirs(two); // let the first save fail before reconnecting
+    assert.ok(await two.evaluate("load('unsent', []).includes('stickers')"), 'the first merge is queued in storage');
+    await two.unroute('**/account', dropMerge);
+    await two.reload();
+    await two.waitForFunction('eps.length');
     const both = { name: 'Robin', stickers: ['Bluey', 'Kipper'], tally: {}, hat: 'crown', favs: ['Bluey', 'Franklin'], unsent: 0 };
     assert.deepEqual(await theirs(two), both, 'both devices together');
     await one.reload();
@@ -316,20 +325,54 @@ const account = route => new Promise((ok, no) => {
     assert.deepEqual((await theirs(one)).favs, ['Bluey', 'Kipper', 'LeapFrog'], 'a change made offline survives a reload');
     const tab = await one.context().newPage(); // the same browser, a second time
     await tab.route('**/*', serve);
+    await tab.addInitScript(() => sessionStorage.setItem('thicket-seen', 1));
     await tab.goto(`${SITE}/index.html`);
     await tab.waitForFunction('eps.length');
     assert.equal((await theirs(tab)).name, 'Robin');
+    // Same browser, same login, two edits while offline. Neither tab may overwrite the other edit.
+    const offline = route => route.abort();
+    for (const p of [one, tab]) await p.route('**/account', offline);
+    await one.click('[data-fav="Bluey"]');
+    await one.evaluate('sync()');
+    await tab.click('[data-fav="Kipper"]');
+    await tab.evaluate('sync()');
+    assert.deepEqual(await tab.evaluate("load('unsent', []).sort()"), ['fav Bluey', 'fav Kipper']);
+    await tab.close();
+    await one.unroute('**/account', offline);
+    await one.reload();
+    await one.waitForFunction('eps.length');
+    assert.deepEqual((await theirs(one)).favs, ['LeapFrog'], 'both tabs’ offline edits survive a reload');
+    const follower = await one.context().newPage();
+    await follower.route('**/*', serve);
+    await follower.goto(`${SITE}/index.html`);
+    await follower.waitForFunction('eps.length');
+
+    let releaseLeave;
+    const leaveHeld = new Promise(resolve => { releaseLeave = resolve; });
+    await one.route('**/account', async route => {
+      if (route.request().postDataJSON().do !== 'leave') return route.fallback();
+      await leaveHeld; return route.fallback();
+    });
+    const leaveStarted = one.waitForRequest(r => r.url().endsWith('/account') && r.postDataJSON().do === 'leave');
     await one.evaluate('watched = 170');
     await one.click('#leave');
+    try {
+      await leaveStarted;
+      await one.evaluate(() => {
+        document.querySelector('[data-fav="Bluey"]').click();
+        $('mix').click(); tick('Bramble booper'); award('Franklin');
+      });
+      assert.deepEqual(await one.evaluate("[!!favs.Bluey, wear.Hats, Object.keys(tally), stickers.includes('Franklin'), unsent.size]"), [false, 'crown', [], false, 0], 'account changes pause during logout');
+    } finally { releaseLeave(); }
     await says(one, 'See you soon! Everything is saved with your login.');
     assert.deepEqual(await theirs(one), { name: undefined, stickers: [], tally: {}, hat: undefined, favs: [], unsent: 0 }, 'the next person starts fresh');
-    await tab.waitForFunction('!me');
-    await tab.evaluate("back(), sync()");
-    assert.deepEqual(await theirs(tab), await theirs(one), 'the other tab is logged out too');
+    await follower.waitForFunction('!me');
+    await follower.evaluate("back(), sync()");
+    assert.deepEqual(await theirs(follower), await theirs(one), 'the other tab is logged out too');
     assert.equal(await one.evaluate("watched + Object.keys(load('favs')).length + load('stickers').length"), 0, 'and puts nothing back');
     assert.equal(await one.evaluate("load('stickers').length + sent.filter(e => e.event === 'reset').length"), 1);
     await two.evaluate('sync()');
-    assert.deepEqual(await theirs(two), { ...both, favs: ['Bluey', 'Kipper', 'LeapFrog'] }, 'logging out in one place loses nothing');
+    assert.deepEqual(await theirs(two), { ...both, favs: ['LeapFrog'] }, 'logging out in one place loses nothing');
     // A browser that can't store anything can still log in, and asks the server only a few times.
     let asked = 0;
     await one.evaluate(() => { Storage.prototype.setItem = () => { throw Error('full'); }; });
@@ -380,6 +423,6 @@ const account = route => new Promise((ok, no) => {
     console.log('all good');
   } finally {
     service.kill(); fs.rmSync(folder, { recursive: true });
-    await browser.close();
+    await browser?.close();
   }
 })().catch(e => { console.error(e); process.exit(1); });

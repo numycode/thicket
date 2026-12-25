@@ -266,7 +266,7 @@ sudo tailscale serve --bg --https=8443 --set-path=/feedback http://127.0.0.1:809
 - **Restart it:** `sudo systemctl restart thicket-feedback`
 - **Update `cryptography`,** now and then: `sudo /opt/thicket/bin/pip install -U cryptography`, then restart it. If an upgrade of the server's Python breaks the service, run the `venv` line again with `--clear`, then the `pip` line.
 - **Turn it off:** `sudo tailscale serve --https=8443 --set-path=/feedback off`, then `sudo systemctl disable --now thicket-feedback`
-- If port 8090 is taken, add another number to the end of `ExecStart` and use it in the `tailscale serve` line.
+- If port 8090 is taken, add another number to the end of `ExecStart` and use it in both `tailscale serve` commands, for `/feedback` and `/account`.
 
 ## Logging in
 
@@ -286,7 +286,7 @@ sudo tailscale serve --bg --https=8443 --set-path=/feedback http://127.0.0.1:809
 - Names are unique. Like feedback, never save or log who Tailscale says sent a request.
 - On a computer without the service, the page shows a failed `account` request in the console, and "Logging in isn't working right now" if someone tries. That is expected.
 
-Set it up once, on the server, after pulling. If the feedback box was set up without `/opt/thicket`, run its first five lines again before these:
+Set it up once, on the server, after pulling. If the feedback box was set up without `/opt/thicket`, run its first five lines again before these. Use the same port as the feedback service in place of 8090 if you changed it:
 
 ```
 sudo systemctl restart thicket-feedback

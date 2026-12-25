@@ -718,7 +718,7 @@ const player = new Promise(r => resolvePlayer = r);
 
 /* ---- kept in this browser only ---- */
 function load(k, d) { try { return JSON.parse(localStorage.getItem('thicket-' + k)) ?? d; } catch { return d; } }
-function save(k, v) { try { localStorage.setItem('thicket-' + k, JSON.stringify(v)); } catch {} }
+function save(k, v) { try { localStorage.setItem('thicket-' + k, JSON.stringify(v)); return true; } catch {} }
 
 /* ---- birthdays ---- */
 let bdays = load('birthdays', []);
@@ -1137,35 +1137,47 @@ document.addEventListener('click', e => {
 });
 
 /* ---- logging in: accounts.py on the server keeps favorites, stickers and Bramble's outfit. Logged out, they stay in this browser ---- */
-let favs = load('favs', {}), me = load('me', null), stored = me?.id, waiting = Promise.resolve(), soon;
+let favs = load('favs', {}), me = load('me', null), stored = me?.id, waiting = Promise.resolve(), soon, loggingOut = false, shared = true;
 const unsent = new Set(load('unsent', [])); // what the server doesn't have yet, also after a reload
 function keep(k, v, part = k) {
-  save(k, v); if (!me) return;
-  unsent.add(part); save('unsent', [...unsent]); clearTimeout(soon); soon = setTimeout(sync, 2000);
+  if (!save(k, v)) shared = false;
+  if (!me) return;
+  unsent.add(part); if (!save('unsent', [...unsent])) shared = false;
+  clearTimeout(soon); soon = setTimeout(sync, 2000);
 }
 async function account(ask) {
   const r = await fetch('account', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(ask)});
   if (!r.ok) throw r.status; return r.json();
 }
-const inTurn = job => waiting = waiting.catch(() => {}).then(job); // so an old answer can't arrive after a logout
+// Take turns across tabs, so they can't send the same queue in a different order.
+const inTurn = job => waiting = waiting.catch(() => {}).then(() => navigator.locks ? navigator.locks.request('thicket-account', job) : job());
 function parcel(keys) { // of the hearts only the ones pressed here, so another device's stay as they are
   const all = {stickers, tally, wear}, shows = keys.filter(k => k.startsWith('fav ')).map(k => k.slice(4));
   return {...Object.fromEntries(keys.filter(k => k in all).map(k => [k, all[k]])), favs: Object.fromEntries(shows.map(s => [s, !!favs[s]]))};
 }
 const sync = () => inTurn(async () => { // sends what changed here, and gets what changed on other devices
-  otherTab(); clearTimeout(soon); const who = me?.id, keys = [...unsent], data = parcel(keys); unsent.clear();
-  const got = await account({do: 'save', data}).catch(() => keys.forEach(k => unsent.add(k))); // tried again at the next change or visit
-  if (me?.id !== who) return; // another tab logged out or in meanwhile
-  if (got) arrived(got);
-  save('unsent', [...unsent]);
+  otherTab(); clearTimeout(soon); const who = me?.id, keys = [...unsent];
+  const sent = keys.map(k => JSON.stringify(parcel([k])));
+  const got = await account({do: 'save', data: parcel(keys)}).catch(() => null); // tried again at the next change or visit
+  otherTab();
+  if (!got || me?.id !== who) return;
+  if (got.id === who) keys.forEach((k, i) => { if (sent[i] === JSON.stringify(parcel([k]))) unsent.delete(k); });
+  arrived(got);
 });
-function otherTab() { // another tab logged out or in: be who it says, with what it left in this browser
-  if (load('me', null)?.id === stored) return; // not me.id, which can't be stored when the browser's storage is full or off
-  clearTimeout(soon); me = load('me', null); unsent.clear(); load('unsent', []).forEach(k => unsent.add(k));
-  stickers = load('stickers', []); tally = load('tally', {}); wear = load('wear', null); favs = load('favs', {}); watched = 0;
-  pass(); meet();
+function otherTab() { // read the latest values and queue, even if the account is the same
+  const who = load('me', null), changed = who?.id !== stored;
+  if (!changed && !shared) return; // storage is full or off: keep the in-memory changes
+  const values = [load('stickers', []), load('tally', {}), load('wear', null), load('favs', {})];
+  unsent.clear(); load('unsent', []).forEach(k => unsent.add(k));
+  if (!changed && JSON.stringify(values) === JSON.stringify([stickers, tally, wear, favs])) return;
+  [stickers, tally, wear, favs] = values;
+  if (changed) { clearTimeout(soon); me = who; stored = who?.id; watched = 0; shared = true; meet(); }
+  showAccount();
 }
-addEventListener('storage', otherTab);
+addEventListener('storage', e => {
+  if (!e.key || /^thicket-(me|unsent|stickers|tally|wear|favs)$/.test(e.key)) otherTab();
+});
+function editAccount() { if (loggingOut) return false; otherTab(); return true; }
 const meet = () => counter.then(c => me ? c?.identify(me.id, {name: me.name}) : c?.reset()); // PostHog joins a login's browsers into one person, and the next person here is someone else
 function arrived({id, name, data}) {
   if (!id) { if (me) { me = null; pass(); meet(); } return; } // logged out by the server: everything stays in this browser
@@ -1179,7 +1191,13 @@ function arrived({id, name, data}) {
   pass(); meet();
 }
 function pass() { // show who is logged in, and what is theirs
-  save('stickers', stickers); save('tally', tally); save('wear', wear); save('favs', favs); save('me', me); stored = load('me', null)?.id; // me last, because other tabs read the rest when it changes
+  // Keep retry keys before the identity, so reloading during the first merge can retry it.
+  shared = [['stickers', stickers], ['tally', tally], ['wear', wear], ['favs', favs], ['unsent', [...unsent]], ['me', me]]
+    .map(([k, v]) => save(k, v)).every(Boolean);
+  stored = load('me', null)?.id;
+  showAccount();
+}
+function showAccount() {
   if ($('lout').hidden === !!me) $('lsay').textContent = me ? 'Welcome back! Everything is right where you left it.' : "Whoo's there? Make a login if you're new, or log in if you've been here before.";
   $('lnew').hidden = !!me; $('lout').hidden = !me; $('hi').textContent = me ? `Hi, ${me.name}!` : '';
   dress(); if (eps.length) { build(); book(); label(); } count();
@@ -1204,17 +1222,22 @@ async function passkey(name) { // makes a login, or without a name, opens one
 }
 $('lform').onsubmit = e => { e.preventDefault(); const name = $('lname').value.trim(); if (name) passkey(name); };
 $('lin').onclick = () => passkey();
-$('leave').onclick = () => inTurn(async () => { // what is saved leaves this browser, so the next person starts fresh
-  try { await account({do: 'leave', data: parcel(['stickers', 'tally', ...unsent])}); }
-  catch { return owlSays("That didn't work, so you're still logged in. Try again later."); }
-  clearTimeout(soon); unsent.clear(); save('unsent', []); me = null; stickers = []; tally = {}; wear = null; favs = {}; watched = 0;
-  pass(); meet(); owlSays('See you soon! Everything is saved with your login.'); again($('pass'), 'flip'); $('lin').focus({preventScroll: true});
-});
+$('leave').onclick = () => {
+  if (loggingOut) return;
+  loggingOut = true;
+  inTurn(async () => { // what is saved leaves this browser, so the next person starts fresh
+    otherTab(); if (!me) return;
+    try { await account({do: 'leave', data: parcel(['stickers', 'tally', ...unsent])}); }
+    catch { return owlSays("That didn't work, so you're still logged in. Try again later."); }
+    clearTimeout(soon); unsent.clear(); me = null; stickers = []; tally = {}; wear = null; favs = {}; watched = 0;
+    pass(); meet(); owlSays('See you soon! Everything is saved with your login.'); again($('pass'), 'flip'); $('lin').focus({preventScroll: true});
+  }).finally(() => loggingOut = false);
+};
 $('dice').onclick = () => { $('lname').value = `${one(['Mossy', 'Sunny', 'Sleepy', 'Speedy', 'Fuzzy', 'Jolly', 'Dizzy', 'Snowy'])} ${one(['Acorn', 'Badger', 'Mushroom', 'Fern', 'Otter', 'Pumpkin', 'Moth', 'Pebble'])}`; again($('dice'), 'spin'); jingle([0, 5, 9], .06, .1); };
 $('badges').onclick = e => { const to = e.target.closest('button')?.dataset.mine; if (!to) return; if (to === 'tabs') open('dress'); $(to).scrollIntoView(); };
 function count() { $('badges').querySelectorAll('b').forEach((b, i) => b.textContent = [Object.keys(favs).filter(s => favs[s]).length, stickers.length][i]); }
 $('all').addEventListener('click', e => {
-  const show = e.target.closest('[data-fav]')?.dataset.fav; if (!show || e.detail > 1) return; // the cards move, so a double click would hit another show
+  const show = e.target.closest('[data-fav]')?.dataset.fav; if (!show || e.detail > 1 || !editAccount()) return; // the cards move, so a double click would hit another show
   favs[show] = !favs[show]; keep('favs', favs, 'fav ' + show); build(); label();
   const heart = document.querySelector(`[data-fav="${CSS.escape(show)}"]`); heart.focus({preventScroll: true}); again(heart, 'new'); count(); jingle(favs[show] ? [7, 12] : [7, 2], .07, .12);
 });
@@ -1228,12 +1251,12 @@ function book(fresh) {
   $('count').textContent = `${all.filter(a => stickers.includes(a[0])).length} of ${all.length} stickers. Watch a show for 3 minutes to earn its sticker. The last ${Object.keys(TOYS).length} come from playing.`;
 }
 function award(name) {
-  if (stickers.includes(name)) return;
+  if (!editAccount() || stickers.includes(name)) return;
   stickers.push(name); keep('stickers', stickers); book(name); count(); jingle([0, 4, 7, 12, 16], .09);
   $('won').innerHTML = `${icon(ICONS[name] || TOYS[name][0])}New sticker: ${esc(name)}!`; $('won').hidden = false;
   clearTimeout(wonTimer); wonTimer = setTimeout(() => $('won').hidden = true, 6000);
 }
-function tick(name) { tally[name] = (tally[name] || 0) + 1; keep('tally', tally); if (tally[name] >= TOYS[name][1]) award(name); }
+function tick(name) { if (!editAccount()) return; tally[name] = (tally[name] || 0) + 1; keep('tally', tally); if (tally[name] >= TOYS[name][1]) award(name); }
 $('fall').onclick = e => { const b = e.target.closest('button'); if (b && !b.classList.contains('got')) { b.classList.add('got'); jingle([14, 19], .06, .12); tick('Acorn catcher'); } };
 $('boop').onclick = () => { flip($('boop').firstElementChild); jingle([5, 12, 9], .07, .13); tick('Bramble booper'); };
 $('surprise').onclick = () => {
@@ -1346,12 +1369,12 @@ function dress() {
 }
 $('closet').innerHTML = Object.entries(CLOSET).map(([k, l]) => `<div role="group" aria-label="${k}">${l.map(t => `<button data-k="${k}" data-w="${t}" aria-label="${NAMES[t]}" title="${NAMES[t]}">${t ? `<svg viewBox="${k === 'Hats' ? '92 0 104 84' : k === 'Faces' ? '112 44 88 72' : '104 66 88 74'}" style="${only([t])}"><use href="#bramble" width="200" height="140"/></svg>` : '<svg viewBox="0 0 48 48"><path d="M13 13l22 22M35 13L13 35" stroke="#b84a0c" stroke-width="6" stroke-linecap="round"/></svg>'}</button>`).join('')}</div>`).join('');
 $('closet').onclick = e => {
-  const b = e.target.closest('button'); if (!b) return;
+  const b = e.target.closest('button'); if (!b || !editAccount()) return;
   wear = {...wearing(), [b.dataset.k]: b.dataset.w}; keep('wear', wear); dress(); jingle([4, 9, 11], .06, .14);
   if (b.dataset.w) { tick('Snappy dresser'); say(one([`${/glasses/i.test(NAMES[b.dataset.w]) ? 'Some' : 'A'} ${NAMES[b.dataset.w].toLowerCase()}! How do I look?`, 'Ooh, very fancy.', "I'm wearing this on TV!", 'Do I need a mirror?'])); } else say("Ahh, that's comfy.");
 };
-$('mix').onclick = () => { wear = Object.fromEntries(Object.entries(CLOSET).map(([k, l]) => [k, one(l.slice(1))])); keep('wear', wear); dress(); jingle([0, 5, 9, 12], .07); tick('Snappy dresser'); say(one(['Ta-da!', 'Look at me!', "Who's this handsome hedgehog?"])); };
-$('undress').onclick = () => { wear = {Hats: '', Faces: '', Necks: ''}; keep('wear', wear); dress(); jingle([7, 2]); say('Just me and my quills.'); };
+$('mix').onclick = () => { if (!editAccount()) return; wear = Object.fromEntries(Object.entries(CLOSET).map(([k, l]) => [k, one(l.slice(1))])); keep('wear', wear); dress(); jingle([0, 5, 9, 12], .07); tick('Snappy dresser'); say(one(['Ta-da!', 'Look at me!', "Who's this handsome hedgehog?"])); };
+$('undress').onclick = () => { if (!editAccount()) return; wear = {Hats: '', Faces: '', Necks: ''}; keep('wear', wear); dress(); jingle([7, 2]); say('Just me and my quills.'); };
 $('model').onclick = () => { flip($('model').firstElementChild); jingle([5, 12], .07, .13); tick('Bramble booper'); };
 
 /* the coloring book */
