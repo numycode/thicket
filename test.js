@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 
 const SITE = 'http://thicket.test';
 const MOCK = `window.YT = {PlayerState: {ENDED: 0, PLAYING: 1, PAUSED: 2}, Player: function (id, o) {
-  let st = -1, v = {}; window.set = s => { st = s; o.events.onStateChange({data: s}); };
+  let st = -1, v = {}; window.fail = data => { const id = window.last; o.events.onError({data}); return id; }; window.set = s => { st = s; o.events.onStateChange({data: s}); };
   Object.assign(this, {loadVideoById: x => { v = x; window.last = x.videoId; setTimeout(() => set(1), 10); }, cueVideoById: x => v = x,
     playVideo: () => set(1), pauseVideo: () => set(2), stopVideo: () => st = 5, getPlayerState: () => st, getCurrentTime: () => 100, getDuration: () => 1500,
     mute() {}, unMute() {}, setVolume() {}, getOption: () => [], setOption() {}, destroy() {}});
@@ -27,9 +27,11 @@ const FINDER_MOCK = `window.YT = {Player: function (id, o) {
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
       if (url.pathname === '/iframe_api') return route.fulfill({ body: MOCK, contentType: 'text/javascript' });
+      if (url.pathname === '/posthog.txt') return route.fulfill({ body: 'phc_test\n' });
       if (url.origin === SITE) return route.fulfill({ path: path.join(__dirname, url.pathname) });
       return route.abort();
     });
+    await page.addInitScript(() => { window.sent = []; navigator.sendBeacon = (url, body) => sent.push({ url, ...JSON.parse(body) }); }); // what PostHog would get
     await page.clock.install({ time: '2026-07-01T15:20:00Z' }); // any moment you like
     // The fake clock swallows errors thrown in timers, so report them by hand.
     await page.addInitScript(() => {
@@ -54,6 +56,25 @@ const FINDER_MOCK = `window.YT = {Player: function (id, o) {
     await page.click('#play');
     await page.clock.runFor(500);
     assert.deepEqual(await state(), ['show', 1], 'playing again should go back to the show');
+
+    // What is counted: the visit, the seconds watched and what went wrong, and nothing about who or where.
+    const before = await page.evaluate('seconds');
+    await page.clock.runFor(20000);
+    await page.evaluate("sendWatched(), pageError(Error('oops at ' + location.host)), pageError(Error('oops at ' + location.host))");
+    const sent = await page.evaluate('sent');
+    assert.deepEqual(sent.map(e => e.event), ['visit', 'watch', 'problem'], 'the same page error is sent once');
+    assert.equal(sent[1].properties.seconds, before + 20, 'every second on the screen counts');
+    assert.equal(sent[1].properties.show, await page.evaluate('cur.ep.show'));
+    assert.ok(sent.every(e => e.api_key === 'phc_test' && e.distinct_id === sent[0].distinct_id && e.properties.$ip === '0.0.0.0' && e.properties.$process_person_profile === false));
+    assert.ok(!JSON.stringify(sent).includes('thicket.test'), "the site's address is never sent");
+    await page.evaluate("away = Date.now() - 31 * 60e3, back()");
+    assert.equal(await page.evaluate('new Set(sent.map(e => e.distinct_id)).size'), 2, 'coming back after half an hour is a new visit');
+    // A video that refuses to play is reported, and the TV moves on.
+    await page.evaluate(() => { air(eps[0], 0, { show: eps[0].show }); roll(); });
+    await page.clock.runFor(500);
+    const id = await page.evaluate('fail(150)');
+    const last = await page.evaluate('sent.at(-1)');
+    assert.deepEqual([last.properties.what, last.properties.video], ['YouTube error 150', id]);
 
     // Four minutes into a show, Live joins it there instead of starting it again.
     const late = await page.evaluate(() => { let t = Date.now(); while (Math.floor(onAt(new Date(t)).offset) !== 240) t += 1000; return t; });
