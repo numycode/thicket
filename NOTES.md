@@ -74,7 +74,7 @@ grep -n '/\* ----' index.html
 
 ## How safe logging in is
 
-An audit on 25 December 2026 attacked it and found these. All are fixed. `test_accounts.py` repeats the ones on the server.
+An audit on 25 December 2026 attacked it and found these, all fixed since. `test_accounts.py` repeats the ones on the server.
 
 - **Another app on the same hostname could pass on a login meant for Thicket**, because a passkey only knows the hostname. Each passkey is now tied to the address with its port.
 - **One slow sender blocked everyone.** The service now answers several at once, and `turn` lets one at a time change anything.
@@ -82,6 +82,8 @@ An audit on 25 December 2026 attacked it and found these. All are fixed. `test_a
 - **Logging out failed if the last change was refused.** Now it always works.
 - **PostHog kept the old name after the server ended a login.** The page now resets it, and never records what login requests hold.
 - **Smaller ones:** a passkey always needs a face, finger or PIN, can't be used inside another website, and must be a kind the page asked for. Logging in again ends that browser's old login.
+
+Left as they are, on purpose: anyone on the private network can use up all 1,000 logins in seconds, a login lasts a year, and a lost passkey can't be recovered.
 
 **Post-quantum,** as of December 2026:
 
@@ -176,7 +178,7 @@ Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by 
 ## Not proven yet
 
 - The whole finder page on the live server was never watched end to end by whoever wrote it. The full check has been used for real and worked.
-- Post-quantum passkeys were tested on the server with made-up keys, not with 1Password, Dashlane or a browser.
+- Post-quantum passkeys worked in Chromium's pretend device during the audit, but were never tried with 1Password or Dashlane.
 - Passkeys were tested with Chromium's pretend device, not on a real iPhone, iPad, Mac or Windows computer, and `/account` was never tried through Tailscale.
 - Real phones: layouts were checked in emulated screens, plus tester screenshots.
 - Episodes that use `file` (your own MP4s) work in the code but no real disc rip has been tried.
