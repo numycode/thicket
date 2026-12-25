@@ -268,6 +268,8 @@ sudo tailscale serve --bg --https=8443 --set-path=/feedback http://127.0.0.1:809
 
 "Log into Thicket" is optional. A login has a name and a passkey, with no email or password. It keeps favorite shows (`favs`), stickers (`stickers`, `tally`) and Bramble's outfit (`wear`), and brings them to every device that logs in. It never changes the schedule.
 
+- The owl on the board says everything about logging in: hints, errors and goodbyes. Use `owlSays()`, which also brings the owl into view on a phone.
+- The card's numbers come from `count()`. Call it wherever favorites or stickers change.
 - The page talks to `/account`. Tailscale passes it to `feedback.py`, which hands it to `accounts.py`. Logins are saved in `/var/lib/thicket-feedback/accounts.db` (SQLite), next to the notes and outside the site.
 - Change those four values with `keep()`, not `save()`, or they never reach the server.
 - Stickers from two devices are added together. Each heart is sent by itself, so devices don't undo each other's. For the outfit, the newest change wins.

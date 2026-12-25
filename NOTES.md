@@ -50,6 +50,8 @@ Background for anyone working on the code: how it got here, why things are the w
 | Our own passkeys, not Clerk | Clerk's live version needs a domain the owner controls, and the site is on a private Tailscale address. |
 | Logins live in `feedback.py`'s service | One service to run on the server instead of two. |
 | The login button is first in the strip of shows | The menu has no room for a seventh tile on phones. |
+| The login looks like membership cards on a wooden board | The owner asked for what it would have looked like in 2007. Kids' sites then had member cards with your character's picture, your name and things you collected. |
+| A die picks a name | 2007 sites had name makers, and a made-up name is also a private one. |
 | The language button is a menu tile | A toggle switch was tried first and looked AI-made. |
 
 ## Finding your way around `index.html`
@@ -109,7 +111,7 @@ grep -n '/\* ----' index.html
 - The page can stay open for weeks. Anything that depends on the date belongs in `season()`, or is worked out when it is shown.
 - Two controls side by side can cover each other's tap area. Check with `document.elementFromPoint` at phone widths.
 - iPhones can't make a page full screen, so Big TV uses a CSS version (`fill()`).
-- Phones stop everything when locked. `back()` rejoins the schedule after a minute away.
+- Phones stop everything when locked. After a minute away, `back()` carries on with a show that was picked by hand, or else rejoins the schedule.
 - The row under the TV is tight on phones, above all in Spanish. Touch phones hide the volume slider, so a narrow computer window doesn't show the same row. Test with a touch screen (`isMobile` and `hasTouch` in Playwright).
 
 **PostHog**

@@ -270,16 +270,22 @@ const account = route => new Promise((ok, no) => {
     const { p: one, ...a } = await device(), { p: two, ...b } = await device();
     await one.evaluate(() => { award('Bluey'); wear = { Hats: 'crown', Faces: '', Necks: '' }; keep('wear', wear); });
     await one.click('[data-fav="Franklin"]');
+    await one.click('#dice');
+    assert.match(await one.inputValue('#lname'), /^\w+ \w+$/, 'the die picks a name');
     await one.fill('#lname', 'Robin');
-    await one.click('#lform button');
+    await one.click('#lform .green');
     await says(one, "You're in!");
     assert.deepEqual(await theirs(one), { name: 'Robin', stickers: ['Bluey'], tally: {}, hat: 'crown', favs: ['Franklin'], unsent: 0 }, 'a new login starts with what the browser had');
     assert.equal(await one.textContent('#hi'), 'Hi, Robin!');
+    assert.deepEqual(await one.locator('#badges b').allTextContents(), ['1', '1'], 'the card counts favorites and stickers');
+    await one.click('[data-mine=tabs]');
+    assert.ok(await one.isVisible('#g-dress'), 'the card opens the dress-up game');
     const known = await one.evaluate("sent.find(e => e.event === 'identify')");
     assert.deepEqual([known.name, known.id], ['Robin', await one.evaluate('me.id')], 'PostHog gets the name');
     await two.fill('#lname', 'robin');
-    await two.click('#lform button');
+    await two.click('#lform .green');
     await says(two, 'Someone already has that name. Try another one.');
+    await two.waitForFunction("document.activeElement.id === 'lname'"); // ready to type another
     const { credentials: [key] } = await a.cdp.send('WebAuthn.getCredentials', { authenticatorId: a.authenticatorId });
     await b.cdp.send('WebAuthn.addCredential', { authenticatorId: b.authenticatorId, credential: key });
     await two.evaluate(() => { award('Kipper'); favs.Bluey = true; keep('favs', favs); });
