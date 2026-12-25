@@ -44,10 +44,12 @@ const account = route => new Promise((ok, no) => {
   try {
     const page = await browser.newPage({ timezoneId: 'America/New_York', viewport: { width: 1100, height: 900 } });
     const errors = [];
+    let shape = { width: 1600, height: 900 }; // what YouTube says about every video
     page.on('pageerror', e => errors.push(String(e)));
     // The site's files come straight from this folder, and nothing reaches the internet.
     const serve = route => {
       const url = new URL(route.request().url());
+      if (url.pathname === '/oembed') return route.fulfill({ json: shape, headers: { 'access-control-allow-origin': '*' } });
       if (url.pathname === '/iframe_api') return route.fulfill({ body: MOCK, contentType: 'text/javascript' });
       if (url.pathname === '/posthog.txt') return route.fulfill({ body: 'phc_test\n' });
       if (url.pathname === '/account') return account(route);
@@ -81,6 +83,19 @@ const account = route => new Promise((ok, no) => {
     await page.clock.runFor(500);
     assert.deepEqual(await state(), ['show', 1], 'playing again should go back to the show');
 
+    // The TV shrinks to a 4:3 picture in both sizes, at the same height, and the buttons keep their room.
+    const size = () => page.evaluate("['screen', 'log'].flatMap(id => [$(id).offsetWidth, $(id).offsetHeight])");
+    const play = async s => { shape = s; await page.evaluate("$('frame').style.transition = 'none', show(cur.ep, 0)"); await page.waitForTimeout(200); return size(); };
+    for (const big of [false, true]) {
+      if (big) await page.evaluate('fill()');
+      const wide = await play({ width: 1600, height: 900 }), old = await play({ width: 1200, height: 900 });
+      assert.ok(Math.abs(wide[0] / wide[1] - 16 / 9) < .01 && Math.abs(old[0] / old[1] - 4 / 3) < .01, `the TV fits the picture: ${wide} ${old}`);
+      assert.ok(Math.abs(wide[1] - old[1]) <= 1 && wide[2] === old[2] && old[3] > 0, `only the TV gets narrower: ${wide} ${old}`);
+    }
+    await page.evaluate('fill()');
+    await play({ width: 1600, height: 900 });
+    await page.clock.runFor(500);
+
     // A thumb is sent and remembered, the other one replaces it, and pressing it again takes it back.
     const pressed = () => page.evaluate("[...document.querySelectorAll('[data-vote]')].map(b => b.getAttribute('aria-pressed')).join()");
     await page.click('[data-vote=up]');
@@ -98,7 +113,7 @@ const account = route => new Promise((ok, no) => {
     await page.evaluate("sendWatched(), pageError(Error('oops at ' + location.host)), pageError(Error('oops at ' + location.host))");
     const sent = await page.evaluate('sent');
     assert.deepEqual(sent.map(e => e.event), ['visit', 'watch', 'problem'], 'the same page error is sent once');
-    assert.equal(sent[1].properties.seconds, before + 20, 'every second on the screen counts');
+    assert.ok(Math.abs(sent[1].properties.seconds - before - 20) <= 1, 'every second on the screen counts'); // sent as a whole number
     assert.equal(sent[1].properties.show, await page.evaluate('cur.ep.show'));
     assert.deepEqual(await page.evaluate('[setup.token, setup.persistence, setup.before_send({ properties: { $ip: "1.2.3.4" } }).properties.$ip]'), ['phc_test', 'localStorage', '0.0.0.0'], "the browser is remembered, and the viewer's address is replaced");
     // Names and notes must stay out of recordings and click tracking.
@@ -118,6 +133,31 @@ const account = route => new Promise((ok, no) => {
     const id = await page.evaluate('fail(150)');
     const last = await page.evaluate('sent.at(-1)');
     assert.deepEqual([last.properties.what, last.properties.video], ['YouTube error 150', id]);
+
+    // An episode whose main video fails is skipped, not cut down to its short fillers. A second error for the same video changes nothing.
+    const failed = await page.evaluate(() => {
+      const e = eps.find(e => e.parts?.[0].seconds > e.seconds / 2), n = sent.length; air(e, 0, { show: e.show }); mode = 'show'; show(e.parts[0], 0);
+      window.fail(5); const next = cur.ep; window.fail(5);
+      return counter.then(() => [next !== e, cur.ep === next, next.show === e.show, mode, sent.slice(n).filter(s => s.event === 'problem').length]);
+    });
+    assert.deepEqual(failed, [true, true, true, 'bumper', 1], 'another episode of the same show comes on, and one problem is sent');
+
+    // Browsers hold a video back while the page is hidden. That isn't a problem, and a picked show is still on after coming back.
+    const problems = () => page.evaluate("sent.filter(e => e.event === 'problem').length"), sofar = await problems();
+    const held = await page.evaluate(() => { // a player that does nothing, as in a hidden page
+      const e = eps.find(e => e.id), { loadVideoById, playVideo } = yt; yt.loadVideoById = yt.playVideo = () => {}; window.wake = () => Object.assign(yt, { loadVideoById, playVideo });
+      air(e, 0, { show: e.show }); roll(); away = Date.now(); return e.show;
+    });
+    await page.clock.runFor(120000);
+    assert.equal(await problems(), sofar, 'a hidden page is not a problem');
+    await page.evaluate('wake(), back()');
+    assert.deepEqual(await page.evaluate('[mode, playing, cur.ep.show]'), ['show', true, held], 'coming back carries on with the picked show');
+
+    // Hidden pages get only a few timer turns, but the whole time counts.
+    await page.clock.runFor(1000);
+    const counted = await page.evaluate('seconds');
+    await page.clock.fastForward(20000);
+    assert.ok(Math.abs(await page.evaluate('seconds') - counted - 20) <= 2, 'time between turns is counted'); // the clock also runs on by itself
 
     // Four minutes into a show, Live joins it there instead of starting it again.
     const late = await page.evaluate(() => { let t = Date.now(); while (Math.floor(onAt(new Date(t)).offset) !== 240) t += 100; return t; }); // small steps land early in that second, so the running clock doesn't leave it

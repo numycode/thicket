@@ -6,6 +6,8 @@ People use this every day on computers, iPads and phones. The live site is a sep
 
 Read `NOTES.md` before changing the player, schedule, finder or show list. It has the history, the reasons, the traps already hit, and how to run the test that needs no YouTube.
 
+**Keep both files current.** Update them in the same pull request as the change, and correct anything it makes wrong. How things work now and the rules go in `CLAUDE.md`. Reasons, history, traps, what was found and what is unproven go in `NOTES.md`.
+
 ## Rules that matter most
 
 1. It must feel like an old kids' network site, not a modern app and not YouTube.
@@ -30,7 +32,7 @@ Read `NOTES.md` before changing the player, schedule, finder or show list. It ha
 | `NOTES.md` | History, reasons, known traps, what each show's sources looked like, and how to test |
 | `CLAUDE.md` | This file. The web server serves both of these. |
 
-External requests: the YouTube IFrame API, one Google Font (Grandstander), and on the live site PostHog's script (see "Counting").
+External requests: the YouTube IFrame API and oEmbed lookup (each video's shape), one Google Font (Grandstander), and on the live site PostHog's script (see "Counting").
 
 ## Running it
 
@@ -160,7 +162,7 @@ Set in `BLOCKS`. Times are the viewer's local time.
 | `mode` | On screen |
 |---|---|
 | `off` | "Turn it on!" sign |
-| `bumper` | "Coming up next" card (`BREAK`, 9 seconds) |
+| `bumper` | "Coming up next" card (`BREAK`, 9 seconds; 5 when joining a show or after picking one) |
 | `show` | The episode |
 | `ads` | Station break: ident, 3 ads, ident, 1 Sprout clip |
 | `break` | Paused, with Bramble covering the video |
@@ -170,6 +172,7 @@ Set in `BLOCKS`. Times are the viewer's local time.
 | `live()` | Join whatever is on now |
 | `air()` | Bumper, then the show |
 | `roll()` / `show()` | Start the episode / load a YouTube video |
+| `measure()` / `fit()` | Ask YouTube for a video's shape / shrink the TV to it |
 | `commercials()` / `clip()` | Run a station break |
 | `ended()` | Break, then back to the schedule |
 | `broken()` / `another()` | Skip a video that won't play |
@@ -180,11 +183,15 @@ Set in `BLOCKS`. Times are the viewer's local time.
 Keep these behaviours. Each one was asked for or fixes a real bug:
 
 - Autoplay works. If the browser blocks sound, the video starts muted and the next click or key turns sound on.
+- The TV shrinks to the picture, in Big TV and the normal size, so older shows have no black bars. Only its width changes, and the buttons under it keep theirs. Bars that are part of the video itself stay.
 - Thicket does the pausing, not YouTube. The paused card hides YouTube's own pause screen.
 - No arrow-key skipping and no hold for 2x speed (`controls: 0`, `disablekb: 1`).
-- Picking a show stays on that show, even if a video fails. It must not jump to another show.
+- Picking a show stays on that show, even if a video fails or the phone was locked. It must not jump to another show.
 - The TV follows the schedule without a refresh.
+- Big TV keeps its buttons and wooden frame on screen at all times. Never hide them, not even when nobody touches anything.
 - Nothing is drawn on top of a playing video. Bumpers and games appear between videos.
+- The show named before a station break is the one that plays after it.
+- The thumbs vote for the show, show only while an episode is on or paused, and pressing the same one again takes the vote back.
 
 ## Look and feel
 
@@ -221,13 +228,15 @@ Stickers, birthdays, favorite shows, thumbs up and down, language, volume and ga
 3. Turn the TV on, pause, play, and pick a show from the list.
 4. Check widths of 320, 390, 760, 1100 and 1440: nothing overflows and no labels overlap.
 5. Check both languages. Spanish text is longer.
-6. If the schedule code changed, check all six blocks and a night after midnight.
+6. Update `CLAUDE.md` and `NOTES.md`.
+7. If the schedule code changed, check all six blocks and a night after midnight.
 
 ## Git
 
 - The repo is `github.com/numycode/thicket`, branch `main`. Commit after each change, with a short message that says what changed for viewers. Ask before pushing if nobody asked you to.
 - Use the owner's GitHub noreply address as the author (see `git log`). Commits made by Claude end with `Co-Authored-By: Claude <noreply@anthropic.com>`.
 - The repo uses SHA-256, because GitHub created it that way. It needs git 2.29 or later, and can't share history with a SHA-1 repo. "The receiving end does not support this repository's hash algorithm" means the two sides don't match.
+- Show pictures of what changed in every pull request, but don't commit them to `main`. Put them in a [pull request artifact](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/adding-artifacts-to-a-pull-request) and link to it. Leave the `pr-images` branch alone: older pull requests load their pictures from it.
 - `episodes.json` and `removed-shows.json` keep one episode per line, so diffs show exactly which episodes changed. Don't reformat them.
 - `videos/` is ignored. Disc rips must never be committed or pushed.
 - Keep secrets out of commits. A local test server also serves `.git`.
@@ -291,7 +300,7 @@ The live site uses PostHog, so the owner can see visits, watch time, votes, prob
 | `visit` | The page opens, or someone comes back after 30 minutes away | |
 | `watch` | An episode ends or changes, the TV is turned off, the page is hidden, or 5 minutes pass | `show`, `title`, `seconds` |
 | `vote` | A thumb under the TV is pressed | `show`, `title`, `vote` and `was` (`up`, `down` or `none`) |
-| `problem` | A video fails or won't start, YouTube doesn't load, or the page has an error | `what`, `show`, `title`, `video` |
+| `problem` | A video fails, or won't start while the page is visible, YouTube doesn't load, or the page has an error | `what`, `show`, `title`, `video` |
 
 These four also have `device` (`computer`, `tablet` or `phone`).
 

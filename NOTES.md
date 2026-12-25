@@ -2,13 +2,14 @@
 
 Background for anyone working on the code: how it got here, why things are the way they are, what was tried, and what is still unproven. The rules are in `CLAUDE.md`. Read this before changing the player, the schedule, the finder or the show list.
 
-## Where things stand (24 December 2026)
+## Where things stand (25 December 2026)
 
-- 686 episodes, 46 shows, about 289 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
-- `breaks.json` has 100 commercials and 10 Sprout clips.
+- 736 episodes, 48 shows, about 309 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
+- `breaks.json` has about 100 commercials and 10 Sprout clips.
 - The finder's full check, run with a real API key, found no dead videos. It found 12 wrong lengths, which are fixed.
 - The site runs on an always-on server on a private network, and the owner confirmed it works. Before that it ran on a local web server on a Mac.
 - Several people test it on computers, an iPad and phones. Feedback comes as short messages and marked-up screenshots.
+- PostHog has been counting since 25 December. Visits, watch time, votes and problems have arrived from the live site.
 
 ## How it got here
 
@@ -18,6 +19,7 @@ Background for anyone working on the code: how it got here, why things are the w
 4. The show list grew to 59 shows, then testers cut 14 and asked for Bear in the Big Blue House.
 5. `check.html` became the episode finder, and the project moved to git.
 6. The site moved from the Mac to the server, which gets updates with `git pull`.
+7. "Write to Bramble" was added for notes from viewers, then PostHog, then thumbs up and down for shows.
 
 `index.html` used to be produced by one-off scripts. Those are gone. It is the source now, so edit it directly.
 
@@ -26,13 +28,20 @@ Background for anyone working on the code: how it got here, why things are the w
 | Decision | Reason |
 |---|---|
 | YouTube embeds instead of downloaded files | Streaming tools like yt-dlp were considered and turned down. Embeds from official channels need no storage and don't copy anything. |
+| The TV shrinks for older, squarer shows | Black bars beside the picture looked wrong to the owner. The shape is looked up as each video starts, so episodes need no extra field. |
 | No backend, no build | A few static files run anywhere, and there is nothing to maintain. |
 | One exception: `feedback.py` | Notes from viewers have to be saved somewhere. The owner chose their own server over Web3Forms and Formspree, which would store viewers' notes with an outside company. |
 | PostHog, with click tracking, recordings and a saved number for each browser | The owner chose it for the charts, said click tracking and recordings are fine, and later asked to tell returning browsers apart. Birthdays and notes are hidden from it. |
+| PostHog's number is in `localStorage`, not a cookie | Safari deletes both after 7 days without a tap or click on the site, so a cookie wouldn't last longer. |
+| The About section talks about tracking in one short line | The owner asked for it to be short and in Bramble's words. The people who use the site have agreed to the counting. |
+| Thumbs vote for the show, not the episode, and don't change the schedule | The owner wants to collect votes first, then decide what they should do. |
+| The thumbs sit small under the show's title | In their own row on phones they looked as heavy as the main controls. |
 | Schedule worked out from the clock | Every device shows the same thing with no server. |
 | A hash orders the shows each day | It varies daily but still agrees across devices. |
 | Commercials count as a fixed 170 seconds (`ADS`) | Their real length varies, so the schedule uses an average and `live()` corrects small drift. |
 | Pausing covers the video with a Bramble card | YouTube shows its own "More videos" panel when paused. |
+| A picked show starts after 5 seconds, not 9 | "Start now" was the most pressed button in PostHog's first days. |
+| Big TV always shows its buttons and frame | Hiding them after 4 seconds, so the picture could fill the screen, was built and turned down before it went live. The owner wants them there at all times. |
 | Picking a show plays a random episode of it | It should feel like a channel, not an episode menu. |
 | Tailscale serves the folder, not nginx or Caddy | The files are static and only the private network needs them. It also provides HTTPS. |
 | Not Cloudflare Workers | Everyone who uses the site is on the private network, and files there are limited to 25 MB, which rules out disc rips. |
@@ -45,7 +54,7 @@ Background for anyone working on the code: how it got here, why things are the w
 
 ## Finding your way around `index.html`
 
-It is about 1,450 lines: SVG symbols, then CSS, HTML and JavaScript. Sections are marked, so list them with:
+It is about 1,500 lines: SVG symbols, then CSS, HTML and JavaScript. Sections are marked, so list them with:
 
 ```
 grep -n '/\* ----' index.html
@@ -53,10 +62,12 @@ grep -n '/\* ----' index.html
 
 - Icons for shows and games are `i-...` symbols, button icons `u-...`, menu icons `n-...`.
 - Later CSS overrides earlier CSS in several places, mostly for phones. Search for every rule on a selector before changing one.
+- When a rule changes `#frame`'s sides or width, set `--wood` or `--w` with it. The shrinking is worked out from them.
 - `PHONE` is true for small touch screens, and drops extras such as falling snow.
 - `body[data-time]` is `day`, `dusk` or `night`. `body.xmas` is on all December.
 - The playroom has five games in `GAMES`: dress up, colouring, matching, garden, music. Stickers for playing are in `TOYS`, and a show's sticker comes after watching it for 3 minutes.
 - Space pauses. Keys 1 to 8 play the mushrooms.
+- The thumbs are `#votes`, and show only while an episode is on or paused. The owl explains them on the loading screen (`#tip`).
 
 ## Adding a username and password later
 
@@ -75,11 +86,16 @@ grep -n '/\* ----' index.html
 - Browsers can block sound without firing `onAutoplayBlocked`. `toYt()` also has a 6 second check that retries muted.
 - When a picked show's video failed, `broken()` used to play the next *scheduled* show, so Mister Rogers turned into Sid the Science Kid. `another()` fixed it.
 - The show after a station break is chosen once, when the break starts. It used to be chosen again after the ads, so the TV could say "Next: Caillou" and play Kipper, mostly after "Skip ads" or near the end of a block.
+- Browsers hold videos back while the page is hidden, and Safari gives hidden pages a timer turn only every 20 seconds or so. So a video that hasn't started isn't reported until the page is visible, and watch time is measured by the clock, not by counting turns. Before that, 3 minutes in a hidden tab counted as 9 seconds.
+- Coming back after a minute away used to jump to the schedule even when a show had been picked by hand. Now `back()` carries on with a picked show, and rejoins the schedule only when nothing was picked.
+- YouTube can send a second error for a video the TV has already left. `onError` ignores errors when nothing is on the screen.
+- When the main video of an episode with `parts` failed, only its short fillers played. Now the whole episode is skipped if the failed part is more than half of it.
 - YouTube remembers captions. Going back to English has to turn them off, or Spanish captions stick.
 - Changing language rebuilds the player at the same spot, because caption language is set when a player is made.
 
 **Data**
 - Guessed lengths look harmless and aren't. LeapFrog songs saved as 2:00 were really 0:47 to 1:33, which shifted the schedule.
+- Some videos have black bars in the picture itself: about 70 of 928 in December 2026, mostly Mister Rogers, The Berenstain Bears, The Magic School Bus, Arthur and The Good Night Show. YouTube calls them 16:9, so the TV doesn't shrink for them. Cutting the bars off would hide part of the player, which [YouTube's rules](https://developers.google.com/youtube/terms/required-minimum-functionality) forbid.
 - Many Rolie Polie Olie uploads start over after the credits, so they use `start: 0` with `seconds: 1442`.
 - A video's title can name one show while a playlist holds several. Check the title and channel of each video, not the playlist's name.
 
@@ -94,6 +110,13 @@ grep -n '/\* ----' index.html
 - Two controls side by side can cover each other's tap area. Check with `document.elementFromPoint` at phone widths.
 - iPhones can't make a page full screen, so Big TV uses a CSS version (`fill()`).
 - Phones stop everything when locked. `back()` rejoins the schedule after a minute away.
+- The row under the TV is tight on phones, above all in Spanish. Touch phones hide the volume slider, so a narrow computer window doesn't show the same row. Test with a touch screen (`isMobile` and `hasTouch` in Playwright).
+
+**PostHog**
+- Its script silently sends nothing from an automated browser, because it takes it for a bot. `test.js` uses a stand-in, so it can't show whether the real script works.
+- Events take 2 to 4 minutes to show up, and not in order. An empty list right after a visit doesn't mean it is broken.
+- Its SQL reads a date without a time zone in the project's own time zone, not UTC. `now() - INTERVAL 1 HOUR` avoids the question.
+- Until pull request 16 (25 December 2026) each visit counted as a new browser, so older visits can't be joined.
 
 ## What was found for each show
 
@@ -111,7 +134,7 @@ grep -n '/\* ----' index.html
 - **pbskids.org** can't be used: PBS retired its stations' PBS KIDS player in January 2024 and tells them to link to the site instead.
 - **Phineas and Ferb:** Disney Channel Animation has all 26 season 1 episodes, Star Wars and Mission Marvel free. Its long season 1 and summer compilations repeat those. Seasons 2 to 4 are on a channel named "Phineas and Ferb", but the one checked says "This video requires payment to watch", even though YouTube's API calls it embeddable. The newer season 5 uploads have a Disney+ ad in the corner, so the Halloween one (`dI_15M9ZCYE`) was left out.
 - **Wonder Pets** (2006) has no free official episodes in the US. The three checked on the US channel, one per season, need payment, even though YouTube's API calls them embeddable, and two other channels only play in Canada. Apple TV's channel has only trailers and a singalong for the reboot, In the City. Checked December 2026.
-- **Two LeapFrog videos** (`_TynRmHMhCA`, `WD5TVriftSc`) belong to YouTube Movies. They fail with error 5 in some test browsers but play for viewers.
+- **Two LeapFrog videos** (`_TynRmHMhCA`, `WD5TVriftSc`) belong to YouTube Movies. `WD5TVriftSc` failed with error 5 on a real iPhone in December 2026, and both fail in some test browsers, although YouTube's API calls them embeddable in the US. The TV skips an episode when that happens.
 
 ## Where the commercials came from
 
@@ -121,6 +144,8 @@ Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by 
 - **Snackeez** (`@snackeez5690`) has only 2015 and later, **Hasbro Brands** (`@hasbrobrandsofficial`) only 2015 to 2017, and **Moose Top TV Commercials** only 2017 and later. Nothing was used from them.
 - **Toys and games:** MattelShop (Mattel's old shop channel), LEGOClubTV, WowWee, VTechToys, Radio Flyer, Melissa & Doug, Play-Doh Compound (the official one) and spindirect. "As seen on TV" ones are from OntelProducts, Hutton Miller and Infomercials, Inc., who sold or made them.
 - **Not toys:** Capri Sun, Pull-Ups, Kings Island, Knott's Berry Farm, The Children's Museum of Indianapolis, Starfall, Scholastic, letsmove (public service spots, some with PBS and Sesame Street characters) and Universal Kids (DreamWorks films).
+- **Taken off (25 Dec 2026):** "LeapFrog Tag, 2008" (`uWFF6OSBVmk`). It was a shopper's own video on a channel named TagReaderSystem, not LeapFrog's. A channel named after a product isn't proof: check who runs it. Every other commercial's channel was checked the same day, and no more fan uploads turned up.
+- **Too new, taken off the same day:** "Smokey Bear: Friends" (`8P3--c11aEk`, first shown in 2023) and "Zhu Zhu Pets Dance" (`ElhPyy99ctg`, for the 2025 return of the toys). Both are official.
 - **Looked at but not used:** Moose Toys has about 80 from 2008 to 2012, but it is an Australian company. Smokey Bear's and Tootsie Roll's older ones were made long before Sprout.
 
 ## Not proven yet
@@ -130,6 +155,7 @@ Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by 
 - Real phones: layouts were checked in emulated screens, plus tester screenshots.
 - Episodes that use `file` (your own MP4s) work in the code but no real disc rip has been tried.
 - Spanish captions depend on an undocumented YouTube option.
+- PostHog recognizing a browser that comes back worked in a test with its real script and a stand-in server. It hasn't been seen yet on the live site.
 
 ## Testing without YouTube
 
