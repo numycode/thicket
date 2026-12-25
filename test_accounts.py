@@ -45,7 +45,7 @@ with tempfile.TemporaryDirectory() as d:
         assert send({'do': 'ask', 'name': 'ROBIN'})[0] == 409, 'a name is taken in any case'
         assert send(Passkey().use('join', 'robin'))[0] == 409
         assert send(Passkey().use('join', 'x' * 25))[0] == 400
-        assert send(Passkey().use('join', '👩‍🚀'))[0] == 200 and send(Passkey().use('join', 'a\nb'))[0] == 400
+        assert send(Passkey().use('join', '👩‍🚀'))[0] == 200 and send(Passkey().use('join', 'a\nb'))[0] == send(Passkey().use('join', '\u200d'))[0] == 400
         assert send(wren.use('join', 'Wren'))[0] == 200, 'Windows can make RSA passkeys'
         assert send(wren.use('login'))[1]['name'] == 'Wren'
 

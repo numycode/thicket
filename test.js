@@ -284,6 +284,15 @@ const account = route => new Promise((ok, no) => {
     assert.equal(await one.evaluate("load('stickers').length + sent.filter(e => e.event === 'reset').length"), 1);
     await two.evaluate('sync()');
     assert.deepEqual(await theirs(two), { ...both, favs: ['Bluey', 'Kipper', 'LeapFrog'] }, 'logging out in one place loses nothing');
+    // A browser that can't store anything can still log in, and asks the server only a few times.
+    let asked = 0;
+    await one.evaluate(() => { Storage.prototype.setItem = () => { throw Error('full'); }; });
+    one.on('request', r => asked += r.url().endsWith('/account'));
+    await one.click('#lin');
+    await says(one, "You're in!");
+    await one.waitForTimeout(1000);
+    assert.equal((await theirs(one)).name, 'Robin');
+    assert.ok(asked <= 4, `${asked} requests for one login`);
     await one.context().close(); await two.context().close();
 
     // A page left open follows the months. 29 February birthdays move to the 28th.

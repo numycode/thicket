@@ -48,7 +48,8 @@ def blend(old, new):
 
 def tidy(name):
     name = name.strip()
-    if not 0 < len(name) <= 24 or not name.replace('\u200d', '').isprintable():  # it joins emoji such as 👩‍🚀
+    seen = name.replace('\u200d', '')  # invisible: it joins emoji such as 👩‍🚀
+    if not seen or len(name) > 24 or not seen.isprintable():
         raise No(400)
     return name
 

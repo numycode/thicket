@@ -1108,7 +1108,7 @@ document.addEventListener('click', e => {
 });
 
 /* ---- logging in: accounts.py on the server keeps favorites, stickers and Bramble's outfit. Logged out, they stay in this browser ---- */
-let favs = load('favs', {}), me = load('me', null), waiting = Promise.resolve(), soon;
+let favs = load('favs', {}), me = load('me', null), stored = me?.id, waiting = Promise.resolve(), soon;
 const unsent = new Set(load('unsent', [])); // what the server doesn't have yet, also after a reload
 function keep(k, v, part = k) {
   save(k, v); if (!me) return;
@@ -1131,7 +1131,7 @@ const sync = () => inTurn(async () => { // sends what changed here, and gets wha
   save('unsent', [...unsent]);
 });
 function otherTab() { // another tab logged out or in: be who it says, with what it left in this browser
-  if (load('me', null)?.id === me?.id) return;
+  if (load('me', null)?.id === stored) return; // not me.id, which can't be stored when the browser's storage is full or off
   clearTimeout(soon); me = load('me', null); unsent.clear(); load('unsent', []).forEach(k => unsent.add(k));
   stickers = load('stickers', []); tally = load('tally', {}); wear = load('wear', null); favs = load('favs', {}); watched = 0;
   pass(); meet();
@@ -1150,7 +1150,7 @@ function arrived({id, name, data}) {
   pass(); meet();
 }
 function pass() { // show who is logged in, and what is theirs
-  save('stickers', stickers); save('tally', tally); save('wear', wear); save('favs', favs); save('me', me); // last, because other tabs read the rest when it changes
+  save('stickers', stickers); save('tally', tally); save('wear', wear); save('favs', favs); save('me', me); stored = load('me', null)?.id; // me last, because other tabs read the rest when it changes
   $('lnew').hidden = !!me; $('lout').hidden = !me; $('hi').textContent = me ? `Hi, ${me.name}!` : '';
   dress(); if (eps.length) { build(); book(); label(); }
 }
