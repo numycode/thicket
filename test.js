@@ -28,14 +28,15 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
     const errors = [];
     page.on('pageerror', e => errors.push(String(e)));
     // The site's files come straight from this folder, and nothing reaches the internet.
-    await page.route('**/*', route => {
+    const serve = route => {
       const url = new URL(route.request().url());
       if (url.pathname === '/iframe_api') return route.fulfill({ body: MOCK, contentType: 'text/javascript' });
       if (url.pathname === '/posthog.txt') return route.fulfill({ body: 'phc_test\n' });
       if (url.host === 'us-assets.i.posthog.com') return route.fulfill({ body: POSTHOG, contentType: 'text/javascript' });
       if (url.origin === SITE) return route.fulfill({ path: path.join(__dirname, url.pathname) });
       return route.abort();
-    });
+    };
+    await page.route('**/*', serve);
     await page.clock.install({ time: '2026-07-01T15:20:00Z' }); // any moment you like
     // The fake clock swallows errors thrown in timers, so report them by hand.
     await page.addInitScript(() => {
@@ -166,6 +167,21 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
       assert.ok(wide <= width + 2, // the menu strip sticks out 2px on purpose
         `the page is ${wide} wide on a ${width} screen`);
     }
+
+    // Phones have no volume slider, so the buttons under the TV are laid out differently there. Every label must fit its button.
+    const phone = await browser.newPage({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
+    await phone.route('**/*', serve);
+    await phone.goto(`${SITE}/index.html`);
+    await phone.waitForFunction('eps.length');
+    for (const [width, lang] of [[320, 'en'], [320, 'es'], [360, 'es'], [390, 'en'], [390, 'es']]) {
+      await phone.setViewportSize({ width, height: 800 });
+      const spills = await phone.evaluate(lang => {
+        speak(lang); cur = { ep: eps[0] }; mode = 'show'; label();
+        return [...document.querySelectorAll('#log button span')].filter(s => s.offsetWidth && s.scrollWidth > s.clientWidth + 1).map(s => s.textContent);
+      }, lang);
+      assert.deepEqual(spills, [], `labels wider than their buttons on a ${width} phone in ${lang}`);
+    }
+    await phone.close();
 
     // A page left open follows the months. 29 February birthdays move to the 28th.
     const on = async day => { await page.clock.setSystemTime(day); return page.evaluate(() => { paint(); return [xmas(), eps.some(e => e.month === 12), !!document.querySelector('.snow')]; }); };
