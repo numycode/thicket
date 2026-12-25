@@ -202,7 +202,7 @@ body.xmas[data-time=day]{--sky:#7fb6dc;--sky2:#e4f1f8;--hill:#f4f9fd;--hill2:#cf
 #fill{height:100%;width:0;background:repeating-linear-gradient(110deg,#ffd23f 0 18px,#f7b01f 18px 36px)}
 #pct{position:absolute;inset:0;font-size:18px;line-height:30px;text-shadow:0 1px 2px #000}
 #tip{display:flex;align-items:center;gap:12px;max-width:440px}#tip>svg{flex:none;width:62px;height:67px}
-#load #tip p{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 10px;padding:8px 12px;text-align:left;font-size:16px;color:#7a2d00;background:#fff8e2;border:3px solid var(--bark);border-radius:18px 14px 20px 4px}#tip p svg{width:32px;height:32px;padding:4px;background:#4da33a;border:3px solid #174c0c;border-radius:12px}#tip p svg:nth-of-type(2){background:#dd4b3f;border-color:#8d2f0b;transform:rotate(180deg)}
+#load #tip p{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 10px;padding:8px 12px;text-align:left;font-size:16px;color:#7a2d00;background:#fff8e2;border:3px solid var(--bark);border-radius:18px 14px 20px 4px}#tip p svg{width:34px;height:30px;padding:3px;background:#4da33a;border:3px solid #174c0c;border-radius:12px}#tip p svg:nth-of-type(2){background:#dd4b3f;border-color:#8d2f0b;transform:rotate(180deg)}
 @media(max-height:700px){#load h2{display:none}}@media(max-height:600px){#load{gap:10px}}@media(max-height:500px){#tip{display:none}}
 @media(max-width:340px){#tip{gap:6px}#tip>svg{width:44px;height:48px}#load #tip p{font-size:15px}}
 #load .go{min-height:56px;padding:8px 34px;font-size:24px;color:#fff;background:linear-gradient(#f28a3c,#c2490d);border:5px solid #8d2f0b;border-radius:26px 20px 28px 19px;box-shadow:0 5px 0 #0005}
@@ -330,7 +330,7 @@ nav a:active{transform:translateY(2px)}
 #now{flex:1 1 70px;font-size:17px}#now small{display:block;font:14px "Trebuchet MS",Verdana,sans-serif}
 #log label{display:flex;align-items:center;gap:8px}
 #log .pal{display:none}#watch:is(:fullscreen,.full) .pal{display:block}#log .pal{width:66px;height:47px;animation:sway 1.800s steps(3) infinite alternate}
-#votes{display:flex;gap:6px}#log #votes button{padding-inline:8px;min-width:44px;justify-content:center}#log #votes svg{display:block}#votes [data-vote=down] svg{transform:rotate(180deg)}#log #votes [aria-pressed=true]{background:var(--gloss),linear-gradient(#ffd23f,#e08a00);border-color:#8a4b00}
+#info{display:contents}#votes{display:flex;gap:8px}#log #votes button{position:relative;min-width:36px;min-height:32px;padding:0;justify-content:center;border-width:3px;border-radius:14px 11px 15px 10px}#votes button::after{content:"";position:absolute;inset:-9px -7px} /* small to look at, 44px to tap */#log #votes svg{display:block;width:18px;height:18px}#votes [data-vote=down] svg{transform:rotate(180deg)}#log #votes [aria-pressed=true]{background:var(--gloss),linear-gradient(#ffd23f,#e08a00);border-color:#8a4b00}
 #vol{width:60px;height:44px;accent-color:var(--sun)}
 #watch:is(:fullscreen,.full){display:grid;align-content:center;justify-content:center;padding:14px;border-radius:0;overflow:auto}
 #watch:is(:fullscreen,.full) #frame>svg{width:44px;height:32px}#watch:is(:fullscreen,.full) .c1,#watch:is(:fullscreen,.full) .c2{top:-15px}#watch:is(:fullscreen,.full) .c1,#watch:is(:fullscreen,.full) .c3{left:-18px}#watch:is(:fullscreen,.full) .c2{right:-18px}
@@ -354,10 +354,12 @@ nav a:active{transform:translateY(2px)}
   </div>
   <div id="log">
     <button id="play" disabled><svg aria-hidden="true"><use href="#u-pause"/></svg><span>Pause</span></button>
+    <div id="info">
     <div id="now" class="t" role="status">The TV is off</div>
+    <span id="votes" hidden><button data-vote="up" class="g" aria-pressed="false" aria-label="I like this show" title="I like this show"><svg aria-hidden="true"><use href="#u-thumb"/></svg></button><button data-vote="down" aria-pressed="false" aria-label="I don't like this show" title="I don't like this show"><svg aria-hidden="true"><use href="#u-thumb"/></svg></button></span>
     <button id="live" class="g" hidden><svg aria-hidden="true"><use href="#u-live"/></svg><span>Live</span></button>
     <button id="skipads" class="g" hidden><svg aria-hidden="true"><use href="#u-play"/></svg><span>Skip ads</span></button>
-    <span id="votes" hidden><button data-vote="up" class="g" aria-pressed="false" aria-label="I like this show" title="I like this show"><svg aria-hidden="true"><use href="#u-thumb"/></svg></button><button data-vote="down" aria-pressed="false" aria-label="I don't like this show" title="I don't like this show"><svg aria-hidden="true"><use href="#u-thumb"/></svg></button></span>
+    </div>
     <label for="vol"><svg role="img" aria-label="Volume"><use href="#u-sound"/></svg><input id="vol" type="range" min="0" max="100" value="70"></label>
     <button id="nap" class="p" title="Turns the TV off after a while"><svg aria-hidden="true"><use href="#u-zzz"/></svg><span>Sleep</span></button>
     <button id="big" class="b"><svg aria-hidden="true"><use href="#u-grow"/></svg><span>Big TV</span></button>
@@ -508,10 +510,11 @@ body.still{overflow:hidden}
   #frame>svg{width:46px;height:34px}.c1,.c2{top:-23px}.c1{left:-9px}.c2{right:-9px}#frame>svg.c3{left:-10px;bottom:-9px}
   #lights{inset:-8px 30px auto}#lights i{width:10px;height:15px;border-top-width:4px}#lights i:nth-child(3n){display:none}
   #log{gap:8px;margin-top:10px;padding:9px;border-radius:22px 16px 24px 18px}
-  #log button{justify-content:center;padding:4px 10px}#now{flex:1 1 0;overflow-wrap:anywhere}#play{min-width:98px!important}
+  #log button{justify-content:center;padding:4px 10px}#now{flex:1 1 110px;overflow-wrap:anywhere}#play{min-width:98px!important}
   #log::before{content:"";order:1;flex:0 0 100%;height:0;margin-top:-8px}
-  #log :is(label,#votes,#nap,#big,#off){order:2}#log label{flex:1 0 100%}#log #votes:not([hidden])+label{flex-basis:calc(100% - 120px)}#vol{flex:1}#log :is(#nap,#big,#off){flex:1 1 0;padding-inline:4px;white-space:nowrap}
+  #log :is(label,#nap,#big,#off){order:2}#log label{flex:1 0 100%}#vol{flex:1}#log :is(#nap,#big,#off){flex:1 1 0;padding-inline:4px;white-space:nowrap}
   #hear,#won{order:0}
+  #info{flex:1 1 0;display:flex;flex-wrap:wrap;align-items:center;gap:6px}#now:has(+#votes:not([hidden])){flex-basis:100%}#info>button.g{margin-left:auto}#log:has(#live:not([hidden])) .pal{display:none} /* no room for both */
   #tv,#schedule,#playroom,#birthdays,#feedback{margin-inline:-10px}#tv{padding-inline:10px}#schedule{padding:12px 10px 16px}
   #next li{padding:6px}#blocks button{gap:8px;padding:8px 6px;font-size:15px}#blocks svg{width:38px;height:38px}
   #shows{padding-inline:2px}#shows h2,#about h2,#playroom h2,#birthdays h2,#feedback h2{font-size:24px}
@@ -525,16 +528,15 @@ body.still{overflow:hidden}
   footer{display:none}
   #glade{margin-bottom:calc(74px + env(safe-area-inset-bottom))}
 }
-@media(pointer:coarse) and (max-width:700px){#log #votes{flex:1 0 100%;justify-content:center}} /* no volume slider to share the row with */
 @media(max-width:375px){#log button svg{display:none}}
-@media(max-width:340px){#all{--n:2}}
+@media(max-width:340px){#all{--n:2}#play{min-width:80px!important}}
 @media(max-height:500px){ /* a phone held sideways: the whole TV fits */
   #frame{width:min(100%,calc((100vh - 50px)*16/9));margin-inline:auto;padding:10px}#watch{padding-top:26px}
   #page{width:min(940px,calc(100% - 24px - 2*max(env(safe-area-inset-left),env(safe-area-inset-right))))}
   #watch:is(:fullscreen,.full){padding:3px 0;gap:4px}
   #watch:is(:fullscreen,.full) #frame{padding:5px;border-width:3px;border-radius:16px 12px 15px 13px;width:min(96vw,calc((100vh - 86px)*16/9 + 16px));width:min(96vw,calc((100dvh - 86px)*16/9 + 16px));margin:0 auto}
   #watch:is(:fullscreen,.full) #log{flex-wrap:nowrap;width:min(96vw,640px);margin:0 auto;padding:2px 10px;border-width:3px}
-  #watch:is(:fullscreen,.full) #log::before,#watch:is(:fullscreen,.full) #log button:has(span) svg{display:none}#watch:is(:fullscreen,.full) #log :is(button,#votes){flex:none}
+  #watch:is(:fullscreen,.full) #log::before,#watch:is(:fullscreen,.full) #log button:has(span) svg{display:none}#watch:is(:fullscreen,.full) #log :is(button,#votes){flex:none}#watch:is(:fullscreen,.full) #info{display:contents}#watch:is(:fullscreen,.full) #now{flex:1 1 0}
   #watch:is(:fullscreen,.full) :is(#frame>svg,#lights,.pal){display:none}
   #watch:is(:fullscreen,.full) #now{font-size:15px}#watch:is(:fullscreen,.full) :is(#now,#now small){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#watch:is(:fullscreen,.full) #log #hear:not([hidden]){flex:none}#watch:is(:fullscreen,.full) #won{display:none}
 }
