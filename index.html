@@ -1138,13 +1138,14 @@ document.addEventListener('click', e => {
 
 /* ---- logging in: accounts.py on the server keeps favorites, stickers and Bramble's outfit. Logged out, they stay in this browser ---- */
 let favs = load('favs', {}), me = load('me', null), stored = me?.id, waiting = Promise.resolve(), soon;
-const unsent = new Set(load('unsent', [])); // what the server doesn't have yet, also after a reload
+const unsent = new Set(load('unsent', [])); let sending = []; // what the server doesn't have yet, also after a reload, and what is on its way there
+const owe = () => save('unsent', [...new Set([...sending, ...unsent])]);
 function keep(k, v, part = k) {
   save(k, v); if (!me) return;
-  unsent.add(part); save('unsent', [...unsent]); clearTimeout(soon); soon = setTimeout(sync, 2000);
+  unsent.add(part); owe(); clearTimeout(soon); soon = setTimeout(sync, 2000);
 }
 async function account(ask) {
-  const r = await fetch('account', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(ask)});
+  const r = await fetch('account', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(ask), signal: AbortSignal.timeout(15e3)});
   if (!r.ok) throw r.status; return r.json();
 }
 const inTurn = job => waiting = waiting.catch(() => {}).then(job); // so an old answer can't arrive after a logout
@@ -1153,33 +1154,38 @@ function parcel(keys) { // of the hearts only the ones pressed here, so another 
   return {...Object.fromEntries(keys.filter(k => k in all).map(k => [k, all[k]])), favs: Object.fromEntries(shows.map(s => [s, !!favs[s]]))};
 }
 const sync = () => inTurn(async () => { // sends what changed here, and gets what changed on other devices
-  otherTab(); clearTimeout(soon); const who = me?.id, keys = [...unsent], data = parcel(keys); unsent.clear();
-  const got = await account({do: 'save', data}).catch(() => keys.forEach(k => unsent.add(k))); // tried again at the next change or visit
+  otherTab(); clearTimeout(soon); const who = me?.id, keys = sending = [...unsent], data = parcel(keys); unsent.clear();
+  const got = await account({do: 'save', data}).catch(() => {}); sending = [];
   if (me?.id !== who) return; // another tab logged out or in meanwhile
-  if (got) arrived(got);
-  save('unsent', [...unsent]);
+  if (got) arrived(got); else keys.forEach(k => unsent.add(k)); // tried again at the next change or visit
+  owe();
 });
+function reread() { unsent.clear(); load('unsent', []).forEach(k => unsent.add(k)); stickers = load('stickers', []); tally = load('tally', {}); wear = load('wear', null); favs = load('favs', {}); }
 function otherTab() { // another tab logged out or in: be who it says, with what it left in this browser
   if (load('me', null)?.id === stored) return; // not me.id, which can't be stored when the browser's storage is full or off
-  clearTimeout(soon); me = load('me', null); unsent.clear(); load('unsent', []).forEach(k => unsent.add(k));
-  stickers = load('stickers', []); tally = load('tally', {}); wear = load('wear', null); favs = load('favs', {}); watched = 0;
+  clearTimeout(soon); me = load('me', null); sending = []; watched = 0; reread();
   pass(); meet();
 }
-addEventListener('storage', otherTab);
+addEventListener('storage', e => { // or it changed something of the same login
+  otherTab(); if (stored && ['favs', 'stickers', 'tally', 'wear', 'unsent'].some(k => e.key === 'thicket-' + k)) { reread(); belongings(); }
+});
 const meet = () => counter.then(c => me ? c?.identify(me.id, {name: me.name}) : c?.reset()); // PostHog joins a login's browsers into one person, and the next person here is someone else
 function arrived({id, name, data}) {
   if (!id) { if (me) { me = null; pass(); meet(); } return; } // logged out by the server: everything stays in this browser
   const first = me?.id !== id; me = {id, name};
   if (first) { // what this browser already had joins the login
-    ['stickers', 'tally', ...(wear && !data.wear ? ['wear'] : []), ...Object.keys(favs).filter(s => favs[s]).map(s => 'fav ' + s)].forEach(k => unsent.add(k)); sync();
+    ['stickers', 'tally', ...(wear && !data.wear ? ['wear'] : []), ...Object.keys(favs).filter(s => favs[s]).map(s => 'fav ' + s)].forEach(k => unsent.add(k)); owe(); sync(); // written down before pass() stores the login
   }
   const got = k => k in data && !unsent.has(k);
   if (got('stickers')) stickers = data.stickers; if (got('tally')) tally = data.tally; if (got('wear')) wear = data.wear;
   favs = {...data.favs, ...parcel([...unsent]).favs};
   pass(); meet();
 }
-function pass() { // show who is logged in, and what is theirs
+function pass() { // store and show who is logged in, and what is theirs
   save('stickers', stickers); save('tally', tally); save('wear', wear); save('favs', favs); save('me', me); stored = load('me', null)?.id; // me last, because other tabs read the rest when it changes
+  belongings();
+}
+function belongings() {
   if ($('lout').hidden === !!me) $('lsay').textContent = me ? 'Welcome back! Everything is right where you left it.' : "Whoo's there? Make a login if you're new, or log in if you've been here before.";
   $('lnew').hidden = !!me; $('lout').hidden = !me; $('hi').textContent = me ? `Hi, ${me.name}!` : '';
   dress(); if (eps.length) { build(); book(); label(); } count();
@@ -1205,8 +1211,10 @@ async function passkey(name) { // makes a login, or without a name, opens one
 $('lform').onsubmit = e => { e.preventDefault(); const name = $('lname').value.trim(); if (name) passkey(name); };
 $('lin').onclick = () => passkey();
 $('leave').onclick = () => inTurn(async () => { // what is saved leaves this browser, so the next person starts fresh
-  try { await account({do: 'leave', data: parcel(['stickers', 'tally', ...unsent])}); }
-  catch { return owlSays("That didn't work, so you're still logged in. Try again later."); }
+  const was = watched; watched = 0; document.body.inert = true; // nothing can change after it is sent, not even by earning a sticker
+  const left = await account({do: 'leave', data: parcel(['stickers', 'tally', ...unsent])}).catch(() => {});
+  document.body.inert = false;
+  if (!left) { watched = was; $('leave').focus({preventScroll: true}); return owlSays("That didn't work, so you're still logged in. Try again later."); }
   clearTimeout(soon); unsent.clear(); save('unsent', []); me = null; stickers = []; tally = {}; wear = null; favs = {}; watched = 0;
   pass(); meet(); owlSays('See you soon! Everything is saved with your login.'); again($('pass'), 'flip'); $('lin').focus({preventScroll: true});
 });

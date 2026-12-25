@@ -40,8 +40,9 @@ const account = route => new Promise((ok, no) => {
 (async () => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'thicket-'));
   const service = spawn('python3', [path.join(__dirname, 'feedback.py'), path.join(folder, 'feedback.jsonl'), PORT], { stdio: 'ignore' });
-  const browser = await chromium.launch();
+  let browser;
   try {
+    browser = await chromium.launch();
     const page = await browser.newPage({ timezoneId: 'America/New_York', viewport: { width: 1100, height: 900 } });
     const errors = [];
     let shape = { width: 1600, height: 900 }; // what YouTube says about every video
@@ -319,10 +320,35 @@ const account = route => new Promise((ok, no) => {
     await tab.goto(`${SITE}/index.html`);
     await tab.waitForFunction('eps.length');
     assert.equal((await theirs(tab)).name, 'Robin');
+    // Two tabs of one login see each other's changes, also offline, so neither undoes the other's.
+    const context = one.context();
+    await context.route('**/account', route => route.abort());
+    await one.click('[data-fav="Franklin"]');
+    await tab.waitForFunction('favs.Franklin');
+    await tab.evaluate(() => document.querySelector('[data-fav="Dragon Tales"]').click()); // the loading screen is still over it
+    await one.waitForFunction("favs['Dragon Tales']");
+    assert.deepEqual(await one.evaluate("load('unsent').sort()"), ['fav Dragon Tales', 'fav Franklin']);
+    await context.unroute('**/account');
+    // A page closed in the middle of saving still knows what to send.
+    let go; const stuck = new Promise(r => go = r);
+    await one.route('**/account', async route => { await stuck; await route.abort(); });
+    await one.evaluate("void sync()");
+    await one.waitForFunction('sending.length === 2');
+    await one.click('[data-fav="Dragon Tales"]');
+    await one.click('[data-fav="LeapFrog"]');
+    assert.deepEqual(await one.evaluate("load('unsent').sort()"), ['fav Dragon Tales', 'fav Franklin', 'fav LeapFrog']);
+    go(); await one.evaluate('waiting'); await one.unroute('**/account');
+    await one.evaluate('sync()');
+    assert.deepEqual((await theirs(one)).favs, ['Bluey', 'Franklin', 'Kipper']);
+    for (const s of ['Franklin', 'LeapFrog']) await one.click(`[data-fav="${s}"]`);
+    // While logging out, nothing can change that would be lost.
+    let still;
+    await one.route('**/account', async route => { if (route.request().postDataJSON().do === 'leave') still = await one.evaluate('document.body.inert && !watched'); await route.fallback(); });
     await one.evaluate('watched = 170');
     await one.click('#leave');
     await says(one, 'See you soon! Everything is saved with your login.');
     assert.deepEqual(await theirs(one), { name: undefined, stickers: [], tally: {}, hat: undefined, favs: [], unsent: 0 }, 'the next person starts fresh');
+    assert.equal(still, true);
     await tab.waitForFunction('!me');
     await tab.evaluate("back(), sync()");
     assert.deepEqual(await theirs(tab), await theirs(one), 'the other tab is logged out too');
@@ -380,6 +406,6 @@ const account = route => new Promise((ok, no) => {
     console.log('all good');
   } finally {
     service.kill(); fs.rmSync(folder, { recursive: true });
-    await browser.close();
+    await browser?.close();
   }
 })().catch(e => { console.error(e); process.exit(1); });

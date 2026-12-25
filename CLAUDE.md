@@ -266,7 +266,7 @@ sudo tailscale serve --bg --https=8443 --set-path=/feedback http://127.0.0.1:809
 - **Restart it:** `sudo systemctl restart thicket-feedback`
 - **Update `cryptography`,** now and then: `sudo /opt/thicket/bin/pip install -U cryptography`, then restart it. If an upgrade of the server's Python breaks the service, run the `venv` line again with `--clear`, then the `pip` line.
 - **Turn it off:** `sudo tailscale serve --https=8443 --set-path=/feedback off`, then `sudo systemctl disable --now thicket-feedback`
-- If port 8090 is taken, add another number to the end of `ExecStart` and use it in the `tailscale serve` line.
+- If port 8090 is taken, add another number to the end of `ExecStart` and use it in both `tailscale serve` lines, here and in "Logging in".
 
 ## Logging in
 
@@ -277,7 +277,7 @@ sudo tailscale serve --bg --https=8443 --set-path=/feedback http://127.0.0.1:809
 - The page talks to `/account`. Tailscale passes it to `feedback.py`, which hands it to `accounts.py`. Logins are saved in `/var/lib/thicket-feedback/accounts.db` (SQLite), next to the notes and outside the site.
 - Change those four values with `keep()`, not `save()`, or they never reach the server.
 - Stickers from two devices are added together. Each heart is sent by itself, so devices don't undo each other's. For the outfit, the newest change wins.
-- Changes that couldn't be sent are listed in `thicket-unsent` and go with the next change or visit.
+- Changes that haven't reached the server yet are listed in `thicket-unsent` and go with the next change or visit. Other open tabs of the same login read it too.
 - Logging out clears those values from the browser, once the server has them, so the next person starts fresh. Other open tabs follow through the `storage` event.
 - The browser stays logged in for a year with a cookie that the page can't read. Its name starts with `__Host-`, so no other machine can plant one. The server keeps a scrambled copy. A login stays open in 20 browsers at most.
 - **Passkeys belong to the site's address, with the port.** If it changes, nobody can log in with the old ones.
