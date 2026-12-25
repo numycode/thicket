@@ -26,10 +26,12 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
   try {
     const page = await browser.newPage({ timezoneId: 'America/New_York', viewport: { width: 1100, height: 900 } });
     const errors = [];
+    let shape = { width: 1600, height: 900 }; // what YouTube says about every video
     page.on('pageerror', e => errors.push(String(e)));
     // The site's files come straight from this folder, and nothing reaches the internet.
     const serve = route => {
       const url = new URL(route.request().url());
+      if (url.pathname === '/oembed') return route.fulfill({ json: shape, headers: { 'access-control-allow-origin': '*' } });
       if (url.pathname === '/iframe_api') return route.fulfill({ body: MOCK, contentType: 'text/javascript' });
       if (url.pathname === '/posthog.txt') return route.fulfill({ body: 'phc_test\n' });
       if (url.host === 'us-assets.i.posthog.com') return route.fulfill({ body: POSTHOG, contentType: 'text/javascript' });
@@ -61,6 +63,19 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
     await page.click('#play');
     await page.clock.runFor(500);
     assert.deepEqual(await state(), ['show', 1], 'playing again should go back to the show');
+
+    // The TV shrinks to a 4:3 picture in both sizes, at the same height, and the buttons keep their room.
+    const size = () => page.evaluate("['screen', 'log'].flatMap(id => [$(id).offsetWidth, $(id).offsetHeight])");
+    const play = async s => { shape = s; await page.evaluate("$('frame').style.transition = 'none', show(cur.ep, 0)"); await page.waitForTimeout(200); return size(); };
+    for (const big of [false, true]) {
+      if (big) await page.evaluate('fill()');
+      const wide = await play({ width: 1600, height: 900 }), old = await play({ width: 1200, height: 900 });
+      assert.ok(Math.abs(wide[0] / wide[1] - 16 / 9) < .01 && Math.abs(old[0] / old[1] - 4 / 3) < .01, `the TV fits the picture: ${wide} ${old}`);
+      assert.ok(Math.abs(wide[1] - old[1]) <= 1 && wide[2] === old[2] && old[3] > 0, `only the TV gets narrower: ${wide} ${old}`);
+    }
+    await page.evaluate('fill()');
+    await play({ width: 1600, height: 900 });
+    await page.clock.runFor(500);
 
     // A thumb is sent and remembered, the other one replaces it, and pressing it again takes it back.
     const pressed = () => page.evaluate("[...document.querySelectorAll('[data-vote]')].map(b => b.getAttribute('aria-pressed')).join()");

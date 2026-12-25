@@ -29,7 +29,7 @@ Read `NOTES.md` before changing the player, schedule, finder or show list. It ha
 | `NOTES.md` | History, reasons, known traps, what each show's sources looked like, and how to test |
 | `CLAUDE.md` | This file. The web server serves both of these. |
 
-External requests: the YouTube IFrame API, one Google Font (Grandstander), and on the live site PostHog's script (see "Counting").
+External requests: the YouTube IFrame API and oEmbed lookup (each video's shape), one Google Font (Grandstander), and on the live site PostHog's script (see "Counting").
 
 ## Running it
 
@@ -168,6 +168,7 @@ Set in `BLOCKS`. Times are the viewer's local time.
 | `live()` | Join whatever is on now |
 | `air()` | Bumper, then the show |
 | `roll()` / `show()` | Start the episode / load a YouTube video |
+| `measure()` / `fit()` | Ask YouTube for a video's shape / shrink the TV to it |
 | `commercials()` / `clip()` | Run a station break |
 | `ended()` | Break, then back to the schedule |
 | `broken()` / `another()` | Skip a video that won't play |
@@ -178,6 +179,7 @@ Set in `BLOCKS`. Times are the viewer's local time.
 Keep these behaviours. Each one was asked for or fixes a real bug:
 
 - Autoplay works. If the browser blocks sound, the video starts muted and the next click or key turns sound on.
+- The TV shrinks to the picture, in Big TV and the normal size, so older shows have no black bars. Only its width changes, and the buttons under it keep theirs. Bars that are part of the video itself stay.
 - Thicket does the pausing, not YouTube. The paused card hides YouTube's own pause screen.
 - No arrow-key skipping and no hold for 2x speed (`controls: 0`, `disablekb: 1`).
 - Picking a show stays on that show, even if a video fails. It must not jump to another show.

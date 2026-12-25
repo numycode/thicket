@@ -26,6 +26,7 @@ Background for anyone working on the code: how it got here, why things are the w
 | Decision | Reason |
 |---|---|
 | YouTube embeds instead of downloaded files | Streaming tools like yt-dlp were considered and turned down. Embeds from official channels need no storage and don't copy anything. |
+| The TV shrinks for older, squarer shows | Black bars beside the picture looked wrong to the owner. The shape is looked up as each video starts, so episodes need no extra field. |
 | No backend, no build | A few static files run anywhere, and there is nothing to maintain. |
 | One exception: `feedback.py` | Notes from viewers have to be saved somewhere. The owner chose their own server over Web3Forms and Formspree, which would store viewers' notes with an outside company. |
 | PostHog, with click tracking, recordings and a saved number for each browser | The owner chose it for the charts, said click tracking and recordings are fine, and later asked to tell returning browsers apart. Birthdays and notes are hidden from it. |
@@ -51,6 +52,7 @@ grep -n '/\* ----' index.html
 
 - Icons for shows and games are `i-...` symbols, button icons `u-...`, menu icons `n-...`.
 - Later CSS overrides earlier CSS in several places, mostly for phones. Search for every rule on a selector before changing one.
+- When a rule changes `#frame`'s sides or width, set `--wood` or `--w` with it. The shrinking is worked out from them.
 - `PHONE` is true for small touch screens, and drops extras such as falling snow.
 - `body[data-time]` is `day`, `dusk` or `night`. `body.xmas` is on all December.
 - The playroom has five games in `GAMES`: dress up, colouring, matching, garden, music. Stickers for playing are in `TOYS`, and a show's sticker comes after watching it for 3 minutes.
@@ -69,6 +71,7 @@ grep -n '/\* ----' index.html
 
 **Data**
 - Guessed lengths look harmless and aren't. LeapFrog songs saved as 2:00 were really 0:47 to 1:33, which shifted the schedule.
+- Some videos have black bars in the picture itself: about 70 of 928 in December 2026, mostly Mister Rogers, The Berenstain Bears, The Magic School Bus, Arthur and The Good Night Show. YouTube calls them 16:9, so the TV doesn't shrink for them. Cutting the bars off would hide part of the player, which [YouTube's rules](https://developers.google.com/youtube/terms/required-minimum-functionality) forbid.
 - Many Rolie Polie Olie uploads start over after the credits, so they use `start: 0` with `seconds: 1442`.
 - A video's title can name one show while a playlist holds several. Check the title and channel of each video, not the playlist's name.
 
