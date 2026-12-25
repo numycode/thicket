@@ -108,6 +108,7 @@ Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by 
 - **Snackeez** (`@snackeez5690`) has only 2015 and later, **Hasbro Brands** (`@hasbrobrandsofficial`) only 2015 to 2017, and **Moose Top TV Commercials** only 2017 and later. Nothing was used from them.
 - **Toys and games:** MattelShop (Mattel's old shop channel), LEGOClubTV, WowWee, VTechToys, Radio Flyer, Melissa & Doug, Play-Doh Compound (the official one) and spindirect. "As seen on TV" ones are from OntelProducts, Hutton Miller and Infomercials, Inc., who sold or made them.
 - **Not toys:** Capri Sun, Pull-Ups, Kings Island, Knott's Berry Farm, The Children's Museum of Indianapolis, Starfall, Scholastic, letsmove (public service spots, some with PBS and Sesame Street characters) and Universal Kids (DreamWorks films).
+- **Taken off (25 Dec 2026):** "LeapFrog Tag, 2008" (`uWFF6OSBVmk`). It was a shopper's own video on a channel named TagReaderSystem, not LeapFrog's. A channel named after a product isn't proof: check who runs it. Every other commercial's channel was checked the same day, and no more fan uploads turned up.
 - **Looked at but not used:** Moose Toys has about 80 from 2008 to 2012, but it is an Australian company. Smokey Bear's and Tootsie Roll's older ones were made long before Sprout.
 
 ## Not proven yet
