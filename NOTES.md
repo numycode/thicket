@@ -5,7 +5,7 @@ Background for anyone working on the code: how it got here, why things are the w
 ## Where things stand (25 December 2026)
 
 - 736 episodes, 48 shows, about 309 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
-- `breaks.json` has 100 commercials and 10 Sprout clips.
+- `breaks.json` has about 100 commercials and 10 Sprout clips.
 - The finder's full check, run with a real API key, found no dead videos. It found 12 wrong lengths, which are fixed.
 - The site runs on an always-on server on a private network, and the owner confirmed it works. Before that it ran on a local web server on a Mac.
 - Several people test it on computers, an iPad and phones. Feedback comes as short messages and marked-up screenshots.
