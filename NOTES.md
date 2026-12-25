@@ -4,7 +4,7 @@ Background for anyone working on the code: how it got here, why things are the w
 
 ## Where things stand (24 December 2026)
 
-- 663 episodes, 46 shows, about 280 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
+- 686 episodes, 46 shows, about 289 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
 - `breaks.json` has 57 commercials and 10 Sprout clips.
 - The finder's full check, run with a real API key, found no dead videos. It found 12 wrong lengths, which are fixed.
 - The site runs on an always-on server on a private network, and the owner confirmed it works. Before that it ran on a local web server on a Mac.
@@ -91,6 +91,7 @@ grep -n '/\* ----' index.html
 - **Bob the Builder** has official videos, but only of the 2015 remake, so it was left out. The classic series is only on fan channels.
 - **Small lists:** Bear in the Big Blue House 2, LeapFrog 4, The Muppets 6. Official sources had no more full episodes when last checked.
 - **Arthur** has its own official channel (`@arthur`) with over 100 full episodes, but they are blocked in the US. PBS KIDS allows embedding on only some of its Arthur episodes.
+- **Phineas and Ferb:** Disney Channel Animation has all 26 season 1 episodes, Star Wars and Mission Marvel free. Its long season 1 and summer compilations repeat those. Seasons 2 to 4 are on a channel named "Phineas and Ferb", but the one checked says "This video requires payment to watch", even though YouTube's API calls it embeddable. The newer season 5 uploads have a Disney+ ad in the corner, so the Halloween one (`dI_15M9ZCYE`) was left out.
 - **Two LeapFrog videos** (`_TynRmHMhCA`, `WD5TVriftSc`) belong to YouTube Movies. They fail with error 5 in some test browsers but play for viewers.
 
 ## Where the commercials came from
