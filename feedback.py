@@ -1,9 +1,8 @@
 """Saves notes from the site's feedback box, one JSON line each, and passes /account to accounts.py. Setup is in CLAUDE.md, "Feedback" and "Logging in".
 
 Run: python3 feedback.py path/to/feedback.jsonl [port]"""
-import json, os, sys
+import json, os, re, sys
 from datetime import datetime
-from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
@@ -38,12 +37,13 @@ class Box(BaseHTTPRequestHandler):
             if not 0 < size <= accounts.BIGGEST + 5000:
                 return 413, b''
             ask = json.loads(self.rfile.read(size))
-            cookie = SimpleCookie(self.headers['Cookie']).get('thicket')
-            reply, self.cookie = accounts.answer(Path(self.server.path).with_name('accounts.db'), self.server.asked, ask, self.headers['Host'], cookie.value if cookie else '')
+            # Other apps on this machine share the cookies, and Python's own reader gives up at one it doesn't like.
+            cookie = re.search(r'(?:^|; *)thicket=([\w-]+)', self.headers['Cookie'] or '')
+            reply, self.cookie = accounts.answer(Path(self.server.path).with_name('accounts.db'), self.server.asked, ask, self.headers['Host'], cookie[1] if cookie else '')
             return 200, json.dumps(reply).encode()
         except accounts.No as no:
             return no.args[0], b''
-        except (TypeError, ValueError, KeyError, AttributeError, IndexError, CookieError):
+        except (TypeError, ValueError, KeyError, AttributeError, IndexError):
             return 400, b''
         except Exception as e:
             print('logging in is broken:', repr(e), file=sys.stderr)

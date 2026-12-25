@@ -169,7 +169,7 @@ const account = route => new Promise((ok, no) => {
     const [firsts, plan] = [await lists(), await week()];
     await page.click('[data-fav="Franklin"]');
     assert.deepEqual(await lists(), ['Franklin', 'Franklin']);
-    assert.deepEqual(await page.evaluate("[load('favs'), document.activeElement.dataset.fav, document.activeElement.getAttribute('aria-pressed')]"), [['Franklin'], 'Franklin', 'true']);
+    assert.deepEqual(await page.evaluate("[favs.Franklin, document.activeElement.dataset.fav, document.activeElement.getAttribute('aria-pressed')]"), [true, 'Franklin', 'true']);
     assert.equal(await week(), plan, 'favorites do not change the schedule');
     await page.click('[data-fav="Franklin"]');
     assert.deepEqual(await lists(), firsts);
@@ -225,7 +225,7 @@ const account = route => new Promise((ok, no) => {
       await p.waitForFunction('eps.length');
       return { p, cdp, authenticatorId };
     };
-    const theirs = p => p.evaluate('waiting.then(() => ({ name: me?.name, stickers, tally, hat: wear?.Hats, favs, unsent: unsent.size }))');
+    const theirs = p => p.evaluate('waiting.then(() => ({ name: me?.name, stickers, tally, hat: wear?.Hats, favs: Object.keys(favs).filter(s => favs[s]).sort(), unsent: unsent.size }))');
     const says = (p, text) => p.waitForFunction(t => $('lsay').textContent === t, text);
     const { p: one, ...a } = await device(), { p: two, ...b } = await device();
     await one.evaluate(() => { award('Bluey'); wear = { Hats: 'crown', Faces: '', Necks: '' }; keep('wear', wear); });
@@ -242,14 +242,20 @@ const account = route => new Promise((ok, no) => {
     await says(two, 'Someone already has that name. Try another one.');
     const { credentials: [key] } = await a.cdp.send('WebAuthn.getCredentials', { authenticatorId: a.authenticatorId });
     await b.cdp.send('WebAuthn.addCredential', { authenticatorId: b.authenticatorId, credential: key });
-    await two.evaluate(() => { award('Kipper'); keep('favs', favs = ['Bluey']); });
+    await two.evaluate(() => { award('Kipper'); favs.Bluey = true; keep('favs', favs); });
     await two.click('#lin');
     await says(two, "You're in!");
-    const both = { name: 'Robin', stickers: ['Bluey', 'Kipper'], tally: {}, hat: 'crown', favs: ['Franklin', 'Bluey'], unsent: 0 };
+    const both = { name: 'Robin', stickers: ['Bluey', 'Kipper'], tally: {}, hat: 'crown', favs: ['Bluey', 'Franklin'], unsent: 0 };
     assert.deepEqual(await theirs(two), both, 'both devices together');
     await one.reload();
     await one.waitForFunction('eps.length');
     assert.deepEqual(await theirs(one), both, 'still logged in after a reload, with what the other device added');
+    // Both stay open, and each presses a heart.
+    await one.click('[data-fav="Kipper"]');
+    await two.click('[data-fav="LeapFrog"]');
+    for (const p of [one, two, one]) await p.evaluate('sync()');
+    both.favs = ['Bluey', 'Franklin', 'Kipper', 'LeapFrog'];
+    assert.deepEqual([await theirs(one), await theirs(two)], [both, both], 'a heart on one device does not undo one on another');
     // Without a connection, changes wait and are sent later.
     await one.route('**/account', route => route.abort());
     await one.click('[data-fav="Franklin"]');
@@ -261,13 +267,23 @@ const account = route => new Promise((ok, no) => {
     await one.unroute('**/account');
     await one.reload();
     await one.waitForFunction('eps.length');
-    assert.deepEqual((await theirs(one)).favs, ['Bluey'], 'a change made offline survives a reload');
+    assert.deepEqual((await theirs(one)).favs, ['Bluey', 'Kipper', 'LeapFrog'], 'a change made offline survives a reload');
+    const tab = await one.context().newPage(); // the same browser, a second time
+    await tab.route('**/*', serve);
+    await tab.goto(`${SITE}/index.html`);
+    await tab.waitForFunction('eps.length');
+    assert.equal((await theirs(tab)).name, 'Robin');
+    await one.evaluate('watched = 170');
     await one.click('#leave');
     await says(one, 'See you soon! Everything is saved with your login.');
     assert.deepEqual(await theirs(one), { name: undefined, stickers: [], tally: {}, hat: undefined, favs: [], unsent: 0 }, 'the next person starts fresh');
+    await tab.waitForFunction('!me');
+    await tab.evaluate("back(), sync()");
+    assert.deepEqual(await theirs(tab), await theirs(one), 'the other tab is logged out too');
+    assert.equal(await one.evaluate("watched + Object.keys(load('favs')).length + load('stickers').length"), 0, 'and puts nothing back');
     assert.equal(await one.evaluate("load('stickers').length + sent.filter(e => e.event === 'reset').length"), 1);
     await two.evaluate('sync()');
-    assert.deepEqual(await theirs(two), { ...both, favs: ['Bluey'] }, 'logging out in one place loses nothing');
+    assert.deepEqual(await theirs(two), { ...both, favs: ['Bluey', 'Kipper', 'LeapFrog'] }, 'logging out in one place loses nothing');
     await one.context().close(); await two.context().close();
 
     // A page left open follows the months. 29 February birthdays move to the 28th.

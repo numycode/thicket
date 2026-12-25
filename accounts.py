@@ -25,18 +25,21 @@ def words(v): return isinstance(v, list) and all(isinstance(s, str) for s in v)
 
 
 FITS = {  # what a login keeps, and what each part has to look like
-    'stickers': words, 'favs': words,
+    'stickers': words,
+    'favs': lambda v: isinstance(v, dict) and all(type(on) is bool for on in v.values()),
     'tally': lambda v: isinstance(v, dict) and all(type(n) is int for n in v.values()),
     'wear': lambda v: v is None or isinstance(v, dict) and words(list(v.values()))}
 
 
 def blend(old, new):
-    """Two devices can save at different times. Stickers are never lost; the newest favorites and outfit win."""
+    """Two devices can save at different times. Stickers are never lost, each heart is its own change, and the newest outfit wins."""
     if not isinstance(new, dict) or not all(k in FITS and FITS[k](v) for k, v in new.items()):
         raise No(400)
     out = {**old, **new}
     if 'stickers' in new:
         out['stickers'] = list(dict.fromkeys(old.get('stickers', []) + new['stickers']))
+    if 'favs' in new:
+        out['favs'] = {show: on for show, on in {**old.get('favs', {}), **new['favs']}.items() if on}
     if 'tally' in new:
         was = old.get('tally', {})
         out['tally'] = {**was, **{k: max(n, was.get(k, 0)) for k, n in new['tally'].items()}}
@@ -45,7 +48,7 @@ def blend(old, new):
 
 def tidy(name):
     name = name.strip()
-    if not 0 < len(name) <= 24 or not name.isprintable():
+    if not 0 < len(name) <= 24 or not name.replace('\u200d', '').isprintable():  # it joins emoji such as 👩‍🚀
         raise No(400)
     return name
 

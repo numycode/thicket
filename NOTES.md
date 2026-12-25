@@ -126,10 +126,10 @@ Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by 
 ## Not proven yet
 
 - The whole finder page on the live server was never watched end to end by whoever wrote it. The full check has been used for real and worked.
+- Passkeys were tested with Chromium's pretend device, not on a real iPhone, iPad, Mac or Windows computer, and `/account` was never tried through Tailscale.
 - Real phones: layouts were checked in emulated screens, plus tester screenshots.
 - Episodes that use `file` (your own MP4s) work in the code but no real disc rip has been tried.
 - Spanish captions depend on an undocumented YouTube option.
-- Passkeys were tested with Chromium's pretend device, not on a real iPhone, iPad, Mac or Windows computer, and `/account` was never tried through Tailscale.
 
 ## Testing without YouTube
 

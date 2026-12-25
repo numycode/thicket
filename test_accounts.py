@@ -45,6 +45,7 @@ with tempfile.TemporaryDirectory() as d:
         assert send({'do': 'ask', 'name': 'ROBIN'})[0] == 409, 'a name is taken in any case'
         assert send(Passkey().use('join', 'robin'))[0] == 409
         assert send(Passkey().use('join', 'x' * 25))[0] == 400
+        assert send(Passkey().use('join', '👩‍🚀'))[0] == 200 and send(Passkey().use('join', 'a\nb'))[0] == 400
         assert send(wren.use('join', 'Wren'))[0] == 200, 'Windows can make RSA passkeys'
         assert send(wren.use('login'))[1]['name'] == 'Wren'
 
@@ -64,21 +65,22 @@ with tempfile.TemporaryDirectory() as d:
 
         # Two devices save different things.
         save = lambda who, data: send({'do': 'save', 'data': data}, who)
-        save(phone, {'stickers': ['Bluey', 'Musician'], 'tally': {'Musician': 8, 'Singer': 1}, 'favs': ['Bluey'], 'wear': None})
-        got = save(laptop, {'stickers': ['Kipper', 'Bluey'], 'tally': {'Musician': 3, 'Copycat': 1}, 'favs': [], 'wear': {'Hats': 'crown'}})[1]['data']
-        assert got == {'stickers': ['Bluey', 'Musician', 'Kipper'], 'tally': {'Musician': 8, 'Singer': 1, 'Copycat': 1}, 'favs': [], 'wear': {'Hats': 'crown'}}
+        save(phone, {'stickers': ['Bluey', 'Musician'], 'tally': {'Musician': 8, 'Singer': 1}, 'favs': {'Bluey': True, 'Kipper': True}, 'wear': None})
+        got = save(laptop, {'stickers': ['Kipper', 'Bluey'], 'tally': {'Musician': 3, 'Copycat': 1}, 'favs': {'Franklin': True, 'Kipper': False}, 'wear': {'Hats': 'crown'}})[1]['data']
+        assert got == {'stickers': ['Bluey', 'Musician', 'Kipper'], 'tally': {'Musician': 8, 'Singer': 1, 'Copycat': 1}, 'favs': {'Bluey': True, 'Franklin': True}, 'wear': {'Hats': 'crown'}}
+        assert save(f'theme=dark mode; {phone}; a="', {})[1].get('id') == me['id'], "another app's cookies"
         assert save(phone, {})[1]['data'] == got
         assert send(wren.use('login'))[1]['data'] == {}, "nobody else's"
-        for bad in ({'stickers': 'Bluey'}, {'tally': {'a': 'b'}}, {'favs': [1]}, {'wear': 3}, {'more': []}, []):
+        for bad in ({'stickers': 'Bluey'}, {'tally': {'a': 'b'}}, {'favs': ['Bluey']}, {'favs': {'Bluey': 1}}, {'wear': 3}, {'more': []}, []):
             assert save(phone, bad)[0] == (400 if bad else 200), bad
         assert save(phone, {'stickers': ['x' * 15000]})[0] == 200
         assert save(phone, {'stickers': ['y' * 15000]})[0] == 413, 'one login keeps a limited amount'
         assert save(phone, {'stickers': ['x' * 30000]})[0] == 413
 
         # Logged out here, still logged in there.
-        assert send({'do': 'leave', 'data': {'favs': ['Oobi']}}, phone)[1:] == ({}, 'thicket=; Path=/account; Max-Age=0; HttpOnly; Secure; SameSite=Strict')
-        assert save(phone, {'favs': []})[1] == {}
-        assert save(laptop, {})[1]['data']['favs'] == ['Oobi']
+        assert send({'do': 'leave', 'data': {'favs': {'Oobi': True}}}, phone)[1:] == ({}, 'thicket=; Path=/account; Max-Age=0; HttpOnly; Secure; SameSite=Strict')
+        assert save(phone, {'favs': {}})[1] == {}
+        assert save(laptop, {})[1]['data']['favs'] == {'Bluey': True, 'Franklin': True, 'Oobi': True}
         assert save('thicket=nonsense', {})[1] == {} == save('', {})[1]
 
         assert send({'do': 'dance'})[0] == send('[1]')[0] == send('no')[0] == send({'do': 'ask', 'name': 5})[0] == 400
