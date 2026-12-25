@@ -2,13 +2,14 @@
 
 Background for anyone working on the code: how it got here, why things are the way they are, what was tried, and what is still unproven. The rules are in `CLAUDE.md`. Read this before changing the player, the schedule, the finder or the show list.
 
-## Where things stand (24 December 2026)
+## Where things stand (25 December 2026)
 
-- 686 episodes, 46 shows, about 289 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
-- `breaks.json` has 100 commercials and 10 Sprout clips.
+- 736 episodes, 48 shows, about 309 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
+- `breaks.json` has about 100 commercials and 10 Sprout clips.
 - The finder's full check, run with a real API key, found no dead videos. It found 12 wrong lengths, which are fixed.
 - The site runs on an always-on server on a private network, and the owner confirmed it works. Before that it ran on a local web server on a Mac.
 - Several people test it on computers, an iPad and phones. Feedback comes as short messages and marked-up screenshots.
+- PostHog has been counting since 25 December. Visits, watch time, votes and problems have arrived from the live site.
 
 ## How it got here
 
@@ -18,6 +19,7 @@ Background for anyone working on the code: how it got here, why things are the w
 4. The show list grew to 59 shows, then testers cut 14 and asked for Bear in the Big Blue House.
 5. `check.html` became the episode finder, and the project moved to git.
 6. The site moved from the Mac to the server, which gets updates with `git pull`.
+7. "Write to Bramble" was added for notes from viewers, then PostHog, then thumbs up and down for shows.
 
 `index.html` used to be produced by one-off scripts. Those are gone. It is the source now, so edit it directly.
 
@@ -29,6 +31,10 @@ Background for anyone working on the code: how it got here, why things are the w
 | No backend, no build | A few static files run anywhere, and there is nothing to maintain. |
 | One exception: `feedback.py` | Notes from viewers have to be saved somewhere. The owner chose their own server over Web3Forms and Formspree, which would store viewers' notes with an outside company. |
 | PostHog, with click tracking, recordings and a saved number for each browser | The owner chose it for the charts, said click tracking and recordings are fine, and later asked to tell returning browsers apart. Birthdays and notes are hidden from it. |
+| PostHog's number is in `localStorage`, not a cookie | Safari deletes both after 7 days without a tap or click on the site, so a cookie wouldn't last longer. |
+| The About section talks about tracking in one short line | The owner asked for it to be short and in Bramble's words. The people who use the site have agreed to the counting. |
+| Thumbs vote for the show, not the episode, and don't change the schedule | The owner wants to collect votes first, then decide what they should do. |
+| The thumbs sit small under the show's title | In their own row on phones they looked as heavy as the main controls. |
 | Schedule worked out from the clock | Every device shows the same thing with no server. |
 | A hash orders the shows each day | It varies daily but still agrees across devices. |
 | Commercials count as a fixed 170 seconds (`ADS`) | Their real length varies, so the schedule uses an average and `live()` corrects small drift. |
@@ -41,7 +47,7 @@ Background for anyone working on the code: how it got here, why things are the w
 
 ## Finding your way around `index.html`
 
-It is about 1,450 lines: SVG symbols, then CSS, HTML and JavaScript. Sections are marked, so list them with:
+It is about 1,500 lines: SVG symbols, then CSS, HTML and JavaScript. Sections are marked, so list them with:
 
 ```
 grep -n '/\* ----' index.html
@@ -53,6 +59,7 @@ grep -n '/\* ----' index.html
 - `body[data-time]` is `day`, `dusk` or `night`. `body.xmas` is on all December.
 - The playroom has five games in `GAMES`: dress up, colouring, matching, garden, music. Stickers for playing are in `TOYS`, and a show's sticker comes after watching it for 3 minutes.
 - Space pauses. Keys 1 to 8 play the mushrooms.
+- The thumbs are `#votes`, and show only while an episode is on or paused. The owl explains them on the loading screen (`#tip`).
 
 ## Traps already hit
 
@@ -81,6 +88,13 @@ grep -n '/\* ----' index.html
 - Two controls side by side can cover each other's tap area. Check with `document.elementFromPoint` at phone widths.
 - iPhones can't make a page full screen, so Big TV uses a CSS version (`fill()`).
 - Phones stop everything when locked. `back()` rejoins the schedule after a minute away.
+- The row under the TV is tight on phones, above all in Spanish. Touch phones hide the volume slider, so a narrow computer window doesn't show the same row. Test with a touch screen (`isMobile` and `hasTouch` in Playwright).
+
+**PostHog**
+- Its script silently sends nothing from an automated browser, because it takes it for a bot. `test.js` uses a stand-in, so it can't show whether the real script works.
+- Events take 2 to 4 minutes to show up, and not in order. An empty list right after a visit doesn't mean it is broken.
+- Its SQL reads a date without a time zone in the project's own time zone, not UTC. `now() - INTERVAL 1 HOUR` avoids the question.
+- Until pull request 16 (25 December 2026) each visit counted as a new browser, so older visits can't be joined.
 
 ## What was found for each show
 
@@ -116,6 +130,7 @@ Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by 
 - Real phones: layouts were checked in emulated screens, plus tester screenshots.
 - Episodes that use `file` (your own MP4s) work in the code but no real disc rip has been tried.
 - Spanish captions depend on an undocumented YouTube option.
+- PostHog recognizing a browser that comes back worked in a test with its real script and a stand-in server. It hasn't been seen yet on the live site.
 
 ## Testing without YouTube
 
