@@ -6,6 +6,8 @@ People use this every day on computers, iPads and phones. The live site is a sep
 
 Read `NOTES.md` before changing the player, schedule, finder or show list. It has the history, the reasons, the traps already hit, and how to run the test that needs no YouTube.
 
+**Keep both files current.** Update them in the same pull request as the change, and correct anything it makes wrong. How things work now and the rules go in `CLAUDE.md`. Reasons, history, traps, what was found and what is unproven go in `NOTES.md`.
+
 ## Rules that matter most
 
 1. It must feel like an old kids' network site, not a modern app and not YouTube.
@@ -183,6 +185,8 @@ Keep these behaviours. Each one was asked for or fixes a real bug:
 - Picking a show stays on that show, even if a video fails. It must not jump to another show.
 - The TV follows the schedule without a refresh.
 - Nothing is drawn on top of a playing video. Bumpers and games appear between videos.
+- The show named before a station break is the one that plays after it.
+- The thumbs vote for the show, show only while an episode is on or paused, and pressing the same one again takes the vote back.
 
 ## Look and feel
 
@@ -217,13 +221,15 @@ Stickers, birthdays, thumbs up and down, language, volume and game progress are 
 3. Turn the TV on, pause, play, and pick a show from the list.
 4. Check widths of 320, 390, 760, 1100 and 1440: nothing overflows and no labels overlap.
 5. Check both languages. Spanish text is longer.
-6. If the schedule code changed, check all six blocks and a night after midnight.
+6. Update `CLAUDE.md` and `NOTES.md`.
+7. If the schedule code changed, check all six blocks and a night after midnight.
 
 ## Git
 
 - The repo is `github.com/numycode/thicket`, branch `main`. Commit after each change, with a short message that says what changed for viewers. Ask before pushing if nobody asked you to.
 - Use the owner's GitHub noreply address as the author (see `git log`). Commits made by Claude end with `Co-Authored-By: Claude <noreply@anthropic.com>`.
 - The repo uses SHA-256, because GitHub created it that way. It needs git 2.29 or later, and can't share history with a SHA-1 repo. "The receiving end does not support this repository's hash algorithm" means the two sides don't match.
+- Show pictures of what changed in every pull request, but don't commit them to `main`. Put them in a [pull request artifact](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/adding-artifacts-to-a-pull-request) and link to it. Leave the `pr-images` branch alone: older pull requests load their pictures from it.
 - `episodes.json` and `removed-shows.json` keep one episode per line, so diffs show exactly which episodes changed. Don't reformat them.
 - `videos/` is ignored. Disc rips must never be committed or pushed.
 - Keep secrets out of commits. A local test server also serves `.git`.
