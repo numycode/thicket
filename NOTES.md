@@ -61,6 +61,7 @@ grep -n '/\* ----' index.html
 - Pausing and buffering fire the same kinds of events as a click on the video. `onStateChange` waits 250 ms before deciding a person paused it.
 - Browsers can block sound without firing `onAutoplayBlocked`. `toYt()` also has a 6 second check that retries muted.
 - When a picked show's video failed, `broken()` used to play the next *scheduled* show, so Mister Rogers turned into Sid the Science Kid. `another()` fixed it.
+- The show after a station break is chosen once, when the break starts. It used to be chosen again after the ads, so the TV could say "Next: Caillou" and play Kipper, mostly after "Skip ads" or near the end of a block.
 - YouTube remembers captions. Going back to English has to turn them off, or Spanish captions stick.
 - Changing language rebuilds the player at the same spot, because caption language is set when a player is made.
 

@@ -741,7 +741,7 @@ function onAt(d, block) { // what is on at a moment, and how far in
   const gone = (d - s.start) / 1000, into = gone % total;
   let i = 0, t = into;
   while (t >= len(list[i])) t -= len(list[i++]);
-  return {...s, ep: list[i], offset: t, startAt: new Date(d - t * 1000), nextEp: list[(i + 1) % list.length]};
+  return {...s, ep: list[i], offset: t, startAt: new Date(d - t * 1000)};
 }
 function upcoming(d, n) {
   const out = [];
@@ -864,10 +864,14 @@ function commercials(ep, ctx) {
   jingle(xmas() ? [4, 4, 4, null, 4, 4, 4, null, 4, 7, 0, 2, 4] : document.body.dataset.time === 'night' ? [12, 7, 4, null, 0, 4, 7] : [0, 4, 7, 12, null, 7, 12], .2);
   after(clip, 4500);
 }
+function afterAds() { // always the show that was announced, even if the schedule has moved on since
+  const o = onAt(new Date());
+  air(cur.ep, o.ep === cur.ep && o.offset >= 300 && o.offset < (o.ep.seconds || GUESS) - 60 ? o.offset : 0, cur);
+}
 async function clip() {
   halt();
   const mine = cur, c = queue.shift();
-  if (!c) return cur.last ? live(cur.last) : air(cur.ep, 0, cur);
+  if (!c) return afterAds();
   if (c.ident) { ident(); onScreen = null; label(); jingle([0, 4, 7, null, 12], .14); return after(clip, 4500); }
   await player;
   if (cur !== mine || mode !== 'ads') return;
@@ -876,8 +880,9 @@ async function clip() {
     after(clip, 4000);
   } else show(c, 0);
 }
+let began = 0; // where the video was told to start
 function show(v, from) { // a YouTube video on the screen
-  onScreen = v; playing = false; clearInterval(gliding); volume(0);
+  onScreen = v; began = from; playing = false; clearInterval(gliding); volume(0);
   yt.loadVideoById({videoId: v.id, startSeconds: Math.floor((v.start || 0) + from)});
   toYt(); label();
 }
@@ -963,23 +968,18 @@ setInterval(() => { // once a second: stop at the end of a part, and count time 
   if (++seconds === 300) sendWatched();
   if (++watched === 180) award(ep.show);
 }, 1000);
-function live(done) { // join whatever is on right now; `done` is the episode that just finished here
+function live() { // join whatever is on right now
   pausedByHand = 0;
-  const o = onAt(new Date()), secs = o.ep.seconds || GUESS, ctx = {block: o.b, live: true};
-  if (done) { // straight after a break
-    const l = lineup(o.b, o.start), i = l.indexOf(done);
-    if (o.ep === done || o.nextEp === done) return air(i < 0 ? o.nextEp : l[(i + 1) % l.length], 0, ctx); // this TV is a little ahead
-    if (o.offset > secs - 60) return air(o.nextEp, 0, ctx);
-    return air(o.ep, o.offset < 300 ? 0 : o.offset, ctx);
-  }
-  if (clips.length && o.offset > secs - 60) return commercials(o.nextEp, ctx);
+  const [o, next] = upcoming(new Date(), 2), secs = o.ep.seconds || GUESS;
+  if (clips.length && o.offset > secs - 60) return commercials(next.ep, {block: next.b, live: true});
   // just started: show it from the top
-  air(o.ep, o.offset < 60 ? 0 : Math.min(o.offset, secs - 51), ctx);
+  air(o.ep, o.offset < 60 ? 0 : Math.min(o.offset, secs - 51), {block: o.b, live: true});
 }
 function ended() { // a break, then back to the schedule, also after a show that was picked by hand
   if (mode !== 'show') return;
-  const o = onAt(new Date()), last = cur.ep;
-  commercials(o.ep === last ? o.nextEp : o.ep, {block: o.b, live: true, last});
+  const l = upcoming(new Date(), 3), seen = l.findIndex((o, i) => i < 2 && o.ep === cur.ep) + 1; // this TV can be a little ahead
+  const o = l[seen || +(l[1].startAt - Date.now() < 410e3)]; // with under 7 minutes until the next one starts, a show is over before the ads are
+  commercials(o.ep, {block: o.b, live: true});
 }
 let away = 0; // phones stop everything while they are locked or in another app
 function back() {
@@ -1039,7 +1039,7 @@ document.addEventListener('keydown', e => { // space pauses, unless a control ha
   if (e.key === ' ' && (e.target === document.body || e.target === $('watch')) && !$('play').disabled) { e.preventDefault(); $('play').click(); }
 });
 $('live').onclick = () => live();
-$('skipads').onclick = () => { quiet(); if (cur.last) live(cur.last); else air(cur.ep, 0, cur); };
+$('skipads').onclick = afterAds;
 $('play').onclick = () => mode === 'break' ? resume() : pause(true);
 $('vol').value = PHONE ? 100 : load('vol', 70); // phones use their own volume buttons
 $('vol').onchange = e => save('vol', +e.target.value);
@@ -1468,7 +1468,10 @@ function subtitles() { // Spanish mode: the video's own Spanish captions, or You
 function newPlayer() { // the language changed: start the player again at the same spot
   if (!yt || demo) return;
   const v = onScreen, t = Math.max(0, (yt.getCurrentTime() || 0) - (v?.start || 0)), old = yt; playing = false; subbed = null;
-  old.destroy(); onYouTubeIframeAPIReady(() => { if (!v || !cur) return; if (mode === 'show' || mode === 'ads' && !$('ytbox').hidden) show(v, t); else if (mode === 'break') yt.cueVideoById({videoId: v.id, startSeconds: Math.floor((v.start || 0) + t)}); });
+  old.destroy(); onYouTubeIframeAPIReady(() => {
+    const now = onScreen, from = Math.max(began, now === v ? t : 0); if (!now || !cur) return; // another show may have started while the player was away
+    if (mode === 'show' || mode === 'ads' && !$('ytbox').hidden) show(now, from); else if (mode === 'break') yt.cueVideoById({videoId: now.id, startSeconds: Math.floor((now.start || 0) + from)});
+  });
 }
 function onYouTubeIframeAPIReady(again) {
   const p = new YT.Player('yt', {
