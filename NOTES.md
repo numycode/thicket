@@ -74,7 +74,7 @@ grep -n '/\* ----' index.html
 
 ## How safe logging in is
 
-An audit on 25 December 2026 attacked it and found these. All are fixed. `test_accounts.py` repeats the first four, half of the fifth, and part of the sixth.
+An audit on 25 December 2026 attacked it and found these. All are fixed. `test_accounts.py` repeats the ones on the server.
 
 - **Another app on the same hostname could pass on a login meant for Thicket**, because a passkey only knows the hostname. Each passkey is now tied to the address with its port.
 - **One slow sender blocked everyone.** The service now answers several at once, and `turn` lets one at a time change anything.
