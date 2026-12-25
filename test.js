@@ -96,6 +96,22 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
     await page.click('#live');
     assert.equal(Math.floor(await page.evaluate('at')), 240, 'Live should join the show where it is now');
 
+    // Skipping every break puts the TV ahead of the schedule. The show after a break is still the one the break announced.
+    await page.clock.setSystemTime('2026-07-01T10:00:00Z'); // 6 am, when the first block starts
+    await page.evaluate('live()');
+    for (let i = 0; i < 60; i++) {
+      await page.clock.setSystemTime(await page.evaluate('Date.now() + (cur.ep.seconds - at) * 1000'));
+      const [said, played] = await page.evaluate(() => { mode = 'show'; ended(); const said = cur.ep; $('skipads').click(); return [said, cur.ep].map(e => `${e.show}: ${e.title}`); });
+      assert.equal(played, said, 'the show after a break is the one it announced');
+    }
+
+    // A show picked while the language is changing is the one that plays.
+    await page.evaluate(() => { air(eps[0], 0, { show: eps[0].show }); roll(); });
+    await page.clock.runFor(500);
+    const picked = await page.evaluate(() => { const e = eps.find(e => e.id && e.show !== eps[0].show); newPlayer(); air(e, 0, { show: e.show }); roll(); return e.id; });
+    await page.clock.runFor(500);
+    assert.equal(await page.evaluate('last'), picked, 'the video matches the name under the TV');
+
     // The clip between two ads can't be paused, and an ad before your own video can.
     await page.evaluate(() => commercials({ ...eps[0], file: 'videos/x.mp4' }, { block: BLOCKS[1], live: true }));
     await page.clock.runFor(4600);
