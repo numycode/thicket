@@ -880,8 +880,9 @@ async function clip() {
     after(clip, 4000);
   } else show(c, 0);
 }
+let began = 0; // where the video was told to start
 function show(v, from) { // a YouTube video on the screen
-  onScreen = v; playing = false; clearInterval(gliding); volume(0);
+  onScreen = v; began = from; playing = false; clearInterval(gliding); volume(0);
   yt.loadVideoById({videoId: v.id, startSeconds: Math.floor((v.start || 0) + from)});
   toYt(); label();
 }
@@ -977,7 +978,7 @@ function live() { // join whatever is on right now
 function ended() { // a break, then back to the schedule, also after a show that was picked by hand
   if (mode !== 'show') return;
   const l = upcoming(new Date(), 3), seen = l.findIndex((o, i) => i < 2 && o.ep === cur.ep) + 1; // this TV can be a little ahead
-  const o = l[seen || +(l[1].startAt - Date.now() < 240e3)]; // with under 4 minutes left, a show is over before the ads are
+  const o = l[seen || +(l[1].startAt - Date.now() < 410e3)]; // with under 7 minutes until the next one starts, a show is over before the ads are
   commercials(o.ep, {block: o.b, live: true});
 }
 let away = 0; // phones stop everything while they are locked or in another app
@@ -1468,7 +1469,7 @@ function newPlayer() { // the language changed: start the player again at the sa
   if (!yt || demo) return;
   const v = onScreen, t = Math.max(0, (yt.getCurrentTime() || 0) - (v?.start || 0)), old = yt; playing = false; subbed = null;
   old.destroy(); onYouTubeIframeAPIReady(() => {
-    const now = onScreen, from = now === v ? t : 0; if (!now || !cur) return; // another show may have started while the player was away
+    const now = onScreen, from = Math.max(began, now === v ? t : 0); if (!now || !cur) return; // another show may have started while the player was away
     if (mode === 'show' || mode === 'ads' && !$('ytbox').hidden) show(now, from); else if (mode === 'break') yt.cueVideoById({videoId: now.id, startSeconds: Math.floor((now.start || 0) + from)});
   });
 }

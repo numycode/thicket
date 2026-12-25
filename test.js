@@ -112,6 +112,17 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
     await page.clock.runFor(500);
     assert.equal(await page.evaluate('last'), picked, 'the video matches the name under the TV');
 
+    // The language changes while a show is being joined 10 minutes in: it still starts there.
+    const from = await page.evaluate(() => { let from; const load = YT.Player; YT.Player = function (...a) { load.apply(this, a); const go = this.loadVideoById; this.loadVideoById = x => { from = x.startSeconds; go(x); }; this.getCurrentTime = () => 0; };
+      newPlayer(); air(eps.find(e => e.id && !e.start), 600, { live: true }); roll(); YT.Player = load; return new Promise(r => setTimeout(() => r(from), 500)); });
+    assert.equal(from, 600, 'a new language keeps the place in the show');
+
+    // A picked show ends while the scheduled one has 3 minutes left. That one is over before the ads are, so it isn't announced.
+    const soon = await page.evaluate(() => { let t = Date.now(); for (;; t += 1000) { const o = onAt(new Date(t)); if (o.ep.seconds > 900 && Math.floor(o.ep.seconds - o.offset) === 180) return t; } });
+    await page.clock.setSystemTime(soon);
+    const [over, said] = await page.evaluate(() => { const o = onAt(new Date()).ep; air(eps.find(e => e.show !== o.show), 0, {}); mode = 'show'; ended(); return [o, cur.ep].map(e => `${e.show}: ${e.title}`); });
+    assert.notEqual(said, over, 'a show that is nearly over is not announced');
+
     // The clip between two ads can't be paused, and an ad before your own video can.
     await page.evaluate(() => commercials({ ...eps[0], file: 'videos/x.mp4' }, { block: BLOCKS[1], live: true }));
     await page.clock.runFor(4600);
