@@ -208,7 +208,7 @@ The page is written in English, and `speak()` swaps the text. Episodes don't cha
 
 ## Saved data
 
-Stickers, birthdays, language, volume and game progress are in `localStorage` under keys starting with `thicket-`. They belong to one browser at one address, so changing the site's address or port resets them for everyone. Don't rename the keys.
+Stickers, birthdays, thumbs up and down, language, volume and game progress are in `localStorage` under keys starting with `thicket-`. They belong to one browser at one address, so changing the site's address or port resets them for everyone. Don't rename the keys.
 
 ## Before you finish a change
 
@@ -253,19 +253,21 @@ sudo tailscale serve --bg --https=8443 --set-path=/feedback http://127.0.0.1:809
 
 ## Counting
 
-The live site uses PostHog, so the owner can see visits, watch time, problems, clicks and recordings of how the page is used. The code is the "counting" section of `index.html`, which loads PostHog's script. The script sends clicks, page views and recordings by itself. Thicket adds three events:
+The live site uses PostHog, so the owner can see visits, watch time, votes, problems, clicks and recordings of how the page is used. The code is the "counting" section of `index.html`, which loads PostHog's script. The script sends clicks, page views and recordings by itself. Thicket adds four events:
 
 | Event | When | What it holds |
 |---|---|---|
 | `visit` | The page opens, or someone comes back after 30 minutes away | |
 | `watch` | An episode ends or changes, the TV is turned off, the page is hidden, or 5 minutes pass | `show`, `title`, `seconds` |
+| `vote` | A thumb under the TV is pressed | `show`, `title`, `vote` and `was` (`up`, `down` or `none`) |
 | `problem` | A video fails or won't start, YouTube doesn't load, or the page has an error | `what`, `show`, `title`, `video` |
 
-These three also have `device` (`computer`, `tablet` or `phone`).
+These four also have `device` (`computer`, `tablet` or `phone`).
 
 - **Turn it on:** put the project token in `/srv/thicket/posthog.txt` on the server. Git ignores that file. Without it PostHog's script isn't loaded and nothing is sent, so copies on other computers don't count. Recordings also need "Record user sessions" on in the PostHog project. The missing file shows as a 404 in the console, which is expected.
 - **Turn it off:** delete that file. Pages that are already open keep counting and recording until they are reloaded.
 - Never send birthdays, notes or anything else that says who is watching. Put `class="ph-no-capture"` on anything that shows them: it keeps the element out of recordings and click tracking. PostHog hides typed text by itself. The About section promises this, so change its words, in both languages, if what is sent changes.
+- A changed or withdrawn vote is another event. Likes for a show are its events with `vote` up minus those with `was` up, and the same for down. Votes don't change the schedule. The owner wants to collect some first, then decide.
 - `persistence: 'memory'` means no cookies and nothing kept in the browser. Each visit gets a new random number, so visits can't be joined into a person. Keep it, and don't call `identify`: children may be watching.
 - PostHog is sent the site's address, but only the private network can open it. Don't turn the referrer off for the whole page to hide it: YouTube refuses to play embeds without it (error 153).
 - Recordings show the page but not the video, because YouTube's player is a separate page inside it.
