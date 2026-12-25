@@ -173,6 +173,7 @@ Set in `BLOCKS`. Times are the viewer's local time.
 | `broken()` / `another()` | Skip a video that won't play |
 | `pause()` / `resume()` | Pause and play |
 | `back()` | Catch up after a phone was locked |
+| `tuck()` / `stir()` | Put Big TV's buttons away / bring them back |
 | `paint()` / `build()` | Refresh the schedule / build the show lists |
 
 Keep these behaviours. Each one was asked for or fixes a real bug:
