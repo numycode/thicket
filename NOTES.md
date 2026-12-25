@@ -84,7 +84,7 @@ grep -n '/\* ----' index.html
 - The page can stay open for weeks. Anything that depends on the date belongs in `season()`, or is worked out when it is shown.
 - Two controls side by side can cover each other's tap area. Check with `document.elementFromPoint` at phone widths.
 - iPhones can't make a page full screen, so Big TV uses a CSS version (`fill()`).
-- Phones stop everything when locked. `back()` rejoins the schedule after a minute away.
+- Phones stop everything when locked. After a minute away, `back()` carries on with a picked show, or else rejoins the schedule.
 
 ## What was found for each show
 
