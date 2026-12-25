@@ -290,7 +290,7 @@ Disc rips must never go on a public host.
 
 ## Shows people asked for
 
-- **Wanted, with no official full episodes found:** Oobi, Blue's Clues with Steve (the original, not the newer series), Noodle and Doodle, Kratts' Creatures, Bill Nye, Fetch! with Ruff Ruffman, Rugrats.
+- **Wanted, with no official full episodes found:** Oobi, Blue's Clues with Steve (the original, not the newer series), Noodle and Doodle, Kratts' Creatures, Bill Nye, Fetch! with Ruff Ruffman (its follow-up, The Ruff Ruffman Show, is on), Rugrats.
 - **Doc McStuffins:** Disney's two full episodes have a Disney+ ad burned into the corner, so the site uses compilations and clips instead.
 - **Bear in the Big Blue House:** only two official full episodes found.
 - **LeapFrog:** wanted as TV shows, not the movies.
