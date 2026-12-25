@@ -270,6 +270,9 @@ nav a:active{transform:translateY(2px)}
 
 <style>
 #watch{position:relative;margin:12px 0 0;padding:34px 44px 18px;background:radial-gradient(circle at 50% 40%,#fff2c4,#ffc56e 55%,#f3934a);border-radius:20px 20px 0 0;overflow:hidden}
+/* --fit narrows the TV to the shape of older shows: 1 is 16:9 and .75 is 4:3. The height stays, so nothing below moves. --w is the full width, --wood the frame's two sides */
+@property --fit{syntax:"<number>";inherits:true;initial-value:1}
+#frame{--w:100%;--wood:48px;width:calc(var(--w) - (var(--w) - var(--wood))*(1 - var(--fit,1)));margin-inline:auto;transition:--fit .45s ease}
 #frame{position:relative;padding:18px 20px 20px;background:repeating-linear-gradient(92deg,#8a5a2e 0 9px,#7d4f27 9px 13px,#96653a 13px 21px);border:4px solid var(--barkd);border-radius:44px 26px 38px 30px/28px 42px 26px 40px;box-shadow:0 6px 0 #0003}
 /* each sprig fits in the wood between the frame's edge and the screen, so nothing cuts it off */
 #frame>svg{position:absolute;width:72px;height:52px}#frame>svg.c3{width:60px;height:44px}
@@ -278,7 +281,7 @@ nav a:active{transform:translateY(2px)}
 #lights i{width:13px;height:19px;border-radius:50% 50% 50% 50%/35% 35% 65% 65%;border-top:5px solid #2f5a16;background:var(--c);animation:tw 1.200s steps(2) infinite alternate}
 #lights i:nth-child(even){animation-delay:-1.200s}
 /* the screen sits above every decoration, so nothing ever covers the video */
-#screen{position:relative;z-index:2;aspect-ratio:16/9;margin:0 auto;background:#17122e;overflow:hidden}
+#screen{position:relative;z-index:2;aspect-ratio:calc(16/9*var(--fit,1));margin:0 auto;background:#17122e;overflow:hidden}
 /* every change on the screen fades out to dark and back in; the picture itself fades, nothing lies over it */
 #ytbox,#file,#card{transition:opacity .45s ease}#screen.dip>*{opacity:0}#screen.cut>*{transition:none}
 #ytbox,#file,#card{position:absolute;inset:0;width:100%;height:100%}
@@ -334,8 +337,8 @@ nav a:active{transform:translateY(2px)}
 #vol{width:60px;height:44px;accent-color:var(--sun)}
 #watch:is(:fullscreen,.full){display:grid;align-content:center;justify-content:center;padding:14px;border-radius:0;overflow:auto}
 #watch:is(:fullscreen,.full) #frame>svg{width:44px;height:32px}#watch:is(:fullscreen,.full) .c1,#watch:is(:fullscreen,.full) .c2{top:-15px}#watch:is(:fullscreen,.full) .c1,#watch:is(:fullscreen,.full) .c3{left:-18px}#watch:is(:fullscreen,.full) .c2{right:-18px}
-#watch:is(:fullscreen,.full) #frame,#watch:is(:fullscreen,.full) #log{width:min(96vw,calc((100vh - 170px)*16/9 + 48px))}
-@media(max-width:700px){#watch{margin-inline:-14px;padding:26px 14px 14px;border-radius:0}#frame{padding:12px}#frame>svg{width:54px;height:40px}#frame>svg.c3{width:34px;height:25px}.c1,.c2{top:-28px}.c1,.c3{left:-17px}.c2{right:-17px}#log{gap:8px 10px;padding:10px 12px}#log button{min-width:0}#sign{top:5%;left:40%;right:3%}}
+#watch:is(:fullscreen,.full) #frame,#watch:is(:fullscreen,.full) #log{--w:min(96vw,calc((100vh - 170px)*16/9 + 48px))}#watch:is(:fullscreen,.full) #log{width:var(--w)}
+@media(max-width:700px){#watch{margin-inline:-14px;padding:26px 14px 14px;border-radius:0}#frame{--wood:32px;padding:12px}#frame>svg{width:54px;height:40px}#frame>svg.c3{width:34px;height:25px}.c1,.c2{top:-28px}.c1,.c3{left:-17px}.c2{right:-17px}#log{gap:8px 10px;padding:10px 12px}#log button{min-width:0}#sign{top:5%;left:40%;right:3%}}
 @container (max-width:460px){#sign svg,#signbody p:nth-of-type(n+2):not(.pre){display:none}}
 </style>
 <section id="watch" aria-label="Watch">
@@ -506,7 +509,7 @@ body.still{overflow:hidden}
   #strip{margin:0 -10px;padding:4px 0;border-radius:26px;overflow:hidden}#strip .arr{display:none}
   #shows12{padding:3px 12px;scroll-padding-left:12px;gap:2px}#shows12 button{align-self:flex-start;width:94px;font-size:12px}
   #watch{margin:10px -10px 0;padding:24px 8px 12px}
-  #frame{padding:9px 9px 10px;border-width:3px;border-radius:24px 16px 22px 18px}
+  #frame{--wood:24px;padding:9px 9px 10px;border-width:3px;border-radius:24px 16px 22px 18px}
   #frame>svg{width:46px;height:34px}.c1,.c2{top:-23px}.c1{left:-9px}.c2{right:-9px}#frame>svg.c3{left:-10px;bottom:-9px}
   #lights{inset:-8px 30px auto}#lights i{width:10px;height:15px;border-top-width:4px}#lights i:nth-child(3n){display:none}
   #log{gap:8px;margin-top:10px;padding:9px;border-radius:22px 16px 24px 18px}
@@ -531,10 +534,10 @@ body.still{overflow:hidden}
 @media(max-width:375px){#log button svg{display:none}}
 @media(max-width:340px){#all{--n:2}#play{min-width:80px!important}}
 @media(max-height:500px){ /* a phone held sideways: the whole TV fits */
-  #frame{width:min(100%,calc((100vh - 50px)*16/9));margin-inline:auto;padding:10px}#watch{padding-top:26px}
+  #frame{--w:min(100%,calc((100vh - 50px)*16/9));--wood:28px;padding:10px}#watch{padding-top:26px}
   #page{width:min(940px,calc(100% - 24px - 2*max(env(safe-area-inset-left),env(safe-area-inset-right))))}
   #watch:is(:fullscreen,.full){padding:3px 0;gap:4px}
-  #watch:is(:fullscreen,.full) #frame{padding:5px;border-width:3px;border-radius:16px 12px 15px 13px;width:min(96vw,calc((100vh - 86px)*16/9 + 16px));width:min(96vw,calc((100dvh - 86px)*16/9 + 16px));margin:0 auto}
+  #watch:is(:fullscreen,.full) #frame{padding:5px;border-width:3px;border-radius:16px 12px 15px 13px;--wood:16px;--w:min(96vw,calc((100dvh - 86px)*16/9 + 16px));margin:0 auto}
   #watch:is(:fullscreen,.full) #log{flex-wrap:nowrap;width:min(96vw,640px);margin:0 auto;padding:2px 10px;border-width:3px}
   #watch:is(:fullscreen,.full) #log::before,#watch:is(:fullscreen,.full) #log button:has(span) svg{display:none}#watch:is(:fullscreen,.full) #log :is(button,#votes){flex:none}#watch:is(:fullscreen,.full) #info{display:contents}#watch:is(:fullscreen,.full) #now{flex:1 1 0}
   #watch:is(:fullscreen,.full) :is(#frame>svg,#lights,.pal){display:none}
@@ -843,7 +846,7 @@ function air(ep, from, ctx) { // Bramble first, then the show
   acorns();
   if (kids.length) return jingle([0, 0, 2, 0, 5, 4]), after(roll, BREAK * 1000);
   jingle(ctx.block?.time === 'night' ? [7, 4, 0, null, 4, 0, -5] : [0, 4, 7, null, 9, 7, 12]);
-  after(roll, (joining ? 5 : BREAK) * 1000);
+  after(roll, (joining || ctx.show ? 5 : BREAK) * 1000); // someone who picked a show is waiting for it
 }
 /* ---- station breaks: a Thicket ident, two commercials and something from Sprout ---- */
 const WORD = c => `<svg class="w ${c}" viewBox="112 2 208 88"><use href="#word" y="3" fill="#235406" stroke="#235406" stroke-width="15"/><use href="#word" fill="#fff" stroke="#fff" stroke-width="8"/><use href="#word" fill="url(#wordfill)"/></svg>`;
@@ -903,11 +906,16 @@ async function clip() {
     after(clip, 4000);
   } else show(c, 0);
 }
+function fit(shape) { $('frame').style.setProperty('--fit', Math.max(.75, Math.min(1, shape * 9 / 16)) || 1); } // the TV shrinks to the picture, but never past 4:3
+async function measure(v) { // YouTube's player doesn't tell a video's shape, but its oEmbed lookup does
+  const o = await fetch(`https://www.youtube.com/oembed?format=json&maxwidth=1600&maxheight=900&url=https://www.youtube.com/watch?v=${v.id}`).then(r => r.json()).catch(() => ({}));
+  if (onScreen === v) fit(o.width / o.height);
+}
 let began = 0; // where the video was told to start
 function show(v, from) { // a YouTube video on the screen
   onScreen = v; began = from; playing = false; clearInterval(gliding); volume(0);
   yt.loadVideoById({videoId: v.id, startSeconds: Math.floor((v.start || 0) + from)});
-  toYt(); label();
+  measure(v); toYt(); label();
 }
 function toYt() { // show the player, and make sure the video really starts
   const v = onScreen;
@@ -1071,6 +1079,7 @@ $('vol').value = PHONE ? 100 : load('vol', 70); // phones use their own volume b
 $('vol').onchange = e => save('vol', +e.target.value);
 $('vol').oninput = () => volume();
 $('file').onended = ended;
+$('file').onloadedmetadata = e => fit(e.target.videoWidth / e.target.videoHeight);
 $('file').onplaying = () => fails = 0;
 $('file').onerror = () => { if (cur?.ep.file) { problem('video file did not play'); broken(); } };
 $('file').oncontextmenu = e => e.preventDefault();
