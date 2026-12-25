@@ -1,7 +1,7 @@
-"""Checks logging in, with a pretend passkey. Needs python3-cryptography. Run: python3 test_accounts.py"""
-import base64, hashlib, http.client, json, secrets, sqlite3, subprocess, sys, tempfile, time
+"""Checks logging in, with a pretend passkey. Needs cryptography 48 or later (pip install cryptography). Run: python3 test_accounts.py"""
+import base64, hashlib, http.client, json, secrets, socket, sqlite3, subprocess, sys, tempfile, time
 from pathlib import Path
-from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
+from cryptography.hazmat.primitives.asymmetric import ec, mldsa, padding, rsa
 from cryptography.hazmat.primitives.hashes import SHA256
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
@@ -9,24 +9,27 @@ PORT, HOST = 8098, 'thicket.example:8443'
 b64 = lambda b: base64.b64encode(b).decode()
 
 
-def send(ask, cookie='', kind='application/json'):
+def send(ask, cookie='', kind='application/json', host=HOST, **more):
     c = http.client.HTTPConnection('127.0.0.1', PORT, timeout=5)
-    c.request('POST', '/account', ask if isinstance(ask, str) else json.dumps(ask), {'Content-Type': kind, 'Host': HOST, 'Cookie': cookie})
+    c.request('POST', '/account', ask if isinstance(ask, str) else json.dumps(ask), {'Content-Type': kind, 'Host': host, 'Cookie': cookie, **more})
     r = c.getresponse()
     return r.status, json.loads(r.read() or 'null'), r.getheader('Set-Cookie')
+
+
+save_ = lambda who: send({'do': 'save'}, who)[1].get('name')
 
 
 class Passkey:
     def __init__(self, key=None):
         self.id, self.key = secrets.token_urlsafe(16), key or ec.generate_private_key(ec.SECP256R1())
 
-    def use(self, do, name=None, origin=f'https://{HOST}', site='thicket.example', there=1, challenge=None, kind=None, key=None):
+    def use(self, do, name=None, origin=f'https://{HOST}', site='thicket.example', there=5, challenge=None, kind=None, key=None, **said):
         challenge = challenge or send({'do': 'ask'})[1]['challenge']
         client = json.dumps({'type': kind or {'join': 'webauthn.create', 'login': 'webauthn.get'}[do], 'origin': origin,
-                             'challenge': base64.urlsafe_b64encode(challenge.encode()).decode().rstrip('=')}).encode()
+                             'challenge': base64.urlsafe_b64encode(challenge.encode()).decode().rstrip('='), **said}).encode()
         auth = hashlib.sha256(site.encode()).digest() + bytes([there, 0, 0, 0, 0])
         data, key = auth + hashlib.sha256(client).digest(), key or self.key
-        sig = key.sign(data, ec.ECDSA(SHA256())) if isinstance(key, ec.EllipticCurvePrivateKey) else key.sign(data, padding.PKCS1v15(), SHA256())
+        sig = key.sign(data, ec.ECDSA(SHA256())) if isinstance(key, ec.EllipticCurvePrivateKey) else key.sign(data, padding.PKCS1v15(), SHA256()) if isinstance(key, rsa.RSAPrivateKey) else key.sign(data)
         return {'do': do, 'name': name, 'id': self.id, 'client': b64(client), 'auth': b64(auth), 'sig': b64(sig),
                 'key': b64(self.key.public_key().public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo))}
 
@@ -40,7 +43,7 @@ with tempfile.TemporaryDirectory() as d:
         robin, wren = Passkey(), Passkey(rsa.generate_private_key(65537, 2048))
         status, me, cookie = send(robin.use('join', ' Robin '))
         assert (status, me['name'], me['data']) == (200, 'Robin', {})
-        assert all(w in cookie for w in ('HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/account')), cookie
+        assert all(w in cookie for w in ('HttpOnly', 'Secure', 'SameSite=Strict', 'Path=/;')), cookie
         phone = cookie.split(';')[0]
         assert send({'do': 'ask', 'name': 'ROBIN'})[0] == 409, 'a name is taken in any case'
         assert send(Passkey().use('join', 'robin'))[0] == 409
@@ -62,6 +65,29 @@ with tempfile.TemporaryDirectory() as d:
         assert send(robin.use('login', kind='webauthn.create'))[0] == 401
         assert send(robin.use('login', key=Passkey().key))[0] == 401, 'signed by another key'
         assert send(Passkey().use('login'))[0] == 404, 'a passkey nobody made here'
+        assert send(robin.use('login', there=1))[0] == 401, 'nobody proved who they are'
+        assert send(robin.use('login', crossOrigin=True))[0] == 401, 'inside another website'
+        assert send(robin.use('login', origin='https://thicket.example'), host='thicket.example')[0] == 404, 'another app on the same machine'
+        assert send({**Passkey().use('join', 'Mal'), 'id': robin.id})[0] == 400, "someone else's passkey"
+        assert send(Passkey(ec.generate_private_key(ec.SECP256K1())).use('join', 'Mal'))[0] == 400, 'a kind of key the page never asks for'
+
+        # Post-quantum, also when the browser can't hand over the key (Safari).
+        assert send({'do': 'ask'})[1]['algs'][0] == -49
+        for raw in False, True:
+            owl = Passkey(mldsa.MLDSA65PrivateKey.generate())
+            made = owl.use('join', f'Owl {owl.id[:9]}')
+            if raw: made.update(key=None, auth=b64(base64.b64decode(made['auth']) + bytes.fromhex('a30107033830205907a0') + owl.key.public_key().public_bytes_raw()))
+            assert send(made)[0] == send(owl.use('login'))[0] == 200
+            assert send(owl.use('login', key=Passkey(mldsa.MLDSA65PrivateKey.generate()).key))[0] == 401
+        assert send(Passkey(mldsa.MLDSA44PrivateKey.generate()).use('join', 'Mal'))[0] == 400
+
+        # Many logins, and one slow sender.
+        assert save_(laptop) and send(robin.use('login'), laptop)[0] == 200 and not save_(laptop), 'logging in again ends the old login'
+        laptop = send(robin.use('login'))[2].split(';')[0]
+        slow = socket.create_connection(('127.0.0.1', PORT)); slow.sendall(b'POST /feedback HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: 900\r\n\r\n')
+        assert send({'do': 'ask'})[0] == 200, 'a slow sender holds up nobody'
+        slow.close()
+        assert send({'do': 'leave'}, laptop, **{'Sec-Fetch-Site': 'same-site'})[0] == 415 and save_(laptop), 'another app on the same machine'
 
         # Two devices save different things.
         save = lambda who, data: send({'do': 'save', 'data': data}, who)
@@ -78,10 +104,12 @@ with tempfile.TemporaryDirectory() as d:
         assert save(phone, {'stickers': ['x' * 30000]})[0] == 413
 
         # Logged out here, still logged in there.
-        assert send({'do': 'leave', 'data': {'favs': {'Oobi': True}}}, phone)[1:] == ({}, 'thicket=; Path=/account; Max-Age=0; HttpOnly; Secure; SameSite=Strict')
+        assert send({'do': 'leave', 'data': {'favs': {'Oobi': True}}}, phone)[1:] == ({}, '__Host-thicket=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict')
         assert save(phone, {'favs': {}})[1] == {}
         assert save(laptop, {})[1]['data']['favs'] == {'Bluey': True, 'Franklin': True, 'Oobi': True}
-        assert save('thicket=nonsense', {})[1] == {} == save('', {})[1]
+        full = send(robin.use('login'))[2].split(';')[0]
+        assert send({'do': 'leave', 'data': {'stickers': 5}}, full)[0] == 200 and not save_(full), 'logging out works even when the last change is refused'
+        assert save('__Host-thicket=nonsense', {})[1] == {} == save('', {})[1]
 
         assert send({'do': 'dance'})[0] == send('[1]')[0] == send('no')[0] == send({'do': 'ask', 'name': 5})[0] == 400
         assert send({'do': 'ask'}, kind='text/plain')[0] == 415, 'another website could send this'

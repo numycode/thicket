@@ -752,7 +752,7 @@ let seconds = 0;
 // PostHog's script records clicks and the page by itself, but nothing inside class="ph-no-capture" and nothing typed. localStorage lasts as long as a cookie in Safari and isn't sent to the server. A profile for each browser lets the owner name it.
 const counter = fetch('posthog.txt').then(r => r.ok ? r.text() : '').then(t => t.match(/^phc_\w+/)?.[0]).then(token => token && new Promise((ok, no) => {
   const s = document.createElement('script'); s.src = 'https://us-assets.i.posthog.com/static/array.js'; s.onerror = no;
-  s.onload = () => { posthog.init(token, {api_host: 'https://us.i.posthog.com', persistence: 'localStorage', person_profiles: 'always',
+  s.onload = () => { posthog.init(token, {api_host: 'https://us.i.posthog.com', persistence: 'localStorage', person_profiles: 'always', session_recording: {recordBody: false, recordHeaders: false}, // never the login requests, whatever the project's settings say
     before_send: e => { if (e) Object.assign(e.properties, {$ip: '0.0.0.0', $geoip_disable: true}); return e; }}); ok(posthog); }; // a made-up $ip stops PostHog saving the real one
   document.head.append(s);
 })).catch(() => {}); // an ad blocker is not a problem
@@ -1169,7 +1169,7 @@ function otherTab() { // another tab logged out or in: be who it says, with what
 addEventListener('storage', otherTab);
 const meet = () => counter.then(c => me ? c?.identify(me.id, {name: me.name}) : c?.reset()); // PostHog joins a login's browsers into one person, and the next person here is someone else
 function arrived({id, name, data}) {
-  if (!id) { if (me) { me = null; pass(); } return; } // logged out by the server: everything stays in this browser
+  if (!id) { if (me) { me = null; pass(); meet(); } return; } // logged out by the server: everything stays in this browser
   const first = me?.id !== id; me = {id, name};
   if (first) { // what this browser already had joins the login
     ['stickers', 'tally', ...(wear && !data.wear ? ['wear'] : []), ...Object.keys(favs).filter(s => favs[s]).map(s => 'fav ' + s)].forEach(k => unsent.add(k)); sync();
@@ -1191,11 +1191,11 @@ async function passkey(name) { // makes a login, or without a name, opens one
   owlSays('Now follow what your phone or computer asks.');
   try {
     if (!window.PublicKeyCredential) throw 'none';
-    const {challenge} = await account({do: 'ask', name}), bytes = new TextEncoder().encode(challenge), b64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
+    const {challenge, algs} = await account({do: 'ask', name}), bytes = new TextEncoder().encode(challenge), b64 = b => btoa(String.fromCharCode(...new Uint8Array(b)));
     const c = await (name ? navigator.credentials.create({publicKey: {challenge: bytes, rp: {name: 'Thicket'}, user: {id: bytes, name, displayName: name},
-      pubKeyCredParams: [-7, -257].map(alg => ({type: 'public-key', alg})), authenticatorSelection: {residentKey: 'required', requireResidentKey: true}}}) : navigator.credentials.get({publicKey: {challenge: bytes}}));
+      pubKeyCredParams: algs.map(alg => ({type: 'public-key', alg})), authenticatorSelection: {residentKey: 'required', requireResidentKey: true, userVerification: 'required'}}}) : navigator.credentials.get({publicKey: {challenge: bytes, userVerification: 'required'}}));
     const r = c.response, proof = {id: c.id, client: b64(r.clientDataJSON)};
-    const answer = await account(name ? {do: 'join', name, ...proof, auth: b64(r.getAuthenticatorData()), key: b64(r.getPublicKey())} : {do: 'login', ...proof, auth: b64(r.authenticatorData), sig: b64(r.signature)});
+    const answer = await account(name ? {do: 'join', name, ...proof, auth: b64(r.getAuthenticatorData()), key: r.getPublicKey() && b64(r.getPublicKey())} : {do: 'login', ...proof, auth: b64(r.authenticatorData), sig: b64(r.signature)});
     await inTurn(() => arrived(answer)); $('lname').value = ''; owlSays("You're in!"); again($('pass'), 'flip'); party('pass'); next = $('hi');
   } catch (e) {
     owlSays(e === 409 ? 'Someone already has that name. Try another one.' : e === 404 ? "Thicket doesn't know that passkey. You can make a new login." : e === 400 && name ? "That name won't work. Try another one." : e === 'none' ? "This browser can't use passkeys. Try a newer one."

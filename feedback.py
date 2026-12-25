@@ -3,8 +3,9 @@
 Run: python3 feedback.py path/to/feedback.jsonl [port]"""
 import json, os, re, sys
 from datetime import datetime
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Lock
 
 import accounts
 
@@ -15,10 +16,12 @@ FULL = 5_000_000     # shortcut: stops saving at 5 MB (thousands of notes) so no
 class Box(BaseHTTPRequestHandler):
     timeout = 10     # seconds before a stalled sender is dropped
 
+    turn = Lock()    # one change to the logins or the notes at a time; reading what was sent isn't, so a slow sender holds up nobody
+
     def do_POST(self):
         self.cookie, body = None, b''
         # Other websites can't send JSON here without the browser asking first, and that question gets refused.
-        if self.headers.get_content_type() != 'application/json':
+        if self.headers.get_content_type() != 'application/json' or self.headers.get('Sec-Fetch-Site', 'same-origin') != 'same-origin':
             status = 415
         elif self.path.rstrip('/') == '/account':
             status, body = self.account()
@@ -26,7 +29,7 @@ class Box(BaseHTTPRequestHandler):
             status = self.keep()
         self.send_response(status)
         if self.cookie is not None:
-            self.send_header('Set-Cookie', f'thicket={self.cookie}; Path=/account; Max-Age={accounts.YEAR if self.cookie else 0}; HttpOnly; Secure; SameSite=Strict')
+            self.send_header('Set-Cookie', f'__Host-thicket={self.cookie}; Path=/; Max-Age={accounts.YEAR if self.cookie else 0}; HttpOnly; Secure; SameSite=Strict')
         self.send_header('Content-Length', str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -38,8 +41,9 @@ class Box(BaseHTTPRequestHandler):
                 return 413, b''
             ask = json.loads(self.rfile.read(size))
             # Other apps on this machine share the cookies, and Python's own reader gives up at one it doesn't like.
-            cookie = re.search(r'(?:^|; *)thicket=([\w-]+)', self.headers['Cookie'] or '')
-            reply, self.cookie = accounts.answer(Path(self.server.path).with_name('accounts.db'), self.server.asked, ask, self.headers['Host'], cookie[1] if cookie else '')
+            cookie = re.search(r'(?:^|; *)__Host-thicket=([\w-]+)', self.headers['Cookie'] or '')
+            with self.turn:
+                reply, self.cookie = accounts.answer(Path(self.server.path).with_name('accounts.db'), self.server.asked, ask, self.headers['Host'], cookie[1] if cookie else '')
             return 200, json.dumps(reply).encode()
         except accounts.No as no:
             return no.args[0], b''
@@ -66,7 +70,7 @@ class Box(BaseHTTPRequestHandler):
         except UnicodeEncodeError:  # half an emoji
             return 400
         try:
-            with open(self.server.path, 'ab') as f:
+            with self.turn, open(self.server.path, 'ab') as f:
                 if f.tell() > FULL:
                     return 507
                 f.write(line)
@@ -78,7 +82,7 @@ class Box(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     os.umask(0o077)  # only the service's own user can read the notes
-    server = HTTPServer(('127.0.0.1', int(sys.argv[2]) if len(sys.argv) > 2 else 8090), Box)
+    server = ThreadingHTTPServer(('127.0.0.1', int(sys.argv[2]) if len(sys.argv) > 2 else 8090), Box)
     server.path = sys.argv[1]
     server.asked = {}  # passkey challenges that are waiting for an answer
     server.serve_forever()

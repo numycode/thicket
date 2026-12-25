@@ -47,6 +47,7 @@ Background for anyone working on the code: how it got here, why things are the w
 | Not Cloudflare Workers | Everyone who uses the site is on the private network, and files there are limited to 25 MB, which rules out disc rips. |
 | Not Vercel | It would be another public host, with no advantage here. |
 | Pressing a heart moves the show to the front straight away | It shows what the heart is for. The second click of a double click is ignored, because another card may be there by then. |
+| `cryptography` comes from `pip`, not `apt` | Debian 13 has version 43 and Ubuntu 26.04 has 46. Checking post-quantum passkeys needs 48. |
 | Our own passkeys, not Clerk | Clerk's live version needs a domain the owner controls, and the site is on a private Tailscale address. |
 | Logins live in `feedback.py`'s service | One service to run on the server instead of two. |
 | The login button is first in the strip of shows | The menu has no room for a seventh tile on phones. |
@@ -70,6 +71,28 @@ grep -n '/\* ----' index.html
 - The playroom has five games in `GAMES`: dress up, colouring, matching, garden, music. Stickers for playing are in `TOYS`, and a show's sticker comes after watching it for 3 minutes.
 - Space pauses. Keys 1 to 8 play the mushrooms.
 - The thumbs are `#votes`, and show only while an episode is on or paused. The owl explains them on the loading screen (`#tip`).
+
+## How safe logging in is
+
+An audit on 25 December 2026 attacked it and found these. All are fixed. `test_accounts.py` repeats the first four, half of the fifth, and part of the sixth.
+
+- **Another app on the same hostname could pass on a login meant for Thicket**, because a passkey only knows the hostname. Each passkey is now tied to the address with its port.
+- **One slow sender blocked everyone.** The service now answers several at once, and `turn` lets one at a time change anything.
+- **Another machine on the network could plant its own login cookie.** `__Host-` in the cookie's name stops that. The price is that the cookie goes to everything on that hostname, so the other apps there have to be trusted.
+- **Logging out failed if the last change was refused.** Now it always works.
+- **PostHog kept the old name after the server ended a login.** The page now resets it, and never records what login requests hold.
+- **Smaller ones:** a passkey always needs a face, finger or PIN, can't be used inside another website, and must be a kind the page asked for. Logging in again ends that browser's old login.
+
+**Post-quantum,** as of December 2026:
+
+| Part | State |
+|---|---|
+| Passkeys | Thicket asks for ML-DSA-65 first. 1Password and Dashlane can make those, though 1Password not on iPhones or in Mac autofill. Apple, Google and Windows Hello can't yet, so their passkeys are still today's kind (ES256). |
+| The connection | Post-quantum only when both the server and the viewer's device have Tailscale 1.106 or later. `tailscale status --verbose` shows `hybrid-pq`. |
+| The HTTPS certificate and Tailscale's own signatures | Not post-quantum yet, and not in Thicket's hands. |
+| The cookie, the questions and the saved copies | Random numbers and SHA-256, which quantum computers don't break. |
+
+A passkey is a signature, so nobody can collect one today and break it later. The old kinds only become a risk once such a computer exists. A login can't switch to a new kind of passkey yet: that needs a way to add a second passkey.
 
 ## Adding a username and password later
 
@@ -153,6 +176,7 @@ Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by 
 ## Not proven yet
 
 - The whole finder page on the live server was never watched end to end by whoever wrote it. The full check has been used for real and worked.
+- Post-quantum passkeys were tested on the server with made-up keys, not with 1Password, Dashlane or a browser.
 - Passkeys were tested with Chromium's pretend device, not on a real iPhone, iPad, Mac or Windows computer, and `/account` was never tried through Tailscale.
 - Real phones: layouts were checked in emulated screens, plus tester screenshots.
 - Episodes that use `file` (your own MP4s) work in the code but no real disc rip has been tried.
@@ -161,7 +185,7 @@ Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by 
 
 ## Testing without YouTube
 
-`test.js` stands in for YouTube's script, so it is quick, repeatable and can't trigger the rate limit. It needs Node with Playwright, and Python with `cryptography` for logging in, but no web server. Run it from the project folder:
+`test.js` stands in for YouTube's script, so it is quick, repeatable and can't trigger the rate limit. It needs Node with Playwright, and Python with `cryptography` 48 or later for logging in, but no web server. Run it from the project folder:
 
 ```
 npm install --no-save playwright && npx playwright install chromium   # first time only

@@ -250,9 +250,12 @@ Stickers, birthdays, favorite shows, thumbs up and down, language, volume and ga
 - If the service is off, the page says the note didn't send and keeps the text. Logging in uses the same service, so turning it off stops that too.
 - After changing `feedback.py`, run `python3 test_feedback.py`, and restart the service on the server after the pull.
 
-Set it up once, on the server, after pulling (needs systemd and Python 3):
+Set it up once, on the server, after pulling (Debian or Ubuntu). `/opt/thicket` holds a newer `cryptography` than they come with, for post-quantum logins:
 
 ```
+sudo apt install python3-venv
+sudo python3 -m venv /opt/thicket
+sudo /opt/thicket/bin/pip install 'cryptography>=48'
 sudo cp /srv/thicket/thicket-feedback.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now thicket-feedback
@@ -261,6 +264,7 @@ sudo tailscale serve --bg --https=8443 --set-path=/feedback http://127.0.0.1:809
 
 - **Read the notes:** `sudo cat /var/lib/thicket-feedback/feedback.jsonl`
 - **Restart it:** `sudo systemctl restart thicket-feedback`
+- **Update `cryptography`,** now and then: `sudo /opt/thicket/bin/pip install -U cryptography`, then restart it. If an upgrade of the server's Python breaks the service, run the `venv` line again with `--clear`, then the `pip` line.
 - **Turn it off:** `sudo tailscale serve --https=8443 --set-path=/feedback off`, then `sudo systemctl disable --now thicket-feedback`
 - If port 8090 is taken, add another number to the end of `ExecStart` and use it in the `tailscale serve` line.
 
@@ -275,15 +279,16 @@ sudo tailscale serve --bg --https=8443 --set-path=/feedback http://127.0.0.1:809
 - Stickers from two devices are added together. Each heart is sent by itself, so devices don't undo each other's. For the outfit, the newest change wins.
 - Changes that couldn't be sent are listed in `thicket-unsent` and go with the next change or visit.
 - Logging out clears those values from the browser, once the server has them, so the next person starts fresh. Other open tabs follow through the `storage` event.
-- The browser stays logged in for a year with a cookie that the page can't read and only `/account` gets. The server keeps a scrambled copy.
-- **Passkeys belong to the site's hostname.** If it changes, nobody can log in with the old ones.
+- The browser stays logged in for a year with a cookie that the page can't read. Its name starts with `__Host-`, so no other machine can plant one. The server keeps a scrambled copy. A login stays open in 20 browsers at most.
+- **Passkeys belong to the site's address, with the port.** If it changes, nobody can log in with the old ones.
+- **Post-quantum:** the page asks for an ML-DSA-65 passkey (`-49`) first and takes today's kinds (`-7`, `-257`) from devices that can't make one. `algorithms()` leaves out `-49` if the server's `cryptography` can't check it. Keep the older kinds until every device can do without them.
+- A passkey always needs a face, finger or PIN (`userVerification: 'required'`). Don't loosen the checks in `check()`: `NOTES.md` says what each one stops.
 - Names are unique. Like feedback, never save or log who Tailscale says sent a request.
 - On a computer without the service, the page shows a failed `account` request in the console, and "Logging in isn't working right now" if someone tries. That is expected.
 
-Set it up once, on the server, after pulling. The feedback box has to be set up first:
+Set it up once, on the server, after pulling. If the feedback box was set up without `/opt/thicket`, run its first five lines again before these:
 
 ```
-sudo apt install python3-cryptography
 sudo systemctl restart thicket-feedback
 sudo tailscale serve --bg --https=8443 --set-path=/account http://127.0.0.1:8090/account
 ```

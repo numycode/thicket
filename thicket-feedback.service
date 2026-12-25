@@ -2,7 +2,7 @@
 Description=Thicket TV feedback box
 
 [Service]
-ExecStart=/usr/bin/python3 /srv/thicket/feedback.py /var/lib/thicket-feedback/feedback.jsonl
+ExecStart=/opt/thicket/bin/python /srv/thicket/feedback.py /var/lib/thicket-feedback/feedback.jsonl
 DynamicUser=yes
 StateDirectory=thicket-feedback
 StateDirectoryMode=0700
