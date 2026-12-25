@@ -37,6 +37,7 @@ Background for anyone working on the code: how it got here, why things are the w
 | Tailscale serves the folder, not nginx or Caddy | The files are static and only the private network needs them. It also provides HTTPS. |
 | Not Cloudflare Workers | Everyone who uses the site is on the private network, and files there are limited to 25 MB, which rules out disc rips. |
 | Not Vercel | It would be another public host, with no advantage here. |
+| Pressing a heart moves the show to the front straight away | It shows what the heart is for. The second click of a double click is ignored, because another card may be there by then. |
 | The language button is a menu tile | A toggle switch was tried first and looked AI-made. |
 
 ## Finding your way around `index.html`
@@ -126,7 +127,7 @@ npm install --no-save playwright && npx playwright install chromium   # first ti
 node test.js
 ```
 
-It turns the TV on, pauses and plays, presses Live, walks two weeks of schedule to see that every show comes up, checks for sideways overflow at the five screen widths, moves the clock into other months, checks what PostHog would be given and what is hidden from it, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
+It turns the TV on, pauses and plays, presses Live, walks two weeks of schedule to see that every show comes up, checks that favorites reorder the show lists but not the schedule, checks for sideways overflow at the five screen widths, moves the clock into other months, checks what PostHog would be given and what is hidden from it, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
 
 - The page clips anything too wide, so `scrollWidth` looks fine even when something sticks out. The test turns the clipping off before measuring.
 - Playwright's fake clock swallows errors thrown inside timers, so the test reports those itself.

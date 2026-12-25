@@ -144,6 +144,17 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
     for (let i = 0; i < 3; i++) { await page.evaluate('set(0)'); await page.clock.runFor(100); }
     assert.ok(await page.evaluate("$('ident').innerHTML && $('play').disabled"), 'nothing to pause between ads');
 
+    // A heart puts a show first in both lists and is remembered, and the schedule stays the same.
+    const lists = () => page.evaluate("['#shows12', '#all'].map(l => document.querySelector(l + ' [data-show]').dataset.show)");
+    const week = () => page.evaluate("lineups.clear(), upcoming(new Date('2026-07-01T10:00:00Z'), 300).map(o => o.ep.id).join()");
+    const [firsts, plan] = [await lists(), await week()];
+    await page.click('[data-fav="Franklin"]');
+    assert.deepEqual(await lists(), ['Franklin', 'Franklin']);
+    assert.deepEqual(await page.evaluate("[load('favs'), document.activeElement.dataset.fav, document.activeElement.getAttribute('aria-pressed')]"), [['Franklin'], 'Franklin', 'true']);
+    assert.equal(await week(), plan, 'favorites do not change the schedule');
+    await page.click('[data-fav="Franklin"]');
+    assert.deepEqual(await lists(), firsts);
+
     // Two weeks of schedule: every show should come up.
     const missing = await page.evaluate(() => {
       const on = new Set();

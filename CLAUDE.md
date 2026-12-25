@@ -147,6 +147,7 @@ Set in `BLOCKS`. Times are the viewer's local time.
 
 - Nothing is stored on a server. `onAt(date)` works out what is on from the clock and the episode list, so devices in the same time zone agree.
 - `lineup()` takes turns between shows and reorders them each day. Don't replace its hash with `Math.random()`, or devices will disagree.
+- A heart on a show card (`favs`) only puts that show first in the strip and in "Our shows". The schedule never looks at it.
 - Shows in a block take turns equally, so a show with two episodes repeats them often.
 - `HOSTED` brings back Sprout Mornings every 2 shows in the morning and The Good Night Show every 3 at night.
 - Changing any length shifts the rest of that block for the day.
@@ -208,7 +209,7 @@ The page is written in English, and `speak()` swaps the text. Episodes don't cha
 
 ## Saved data
 
-Stickers, birthdays, thumbs up and down, language, volume and game progress are in `localStorage` under keys starting with `thicket-`. They belong to one browser at one address, so changing the site's address or port resets them for everyone. Don't rename the keys.
+Stickers, birthdays, favorite shows, thumbs up and down, language, volume and game progress are in `localStorage` under keys starting with `thicket-`. They belong to one browser at one address, so changing the site's address or port resets them for everyone. Don't rename the keys.
 
 ## Before you finish a change
 

@@ -115,7 +115,7 @@ button{color:inherit;cursor:pointer}
   <symbol id="i-sun" viewBox="0 0 48 48"><g class="ic"><path d="M24 3v6M24 39v6M3 24h6M39 24h6M9 9l4 4M35 35l4 4M39 9l-4 4M13 35l-4 4" fill="none" stroke="#e8772e" stroke-width="4"/><circle cx="24" cy="24" r="12" fill="#ffc72e"/><path class="s" d="M17 24q0-5 5-6"/></g></symbol>
   <symbol id="i-sub" viewBox="0 0 48 48"><g class="ic"><path d="M22 14V6h7" fill="none"/><path d="M16 20v-4q0-3 3-3h8q3 0 3 3v4z" fill="#ffc72e"/><path d="M8 29l-5-7v15z" fill="#e2503f"/><ellipse cx="25" cy="30" rx="18" ry="12" fill="#ffc72e"/><circle cx="19" cy="29" r="4" fill="#9adcf0"/><circle cx="32" cy="29" r="4" fill="#9adcf0"/></g></symbol>
   <symbol id="i-bus" viewBox="0 0 48 48"><g class="ic"><path d="M5 36V15q0-5 5-5h24q3 0 4 4l3 9q3 1 3 4v9z" fill="#ffc72e"/><path d="M10 16h7v7h-7zM20 16h7v7h-7zM30 16h4l3 7h-7z" fill="#9adcf0"/><path d="M5 28h38" fill="none"/><circle cx="14" cy="37" r="4.500" fill="#5b6570"/><circle cx="34" cy="37" r="4.500" fill="#5b6570"/></g></symbol>
-  <symbol id="i-heart" viewBox="0 0 48 48"><g class="ic"><path d="M24 42C5 29 3 19 7 12c5-7 14-5 17 2 3-7 12-9 17-2 4 7 2 17-17 30z" fill="#e2503f"/><path class="s" d="M11 20q-1-6 4-7"/></g></symbol>
+  <symbol id="i-heart" viewBox="0 0 48 48"><g class="ic"><path d="M24 42C5 29 3 19 7 12c5-7 14-5 17 2 3-7 12-9 17-2 4 7 2 17-17 30z" fill="var(--heart,#e2503f)"/><path class="s" d="M11 20q-1-6 4-7"/></g></symbol>
   <symbol id="i-banana" viewBox="0 0 48 48"><g class="ic"><path d="M33 5l5 1-1 6c5 14-5 30-25 31-5 0-6-4-3-6 14-3 23-12 23-25z" fill="#ffd84a"/><path d="M33 5l5 1-1 6-5 0zM9 37q-3 2 0 5" fill="#8a5a2e"/></g></symbol>
   <symbol id="i-book" viewBox="0 0 48 48"><g class="ic"><path d="M24 13Q14 6 4 10v28q10-4 20 3 10-7 20-3V10q-10-4-20 3z" fill="#fff"/><path d="M24 13v28" fill="none"/><path d="M10 18q5-1 9 1M10 25q5-1 9 1" fill="none" stroke="#e2503f"/><path d="M38 18q-5-1-9 1M38 25q-5-1-9 1" fill="none" stroke="#4a9fe0"/></g></symbol>
   <symbol id="i-tent" viewBox="0 0 48 48"><g class="ic"><path d="M24 7L4 41h40z" fill="#4fae9d"/><path d="M24 17l-9 24h18z" fill="#ffc72e"/><path d="M24 17v24M21 3l3 4 3-4" fill="none"/></g></symbol>
@@ -399,12 +399,14 @@ nav a:active{transform:translateY(2px)}
 #shows h2,#about h2{font-size:26px;color:#6a2f8f;margin-bottom:10px}
 #all{--n:5;display:flex;flex-wrap:wrap;justify-content:center;gap:14px 12px;margin:0 0 22px;padding:0;list-style:none}
 @media(max-width:820px){#all{--n:4}}@media(max-width:620px){#all{--n:2}}
-#all li{display:flex;flex:0 0 calc((100% - 12px*(var(--n) - 1))/var(--n))}
-#all button{display:flex;flex-direction:column;align-items:center;width:100%;padding:0 0 9px;overflow:hidden;text-align:center;font-size:16px;background:#fff;border:4px solid var(--c);border-radius:22px 16px 24px 15px;box-shadow:0 5px 0 #0002;transition:transform .15s}
-#all li:nth-child(odd) button{transform:rotate(-1.200deg)}#all li:nth-child(even) button{transform:rotate(1deg)}
-#all li button:hover{transform:translateY(-6px) rotate(0)}#all button:hover svg{animation:wig .4s steps(3) 2}
+#all li{position:relative;display:flex;flex:0 0 calc((100% - 12px*(var(--n) - 1))/var(--n))}
+#all [data-show]{display:flex;flex-direction:column;align-items:center;width:100%;padding:0 0 9px;overflow:hidden;text-align:center;font-size:16px;background:#fff;border:4px solid var(--c);border-radius:22px 16px 24px 15px;box-shadow:0 5px 0 #0002;transition:transform .15s}
+#all li:nth-child(odd) [data-show]{transform:rotate(-1.200deg)}#all li:nth-child(even) [data-show]{transform:rotate(1deg)}
+#all li [data-show]:hover{transform:translateY(-6px) rotate(0)}#all [data-show]:hover svg{animation:wig .4s steps(3) 2}
 #all .pic{display:block;width:100%;margin-bottom:8px;padding:14px 0 12px;background:radial-gradient(circle at 50% 120%,#fff9 0 45%,#fff0 46%),var(--c)}
 #all svg{display:block;width:74px;height:74px;margin:auto;padding:9px;background:#fff;border-radius:50%}
+#all .fav{position:absolute;top:3px;right:3px;width:44px;height:44px;padding:0;border:0;background:none}
+#all .fav svg{width:30px;height:30px;padding:0;background:none;border-radius:0}#all .fav[aria-pressed=false] svg{--heart:#fff}#all .fav:hover svg{animation:wig .4s steps(3) 2}
 #all small{display:block;font:13px "Trebuchet MS",Verdana,sans-serif}
 #birthdays{margin:0 -14px 0;padding:20px 22px 24px;background:radial-gradient(circle,#fff6 0 5px,#fff0 6px) 0 0/44px 44px,#ffc9da}
 #birthdays h2{font-size:26px;color:#9c1c4b;margin-bottom:6px}#birthdays p{margin:0 0 12px;max-width:66ch}
@@ -491,7 +493,7 @@ button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
   #orbtoy{right:16px;top:26px;width:84px;height:84px}#owltoy{left:16px;top:112px}#owlsay{left:16px;top:62px}#jar{right:14px;bottom:20px}#caught{display:inline-block;padding:2px 9px;color:#7a2d00;text-shadow:none;background:#fff8e2;border:2px solid var(--bark);border-radius:12px}
 }
 @media(min-width:701px) and (max-width:900px){#log{gap:7px;padding-inline:12px}#log button{padding-inline:8px;font-size:15px}#vol{width:64px}}
-@media(hover:none){nav a:hover,#all li button:hover{transform:none}}
+@media(hover:none){nav a:hover,#all li [data-show]:hover{transform:none}}
 @media(pointer:coarse){.keys{display:none}.taps{display:inline}}
 @media(pointer:coarse) and (max-width:700px),(pointer:coarse) and (max-height:500px){#log label{display:none}}
 body.still{overflow:hidden}
@@ -519,7 +521,7 @@ body.still{overflow:hidden}
   #next li{padding:6px}#blocks button{gap:8px;padding:8px 6px;font-size:15px}#blocks svg{width:38px;height:38px}
   #shows{padding-inline:2px}#shows h2,#about h2,#playroom h2,#birthdays h2,#feedback h2{font-size:24px}
   #all{--n:3;gap:11px 8px}#all li{flex-basis:calc((100% - 8px*(var(--n) - 1))/var(--n))}
-  #all button{padding-bottom:7px;font-size:13.500px;border-width:3px;border-radius:18px 13px 20px 12px}#all .pic{margin-bottom:6px;padding:10px 0 8px}#all svg{width:58px;height:58px;padding:7px}#all small{font-size:12px}
+  #all [data-show]{padding-bottom:7px;font-size:13.500px;border-width:3px;border-radius:18px 13px 20px 12px}#all .pic{margin-bottom:6px;padding:10px 0 8px}#all svg{width:58px;height:58px;padding:7px}#all small{font-size:12px}#all .fav{top:0;right:0}#all .fav svg{width:24px;height:24px}
   .toybtn{font-size:16px;padding-right:14px}
   #playroom,#birthdays,#feedback{padding:18px 12px 22px}
   #book{grid-template-columns:none;grid-template-rows:repeat(3,auto);grid-auto-flow:column;grid-auto-columns:29%;overflow-x:auto;scroll-snap-type:x proximity;padding:14px 8px}#book li{scroll-snap-align:start}
@@ -1088,6 +1090,14 @@ document.addEventListener('click', e => {
   }
 });
 
+/* ---- favorite shows: first in both show lists, and the schedule doesn't change ---- */
+let favs = load('favs', []);
+$('all').addEventListener('click', e => {
+  const show = e.target.closest('[data-fav]')?.dataset.fav; if (!show || e.detail > 1) return; // the cards move, so a double click would hit another show
+  favs = favs.includes(show) ? favs.filter(s => s !== show) : [...favs, show]; save('favs', favs); build(); label();
+  document.querySelector(`[data-fav="${CSS.escape(show)}"]`).focus({preventScroll: true}); jingle(favs.includes(show) ? [7, 12] : [7, 2], .07, .12);
+});
+
 /* ---- stickers ---- */
 const TOYS = {'Acorn catcher': ['acorn', 5, 'Catch 5 acorns between shows'], 'Bug friend': ['star', 5, 'Catch 5 forest bugs'], 'Musician': ['drum', 8, 'Play 8 mushroom notes'], 'Copycat': ['tune', 1, 'Copy 5 notes in a row'], 'Singer': ['stage', 1, 'Finish a mushroom song'], 'Snappy dresser': ['hat', 5, 'Try on 5 things'], 'Little artist': ['paint', 25, 'Color 25 shapes'], 'Sharp eyes': ['cards', 1, 'Finish a matching game'], 'Green thumb': ['flower', 1, 'Grow a plant and pick it'], 'Bramble booper': ['paw', 5, 'Boop Bramble 5 times'], 'Sky painter': ['sun', 3, 'Change the sky 3 times'], 'Party planner': ['cake', 1, 'Make a birthday card']};
 let stickers = load('stickers', []), tally = load('tally', {}), wonTimer;
@@ -1407,6 +1417,7 @@ const ES = {"Psst! If a show's a hoot, give it a thumbs up under the TV!":"¡Pss
 const es = w => ES[w] || w, low = w => es(w[0].toUpperCase() + w.slice(1)).toLowerCase();
 const HATS = {'party hat': 'Un', crown: 'Una', cap: 'Una', 'woolly hat': 'Un', 'flower crown': 'Una', 'chef hat': 'Un', 'santa hat': 'Un', glasses: 'Unos', 'star glasses': 'Unos', sunglasses: 'Unos', 'red nose': 'Una', scarf: 'Una', 'bow tie': 'Un', bandana: 'Un', medal: 'Una'};
 const SAY_ES = [ // sentences with something in the middle
+  [/^Favorite: (.+)$/, 'Favorita: $1'],
   [/^(\d+) to watch$/, '$1 para ver'], [/^(\d+)(am|pm) to (\d+)(am|pm)$/, 'de $1 $2 a $3 $4'], [/^Next: (.+)$/, 'Sigue: $1'], [/^(\d+) sleeps? until Christmas!$/, (_, n) => n === '1' ? '¡Falta 1 noche para Navidad!' : `¡Faltan ${n} noches para Navidad!`],
   [/^(\d+) of (\d+) stickers\. .* The last (\d+) come from playing\.$/, '$1 de $2 calcomanías. Mira un programa 3 minutos para ganar la suya. Las últimas $3 se ganan jugando.'],
   [/^New sticker: (.+)!$/, (_, n) => `¡Calcomanía nueva: ${es(n)}!`], [/^Your turn! (\d+) notes?\.$/, (_, n) => `¡Te toca! ${n} ${n === '1' ? 'nota' : 'notas'}.`], [/^Oops! You copied (\d+)\. .*$/, '¡Ups! Copiaste $1. Pulsa Copia a Bramble para intentarlo de nuevo.'],
@@ -1469,9 +1480,9 @@ function paint() {
   document.querySelectorAll('#blocks button').forEach(x => x.classList.toggle('is', x.dataset.block === b.id));
 }
 function build() {
-  const names = Object.keys(ICONS).filter(s => eps.some(e => e.show === s));
+  const names = Object.keys(ICONS).filter(s => eps.some(e => e.show === s)).sort((a, b) => favs.includes(b) - favs.includes(a)); // favorites first
   $('shows12').innerHTML = names.map(s => `<button data-show="${esc(s)}">${icon(ICONS[s])}${esc(s)}</button>`).join('');
-  $('all').innerHTML = names.map((s, i) => { const n = eps.filter(e => e.show === s).length; return `<li><button data-show="${esc(s)}" style="--c:${COLORS[i % COLORS.length]}"><span class="pic">${icon(ICONS[s])}</span>${esc(s)}<small>${n} to watch</small></button></li>`; }).join('');
+  $('all').innerHTML = names.map((s, i) => { const n = eps.filter(e => e.show === s).length; return `<li><button data-show="${esc(s)}" style="--c:${COLORS[i % COLORS.length]}"><span class="pic">${icon(ICONS[s])}</span>${esc(s)}<small>${n} to watch</small></button><button class="fav" data-fav="${esc(s)}" aria-label="Favorite: ${esc(s)}" aria-pressed="${favs.includes(s)}">${icon('heart')}</button></li>`; }).join('');
   $('blocks').innerHTML = BLOCKS.filter(b => b.id !== 'overnight').map(b => `<button data-block="${b.id}">${icon(b.icon)}<span>${b.name}<small>${hour(b.from)} to ${hour(b.to)}<br>${b.about}</small></span></button>`).join('');
   $('soonlist').textContent = SOON.filter(s => !names.includes(s)).join(', ') + '.';
   $('ticks').innerHTML = Array.from({length: 12}, (_, i) => `<circle r="${i % 3 ? 2.5 : 4.5}" transform="rotate(${i * 30}) translate(0 -43)"/>`).join('');
