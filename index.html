@@ -697,14 +697,14 @@ $('fform').onsubmit = async e => {
 /* ---- counting: anonymous numbers for PostHog, only where the server has posthog.txt with the project token ---- */
 const DEVICE = !matchMedia('(pointer:coarse)').matches ? 'computer' : Math.min(screen.width, screen.height) < 600 ? 'phone' : 'tablet';
 const token = fetch('posthog.txt').then(r => r.ok ? r.text() : '').then(t => t.match(/^phc_\w+/)?.[0], () => '');
-let visit, counted = null, seconds = 0;
+let visit, seconds = 0;
 function tell(event, more) { // nothing here says who is watching or where: no address, and the visit's number is random and never kept
   const body = {event, distinct_id: visit, properties: {...more, device: DEVICE, $process_person_profile: false, $geoip_disable: true, $ip: '0.0.0.0'}}; // a made-up $ip stops PostHog saving the real one
-  token.then(t => t && navigator.sendBeacon('https://us.i.posthog.com/i/v0/e/', JSON.stringify({api_key: t, ...body})));
+  // The site's address stays out of the headers: a GET sends no Origin, and there is no referrer. Not for the whole page: YouTube needs the referrer.
+  token.then(t => t && fetch('https://us.i.posthog.com/i/v0/e/?data=' + encodeURIComponent(JSON.stringify({api_key: t, ...body})), {keepalive: true, mode: 'no-cors', cache: 'no-store', referrerPolicy: 'no-referrer', credentials: 'omit'})).catch(() => {}); // an ad blocker is not a problem
 }
-function arrive() { visit = 'visit-' + Math.random().toString(36).slice(2); tell('visit'); }
-function sendWatched() { if (seconds) tell('watch', {show: counted.show, title: counted.title, seconds}); seconds = 0; }
-function watching(ep) { if (ep !== counted || seconds >= 300) sendWatched(); counted = ep; seconds++; }
+function arrive() { sendWatched(); visit = 'visit-' + Math.random().toString(36).slice(2); tell('visit'); }
+function sendWatched() { if (seconds) tell('watch', {show: cur.ep.show, title: cur.ep.title, seconds}); seconds = 0; }
 function problem(what) { tell('problem', {what, show: mode === 'ads' ? 'Commercials' : cur?.ep.show, title: (onScreen || cur?.ep)?.title, video: onScreen?.id}); }
 const told = new Set(); // an error in a timer comes back every second, so each one is sent once
 function pageError(e) { const what = `page error: ${e?.message || e}`.replaceAll(location.host, '').slice(0, 200); if (!told.has(what)) { told.add(what); problem(what); } }
@@ -802,7 +802,7 @@ function label() {
   sign('play', mode === 'break' ? 'Play' : 'Pause', mode === 'break' ? 'play' : 'pause');
   document.querySelectorAll('#shows12 button').forEach(b => b.setAttribute('aria-current', !!cur && b.dataset.show === cur.ep.show));
 }
-function quiet() { halt(); clearInterval(gliding); clearTimeout(stuck); playing = false; onScreen = null; $('file').pause(); yt?.stopVideo?.(); }
+function quiet() { sendWatched(); halt(); clearInterval(gliding); clearTimeout(stuck); playing = false; onScreen = null; $('file').pause(); yt?.stopVideo?.(); }
 
 function quip() { // in December, Bramble counts the days
   const n = 25 - new Date().getDate(), l = xmas() && n >= 0 ? [n ? `${n} ${n === 1 ? 'sleep' : 'sleeps'} until Christmas!` : 'Merry Christmas!', ...LINES] : LINES;
@@ -958,7 +958,8 @@ setInterval(() => { // once a second: stop at the end of a part, and count time 
   if (mode !== 'show') return;
   const ep = cur.ep;
   if (ep.file ? $('file').paused : !playing) return;
-  watching(ep); if (++watched === 180) award(ep.show);
+  if (++seconds === 300) sendWatched();
+  if (++watched === 180) award(ep.show);
 }, 1000);
 function live(done) { // join whatever is on right now; `done` is the episode that just finished here
   pausedByHand = 0;

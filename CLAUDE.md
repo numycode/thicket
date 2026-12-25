@@ -253,20 +253,21 @@ sudo tailscale serve --bg --https=8443 --set-path=/feedback http://127.0.0.1:809
 
 ## Counting
 
-The live site sends anonymous numbers to PostHog, so the owner can see visits, watch time and problems. The code is the "counting" section of `index.html`. It posts to PostHog's API directly and loads none of their scripts.
+The live site sends anonymous numbers to PostHog, so the owner can see visits, watch time and problems. The code is the "counting" section of `index.html`. It calls PostHog's API directly and loads none of their scripts.
 
 | Event | When | What it holds |
 |---|---|---|
 | `visit` | The page opens, or someone comes back after 30 minutes away | |
-| `watch` | A show changes, the page is hidden, or 5 minutes pass | `show`, `title`, `seconds` |
+| `watch` | An episode ends or changes, the TV is turned off, the page is hidden, or 5 minutes pass | `show`, `title`, `seconds` |
 | `problem` | A video fails or won't start, YouTube doesn't load, or the page has an error | `what`, `show`, `title`, `video` |
 
 Every event also has `device` (`computer`, `tablet` or `phone`).
 
 - **Turn it on:** put the project token in `/srv/thicket/posthog.txt` on the server. Git ignores that file. Without it nothing is sent, so copies on other computers don't count. The missing file shows as a 404 in the console, which is expected.
-- **Turn it off:** delete that file.
+- **Turn it off:** delete that file. Pages that are already open keep counting until they are reloaded.
 - Never send names, addresses, notes, birthdays or anything else that says who is watching. The About section promises this, so change its words, in both languages, if what is sent changes.
 - Each visit gets a random number that is never stored, so visits can't be joined into a person. Don't add cookies, session replay or autocapture: children may be watching.
+- The request is a GET with no referrer, because the `Origin` and `Referer` headers would give away the site's address. Don't turn the referrer off for the whole page: YouTube refuses to play embeds without it (error 153).
 - PostHog's servers still see the address a request comes from. `$ip` is filled with zeros so it isn't saved with the event.
 - YouTube error 150 can mean blocked or rate limited (see "Testing videos"), so one report doesn't prove a video is bad.
 - Ad blockers often block PostHog, so the numbers can be low.

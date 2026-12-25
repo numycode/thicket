@@ -31,7 +31,7 @@ const FINDER_MOCK = `window.YT = {Player: function (id, o) {
       if (url.origin === SITE) return route.fulfill({ path: path.join(__dirname, url.pathname) });
       return route.abort();
     });
-    await page.addInitScript(() => { window.sent = []; navigator.sendBeacon = (url, body) => sent.push({ url, ...JSON.parse(body) }); }); // what PostHog would get
+    await page.addInitScript(() => { window.sent = []; const real = fetch; window.fetch = (url, o) => String(url).includes('posthog.com') ? (sent.push({ o, ...JSON.parse(new URL(url).searchParams.get('data')) }), Promise.resolve()) : real(url, o); }); // what PostHog would get
     await page.clock.install({ time: '2026-07-01T15:20:00Z' }); // any moment you like
     // The fake clock swallows errors thrown in timers, so report them by hand.
     await page.addInitScript(() => {
@@ -66,8 +66,13 @@ const FINDER_MOCK = `window.YT = {Player: function (id, o) {
     assert.equal(sent[1].properties.seconds, before + 20, 'every second on the screen counts');
     assert.equal(sent[1].properties.show, await page.evaluate('cur.ep.show'));
     assert.ok(sent.every(e => e.api_key === 'phc_test' && e.distinct_id === sent[0].distinct_id && e.properties.$ip === '0.0.0.0' && e.properties.$process_person_profile === false));
-    assert.ok(!JSON.stringify(sent).includes('thicket.test'), "the site's address is never sent");
+    assert.ok(!JSON.stringify(sent).includes('thicket.test') && sent.every(e => e.o.referrerPolicy === 'no-referrer' && e.o.mode === 'no-cors' && !e.o.method), "the site's address is never sent");
+    await page.clock.runFor(5000);
     await page.evaluate("away = Date.now() - 31 * 60e3, back()");
+    assert.deepEqual(await page.evaluate('sent.slice(-2).map(e => [e.event, e.distinct_id === sent[0].distinct_id])'), [['watch', true], ['visit', false]], 'time watched before coming back belongs to the old visit');
+    await page.clock.runFor(5000);
+    await page.evaluate("turnOff('')");
+    assert.equal(await page.evaluate('sent.at(-1).event'), 'watch', 'turning the TV off sends what was watched');
     assert.equal(await page.evaluate('new Set(sent.map(e => e.distinct_id)).size'), 2, 'coming back after half an hour is a new visit');
     // A video that refuses to play is reported, and the TV moves on.
     await page.evaluate(() => { air(eps[0], 0, { show: eps[0].show }); roll(); });
@@ -77,7 +82,7 @@ const FINDER_MOCK = `window.YT = {Player: function (id, o) {
     assert.deepEqual([last.properties.what, last.properties.video], ['YouTube error 150', id]);
 
     // Four minutes into a show, Live joins it there instead of starting it again.
-    const late = await page.evaluate(() => { let t = Date.now(); while (Math.floor(onAt(new Date(t)).offset) !== 240) t += 1000; return t; });
+    const late = await page.evaluate(() => { let t = Date.now(); while (Math.floor(onAt(new Date(t)).offset) !== 240) t += 100; return t; }); // small steps land early in that second, so the running clock doesn't leave it
     await page.clock.setSystemTime(late);
     await page.evaluate(() => air(eps[0], 0, { show: eps[0].show }));
     await page.click('#live');
