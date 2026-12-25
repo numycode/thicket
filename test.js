@@ -18,8 +18,8 @@ const FINDER_MOCK = `window.YT = {Player: function (id, o) {
   setTimeout(() => o.events.onReady({}), 10); }}; onYouTubeIframeAPIReady();`;
 
 // PostHog's script, replaced by a list of what it would be given.
-const POSTHOG = `window.sent = []; let visit = 0;
-window.posthog = { init(token, config) { window.setup = { token, ...config }; }, reset() { visit++; }, capture(event, properties) { sent.push({ event, properties, visit }); } };`;
+const POSTHOG = `window.sent = [];
+window.posthog = { init(token, config) { window.setup = { token, ...config }; }, capture(event, properties) { sent.push({ event, properties }); } };`;
 
 (async () => {
   const browser = await chromium.launch();
@@ -81,7 +81,7 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
     assert.deepEqual(sent.map(e => e.event), ['visit', 'watch', 'problem'], 'the same page error is sent once');
     assert.equal(sent[1].properties.seconds, before + 20, 'every second on the screen counts');
     assert.equal(sent[1].properties.show, await page.evaluate('cur.ep.show'));
-    assert.deepEqual(await page.evaluate('[setup.token, setup.persistence, setup.before_send({ properties: { $ip: "1.2.3.4" } }).properties.$ip]'), ['phc_test', 'memory', '0.0.0.0'], "no cookies, and the viewer's address is replaced");
+    assert.deepEqual(await page.evaluate('[setup.token, setup.persistence, setup.before_send({ properties: { $ip: "1.2.3.4" } }).properties.$ip]'), ['phc_test', 'localStorage', '0.0.0.0'], "the browser is remembered, and the viewer's address is replaced");
     // Names and notes must stay out of recordings and click tracking.
     await page.evaluate(() => { const d = new Date(); bdays = [{ name: 'Robin', m: d.getMonth(), d: d.getDate() }]; air(eps[0], 0, { show: eps[0].show }); bdays = []; });
     assert.equal(await page.evaluate("document.querySelector('#signbody h2').textContent"), 'Robin!');
@@ -89,11 +89,10 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
     await page.evaluate('roll()');
     await page.clock.runFor(5000);
     await page.evaluate("away = Date.now() - 31 * 60e3, back()");
-    assert.deepEqual(await page.evaluate('sent.slice(-2).map(e => [e.event, e.visit === sent[0].visit])'), [['watch', true], ['visit', false]], 'time watched before coming back belongs to the old visit');
+    assert.deepEqual(await page.evaluate('sent.slice(-2).map(e => e.event)'), ['watch', 'visit'], 'coming back after half an hour is a new visit');
     await page.clock.runFor(5000);
     await page.evaluate("turnOff('')");
     assert.equal(await page.evaluate('sent.at(-1).event'), 'watch', 'turning the TV off sends what was watched');
-    assert.equal(await page.evaluate('new Set(sent.map(e => e.visit)).size'), 2, 'coming back after half an hour is a new visit');
     // A video that refuses to play is reported, and the TV moves on.
     await page.evaluate(() => { air(eps[0], 0, { show: eps[0].show }); roll(); });
     await page.clock.runFor(500);
