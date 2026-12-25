@@ -28,7 +28,7 @@ Background for anyone working on the code: how it got here, why things are the w
 | YouTube embeds instead of downloaded files | Streaming tools like yt-dlp were considered and turned down. Embeds from official channels need no storage and don't copy anything. |
 | No backend, no build | A few static files run anywhere, and there is nothing to maintain. |
 | One exception: `feedback.py` | Notes from viewers have to be saved somewhere. The owner chose their own server over Web3Forms and Formspree, which would store viewers' notes with an outside company. |
-| PostHog for the numbers, without its script | The owner chose it for the charts. Sending three kinds of events by hand keeps out cookies, recordings and click tracking, and adds nothing to load. |
+| PostHog, with click tracking and recordings but no cookies | The owner chose it for the charts, and said click tracking and recordings are fine. Birthdays and notes are hidden from it. |
 | Schedule worked out from the clock | Every device shows the same thing with no server. |
 | A hash orders the shows each day | It varies daily but still agrees across devices. |
 | Commercials count as a fixed 170 seconds (`ADS`) | Their real length varies, so the schedule uses an average and `live()` corrects small drift. |
@@ -118,7 +118,7 @@ npm install --no-save playwright && npx playwright install chromium   # first ti
 node test.js
 ```
 
-It turns the TV on, pauses and plays, presses Live, walks two weeks of schedule to see that every show comes up, checks for sideways overflow at the five screen widths, moves the clock into other months, checks what would be sent to PostHog, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
+It turns the TV on, pauses and plays, presses Live, walks two weeks of schedule to see that every show comes up, checks for sideways overflow at the five screen widths, moves the clock into other months, checks what PostHog would be given and what is hidden from it, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
 
 - The page clips anything too wide, so `scrollWidth` looks fine even when something sticks out. The test turns the clipping off before measuring.
 - Playwright's fake clock swallows errors thrown inside timers, so the test reports those itself.
