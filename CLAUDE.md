@@ -158,7 +158,7 @@ Set in `BLOCKS`. Times are the viewer's local time.
 | `mode` | On screen |
 |---|---|
 | `off` | "Turn it on!" sign |
-| `bumper` | "Coming up next" card (`BREAK`, 9 seconds) |
+| `bumper` | "Coming up next" card (`BREAK`, 9 seconds; 5 when joining a show or after picking one) |
 | `show` | The episode |
 | `ads` | Station break: ident, 3 ads, ident, 1 Sprout clip |
 | `break` | Paused, with Bramble covering the video |
@@ -182,6 +182,7 @@ Keep these behaviours. Each one was asked for or fixes a real bug:
 - No arrow-key skipping and no hold for 2x speed (`controls: 0`, `disablekb: 1`).
 - Picking a show stays on that show, even if a video fails. It must not jump to another show.
 - The TV follows the schedule without a refresh.
+- Big TV puts its buttons and frame away after 4 seconds, so the picture fills the screen. Moving the mouse, a tap or a key brings them back. They stay while the TV is paused, off or muted by the browser.
 - Nothing is drawn on top of a playing video. Bumpers and games appear between videos.
 
 ## Look and feel

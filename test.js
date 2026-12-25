@@ -62,6 +62,22 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
     await page.clock.runFor(500);
     assert.deepEqual(await state(), ['show', 1], 'playing again should go back to the show');
 
+    // Big TV left alone is only the picture. A tap brings the buttons back, and they stay while the TV is paused.
+    const tucked = () => page.evaluate("[$('log').offsetWidth === 0, Math.round($('screen').offsetWidth)]");
+    await page.evaluate('fill()');
+    await page.clock.runFor(6000);
+    assert.deepEqual(await tucked(), [true, 1100], 'the picture fills the screen');
+    await page.mouse.click(550, 450);
+    assert.equal((await tucked())[0], false, 'a tap brings the buttons back');
+    assert.equal((await state())[0], 'show', 'and does not pause');
+    await page.click('#play');
+    await page.clock.runFor(6000);
+    assert.equal((await tucked())[0], false, 'the buttons stay while paused');
+    await page.click('#play');
+    await page.evaluate('fill()');
+    await page.clock.runFor(6000);
+    assert.equal((await tucked())[0], false, 'the small TV keeps its buttons');
+
     // A thumb is sent and remembered, the other one replaces it, and pressing it again takes it back.
     const pressed = () => page.evaluate("[...document.querySelectorAll('[data-vote]')].map(b => b.getAttribute('aria-pressed')).join()");
     await page.click('[data-vote=up]');
