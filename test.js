@@ -324,26 +324,41 @@ const account = route => new Promise((ok, no) => {
     await tab.waitForFunction('eps.length');
     assert.equal((await theirs(tab)).name, 'Robin');
     // Two tabs of one login see each other's changes, also offline, so neither undoes the other's.
-    const context = one.context();
-    await context.route('**/account', route => route.abort());
+    const off = route => route.abort();
+    for (const p of [one, tab]) await p.route('**/account', off);
     await one.click('[data-fav="Franklin"]');
     await tab.waitForFunction('favs.Franklin');
     await tab.evaluate(() => document.querySelector('[data-fav="Dragon Tales"]').click()); // the loading screen is still over it
     await one.waitForFunction("favs['Dragon Tales']");
+    for (const p of [one, tab]) await p.evaluate('sync()');
     assert.deepEqual(await one.evaluate("load('unsent').sort()"), ['fav Dragon Tales', 'fav Franklin']);
-    await context.unroute('**/account');
+    for (const p of [one, tab]) await p.unroute('**/account', off);
     // A page closed in the middle of saving still knows what to send.
-    let go; const stuck = new Promise(r => go = r);
-    await one.route('**/account', async route => { await stuck; await route.abort(); });
-    await one.evaluate("void sync()");
-    await one.waitForFunction('sending.length === 2');
+    const slow = async end => { // the next save waits until the function this returns is called
+      let go; const stuck = new Promise(r => go = r), begun = one.waitForRequest('**/account');
+      await one.route('**/account', async route => { await stuck; await route[end](); });
+      await one.evaluate('void sync()'); await begun;
+      return async () => { go(); await one.evaluate('waiting'); await one.unroute('**/account'); };
+    };
+    let finish = await slow('abort');
     await one.click('[data-fav="Dragon Tales"]');
     await one.click('[data-fav="LeapFrog"]');
     assert.deepEqual(await one.evaluate("load('unsent').sort()"), ['fav Dragon Tales', 'fav Franklin', 'fav LeapFrog']);
-    go(); await one.evaluate('waiting'); await one.unroute('**/account');
+    await finish();
     await one.evaluate('sync()');
     assert.deepEqual((await theirs(one)).favs, ['Bluey', 'Franklin', 'Kipper']);
     for (const s of ['Franklin', 'LeapFrog']) await one.click(`[data-fav="${s}"]`);
+    // An outfit that arrived isn't sent again when another tab changed something meanwhile, or it would undo a newer one from another device.
+    const hat = h => one.evaluate(h => { wear = { ...wear, Hats: h }; keep('wear', wear); }, h);
+    await hat('cap');
+    finish = await slow('fallback');
+    await tab.evaluate(() => document.querySelector('[data-fav="Dragon Tales"]').click());
+    await one.waitForFunction("favs['Dragon Tales']");
+    await finish();
+    assert.deepEqual(await one.evaluate("[...unsent]"), ['fav Dragon Tales'], 'only what is new stays to be sent');
+    await one.click('[data-fav="Dragon Tales"]');
+    await hat('crown');
+    await one.evaluate('sync()');
     // While logging out, nothing can change that would be lost.
     let still;
     await one.route('**/account', async route => { if (route.request().postDataJSON().do === 'leave') still = await one.evaluate('document.body.inert && !watched'); await route.fallback(); });

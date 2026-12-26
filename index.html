@@ -1138,8 +1138,7 @@ document.addEventListener('click', e => {
 
 /* ---- logging in: accounts.py on the server keeps favorites, stickers and Bramble's outfit. Logged out, they stay in this browser ---- */
 let favs = load('favs', {}), me = load('me', null), stored = me?.id, waiting = Promise.resolve(), soon;
-const unsent = new Set(load('unsent', [])); let sending = []; // what the server doesn't have yet, also after a reload, and what is on its way there
-const owe = () => save('unsent', [...new Set([...sending, ...unsent])]);
+const unsent = new Set(load('unsent', [])), owe = () => save('unsent', [...unsent]); // what the server hasn't confirmed yet, also after a reload
 function keep(k, v, part = k) {
   save(k, v); if (!me) return;
   unsent.add(part); owe(); clearTimeout(soon); soon = setTimeout(sync, 2000);
@@ -1154,16 +1153,15 @@ function parcel(keys) { // of the hearts only the ones pressed here, so another 
   return {...Object.fromEntries(keys.filter(k => k in all).map(k => [k, all[k]])), favs: Object.fromEntries(shows.map(s => [s, !!favs[s]]))};
 }
 const sync = () => inTurn(async () => { // sends what changed here, and gets what changed on other devices
-  otherTab(); clearTimeout(soon); const who = me?.id, keys = sending = [...unsent], data = parcel(keys); unsent.clear();
-  const got = await account({do: 'save', data}).catch(() => {}); sending = [];
-  if (me?.id !== who) return; // another tab logged out or in meanwhile
-  if (got) arrived(got); else keys.forEach(k => unsent.add(k)); // tried again at the next change or visit
-  owe();
+  otherTab(); clearTimeout(soon); const who = me?.id, keys = [...unsent], value = k => JSON.stringify(parcel([k])), was = keys.map(value);
+  const got = await account({do: 'save', data: parcel(keys)}).catch(() => {});
+  if (!got || me?.id !== who) return; // tried again at the next change or visit, or another tab logged out or in meanwhile
+  keys.forEach((k, i) => { if (value(k) === was[i]) unsent.delete(k); }); arrived(got); owe(); // what changed again meanwhile goes next time
 });
 function reread() { unsent.clear(); load('unsent', []).forEach(k => unsent.add(k)); stickers = load('stickers', []); tally = load('tally', {}); wear = load('wear', null); favs = load('favs', {}); }
 function otherTab() { // another tab logged out or in: be who it says, with what it left in this browser
   if (load('me', null)?.id === stored) return; // not me.id, which can't be stored when the browser's storage is full or off
-  clearTimeout(soon); me = load('me', null); sending = []; watched = 0; reread();
+  clearTimeout(soon); me = load('me', null); watched = 0; reread();
   pass(); meet();
 }
 addEventListener('storage', e => { // or it changed something of the same login
