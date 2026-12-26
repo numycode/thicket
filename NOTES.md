@@ -53,7 +53,8 @@ Background for anyone working on the code: how it got here, why things are the w
 | The notes have their own page, `inbox.html` | The owner was reading raw JSON on the server and wanted to mark notes done. A separate page keeps the notes out of the main page, where PostHog records. |
 | Done marks are kept apart from the notes | `feedback.jsonl` never has to be rewritten, so marking can't damage it. Two identical notes from the same minute share a mark. |
 | Logins live in `feedback.py`'s service | One service to run on the server instead of two. |
-| The login button is first in the strip of shows | The menu has no room for a seventh tile on phones. |
+| The login button is first in the strip of shows | It was the only place for it on phones, until the menu there got a Login tile too (26 December 2026). |
+| About isn't in the menu on phones | Login and Write to Bramble were asked for there, and eight tiles don't fit on a small phone. |
 | The login looks like membership cards on a wooden board | The owner asked for what it would have looked like in 2007. Kids' sites then had member cards with your character's picture, your name and things you collected. |
 | A die picks a name | 2007 sites had name makers, and a made-up name is also a private one. |
 | The language button is a menu tile | A toggle switch was tried first and looked AI-made. |
@@ -207,6 +208,8 @@ The owner asked for a nicer address on 26 December 2026, and chose a real move o
 - Browsers keep an old `index.html` too. With a fresh `episodes.json` it doesn't know the new shows, so they all get the same star. A viewer probably saw this when Bill Nye and Lilo & Stitch arrived together and asked for two different pictures. The page now asks the server for its own date while the loading screen is up (`latest`), and reloads if there is a newer one. A page that was just reloaded never checks, so it can't loop. It also leaves the page alone once someone has clicked or typed, because the loading screen can be closed early and a reload would wipe their note, and it gives up after 4 seconds. Playwright's `page.route` turns the browser's cache off, so to see the real thing, use a plain web server and change the file between two visits.
 - The page can stay open for weeks. Anything that depends on the date belongs in `season()`, or is worked out when it is shown.
 - Two controls side by side can cover each other's tap area. Check with `document.elementFromPoint` at phone widths.
+- The flowers someone picks stand at the very bottom of the forest, and the menu on phones covered their stems. Room under `#glade` didn't help, because the forest grew with it. So `#scene` has a border as high as the menu.
+- Safari on iPhone showed white around its address bar, because the page's colors were all gradients and it only reads `background-color`. That comes from a report of a WebKit engineer (bug 301756) and developers' tests, not from a try on a real iPhone here.
 - iPhones can't make a page full screen, so Big TV uses a CSS version (`fill()`).
 - Phones stop everything when locked. After a minute away, `back()` carries on with a show that was picked by hand, or else rejoins the schedule.
 - The row under the TV is tight on phones, above all in Spanish. Touch phones hide the volume slider, so a narrow computer window doesn't show the same row. Test with a touch screen (`isMobile` and `hasTouch` in Playwright).
@@ -292,7 +295,7 @@ npm install --no-save playwright && npx playwright install chromium   # first ti
 node test.js
 ```
 
-It turns the TV on, pauses and plays, presses Live, steps through the sleep timer and lets it run out, walks two weeks of schedule to see that every show comes up, checks that favorites reorder the show lists but not the schedule, checks for sideways overflow at the five screen widths, moves the clock into other months, checks what PostHog would be given and what is hidden from it, logs in on two browsers with Chromium's pretend passkey device and the real `accounts.py`, opens Wrapped in both languages, reads, copies and marks notes in the inbox, moves two browsers to a new address, answers a quiz and checks every question's format, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
+It turns the TV on, pauses and plays, presses Live, steps through the sleep timer and lets it run out, walks two weeks of schedule to see that every show comes up, checks that favorites reorder the show lists but not the schedule, checks for sideways overflow at the five screen widths, checks the menu on a phone, moves the clock into other months, checks what PostHog would be given and what is hidden from it, logs in on two browsers with Chromium's pretend passkey device and the real `accounts.py`, opens Wrapped in both languages, reads, copies and marks notes in the inbox, moves two browsers to a new address, answers a quiz and checks every question's format, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
 
 - The page clips anything too wide, so `scrollWidth` looks fine even when something sticks out. The test turns the clipping off before measuring.
 - Playwright's fake clock swallows errors thrown inside timers, so the test reports those itself.
