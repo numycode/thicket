@@ -12,8 +12,8 @@ details button{background:#fff;color:#35600d}
 :focus-visible{outline:3px solid #2f80c8;outline-offset:2px}
 #say{font-weight:600;min-height:1.5em}
 ul{list-style:none;padding:0;margin:0 0 24px}
-li{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:12px 4px;border-top:1px solid #d9cda9}
-li p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+li{overflow-wrap:anywhere;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:12px 4px;border-top:1px solid #d9cda9}
+li p{margin:0;white-space:pre-wrap}
 summary{font-weight:600;padding:8px 0;cursor:pointer}
 </style>
 
@@ -56,5 +56,6 @@ async function load(change) {
   }
   if (change) $('say').focus(); // the button that was pressed has moved
 }
-load();
+// Inside another page, a hidden button could be clicked by mistake.
+if (top === self) load(); else $('say').textContent = 'Open this page by itself.';
 </script>

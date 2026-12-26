@@ -348,6 +348,8 @@ const account = route => new Promise((ok, no) => {
     await inbox.click('#open button >> nth=0');
     await told("That didn't save. Try again.");
     assert.equal(await inbox.locator('#open li').count(), 3, 'nothing moves when a change is not saved');
+    await inbox.evaluate(() => document.body.append(Object.assign(document.createElement('iframe'), { src: 'inbox.html' })));
+    await inbox.frameLocator('iframe').getByText('Open this page by itself.').waitFor();
     await inbox.close();
     const tab = await one.context().newPage(); // the same browser, a second time
     await tab.route('**/*', serve);
