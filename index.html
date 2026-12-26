@@ -1095,9 +1095,9 @@ function turnOn() {
 }
 $('on').onclick = turnOn;
 $('off').onclick = () => turnOff('<p>Bramble is taking a little nap.</p><h2>Wake up the TV?</h2>');
-const NAPS = [0, 30, 60, 90]; let nap = 0;
+const NAPS = [0, 5, 10, 15, 30, 45, 60, 90]; let nap = 0;
 function napLabel() { if (!napAt) nap = 0; sign('nap', napAt ? `${Math.max(1, Math.ceil((napAt - Date.now()) / 6e4))} min` : 'Sleep'); }
-$('nap').onclick = () => { nap = (nap + 1) % 4; napAt = nap ? Date.now() + NAPS[nap] * 6e4 : 0; napLabel(); };
+$('nap').onclick = () => { nap = (nap + 1) % NAPS.length; napAt = nap ? Date.now() + NAPS[nap] * 6e4 : 0; napLabel(); };
 setInterval(() => {
   if (!napAt) return;
   if (Date.now() < napAt) return napLabel();
