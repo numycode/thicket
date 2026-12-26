@@ -94,11 +94,15 @@ const account = route => new Promise((ok, no) => {
       assert.ok(Math.abs(wide[1] - old[1]) <= 1 && wide[2] === old[2] && old[3] > 0, `only the TV gets narrower: ${wide} ${old}`);
     }
     await page.evaluate('fill()');
-    await page.evaluate("window.widths = []; new MutationObserver(() => widths.push($('yt').style.width)).observe($('yt'), { attributeFilter: ['style'] })");
     await play({ width: 1600, height: 900 });
     await page.clock.runFor(500);
-    // Soon after its size changed, the player gets a tiny second change, or iPhones can leave the picture off to one side.
-    assert.deepEqual(await page.evaluate('widths.slice(-2)'), ['calc(100% - 1px)', ''], 'YouTube is made to place the picture again, and then fills the TV');
+    // Soon after its size changed, or a video started, the player gets a tiny second change, or iPhones can leave the picture off to one side.
+    await page.evaluate("window.widths = []; new MutationObserver(() => widths.push($('yt').style.width)).observe($('yt'), { attributeFilter: ['style'] })");
+    for (const cause of ['fit(4 / 3)', 'set(2), set(1)', 'fit(16 / 9)']) {
+      await page.evaluate(`widths.length = 0; ${cause}`); await page.waitForTimeout(100);
+      await page.clock.runFor(500);
+      assert.deepEqual(await page.evaluate('widths.slice(-2)'), ['calc(100% - 1px)', ''], `YouTube is made to place the picture again after ${cause}`);
+    }
 
     // A thumb is sent and remembered, the other one replaces it, and pressing it again takes it back.
     const pressed = () => page.evaluate("[...document.querySelectorAll('[data-vote]')].map(b => b.getAttribute('aria-pressed')).join()");
