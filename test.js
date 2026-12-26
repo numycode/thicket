@@ -585,6 +585,23 @@ const account = route => new Promise((ok, no) => {
     await page.reload();
     await page.waitForFunction("eps.length && $('deck').children.length"); // the last game played opens with its cards
 
+    // A page the browser kept from before an update loads itself again, once.
+    const old = await browser.newPage(), dates = ['2026-01-01', '2026-02-01', '2026-03-01'].map(d => new Date(d).toUTCString()); let sentPages = 0;
+    await old.route('**/*', serve);
+    await old.route('**/index.html', route => route.fulfill({ path: path.join(__dirname, 'index.html'), headers: { 'last-modified': dates[Math.min(sentPages++, 2)] } }));
+    await old.goto(`${SITE}/index.html`); await old.waitForFunction('eps.length'); await old.waitForTimeout(300);
+    assert.equal(sentPages, 3, 'an old page is reloaded once: the page, the check, the new page');
+    // If the server never answers the check, the channel starts anyway.
+    await old.route('**/index.html', route => sentPages++ === 3 ? route.fallback() : new Promise(() => {}));
+    await old.goto(`${SITE}/index.html`); await old.waitForFunction('eps.length', null, { timeout: 10000 });
+    // Nor does it reload under someone who already clicked or typed.
+    let answer; const typed = new Promise(ok => answer = ok); sentPages = 0;
+    await old.route('**/index.html', async route => { const n = sentPages++; if (n) await typed; await route.fulfill({ path: path.join(__dirname, 'index.html'), headers: { 'last-modified': dates[Math.min(n, 2)] } }); });
+    await old.goto(`${SITE}/index.html`); await old.keyboard.press('a'); answer();
+    await old.waitForFunction('eps.length'); await old.waitForTimeout(300);
+    assert.equal(sentPages, 2, 'an old page stays while someone is using it');
+    await old.close();
+
     // The finder only takes out videos that are really gone, and splits long videos instead of joining them.
     const finder = await browser.newPage();
     finder.on('pageerror', e => errors.push(String(e)));

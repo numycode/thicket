@@ -4,7 +4,7 @@ Background for anyone working on the code: how it got here, why things are the w
 
 ## Where things stand (25 December 2026)
 
-- 754 episodes, 50 shows, about 315 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
+- 757 episodes, 51 shows, about 316 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
 - `breaks.json` has about 100 commercials and 10 Sprout clips.
 - The finder's full check, run with a real API key, found no dead videos. It found 12 wrong lengths, which are fixed.
 - The site runs on an always-on server on a private network, and the owner confirmed it works. Before that it ran on a local web server on a Mac.
@@ -168,6 +168,7 @@ A passkey is a signature, so nobody can collect one today and break it later. Th
 
 **Page**
 - Browsers may keep using an old `episodes.json` for days, even after a reload, so the page loads it with `cache: 'no-cache'`.
+- Browsers keep an old `index.html` too. With a fresh `episodes.json` it doesn't know the new shows, so they all get the same star. A viewer probably saw this when Bill Nye and Lilo & Stitch arrived together and asked for two different pictures. The page now asks the server for its own date while the loading screen is up (`latest`), and reloads if there is a newer one. A page that was just reloaded never checks, so it can't loop. It also leaves the page alone once someone has clicked or typed, because the loading screen can be closed early and a reload would wipe their note, and it gives up after 4 seconds. Playwright's `page.route` turns the browser's cache off, so to see the real thing, use a plain web server and change the file between two visits.
 - The page can stay open for weeks. Anything that depends on the date belongs in `season()`, or is worked out when it is shown.
 - Two controls side by side can cover each other's tap area. Check with `document.elementFromPoint` at phone widths.
 - iPhones can't make a page full screen, so Big TV uses a CSS version (`fill()`).
@@ -197,7 +198,9 @@ A passkey is a signature, so nobody can collect one today and break it later. Th
 - **pbskids.org** can't be used: PBS retired its stations' PBS KIDS player in January 2024 and tells them to link to the site instead.
 - **Phineas and Ferb:** Disney Channel Animation has all 26 season 1 episodes, Star Wars and Mission Marvel free. Its long season 1 and summer compilations repeat those. Seasons 2 to 4 are on a channel named "Phineas and Ferb", but the one checked says "This video requires payment to watch", even though YouTube's API calls it embeddable. The newer season 5 uploads have a Disney+ ad in the corner, so the Halloween one (`dI_15M9ZCYE`) was left out.
 - **Wonder Pets** (2006) has no free official episodes in the US. The three checked on the US channel, one per season, need payment, even though YouTube's API calls them embeddable, and two other channels only play in Canada. Apple TV's channel has only trailers and a singalong for the reboot, In the City. Checked December 2026.
-- **Bill Nye the Science Guy** has no free full episodes in the US (checked December 2026). JustWatch lists it only to buy. YouTube's own listing (14 episodes) plays only in Canada, Netflix's channel has one clip, and the channels with full episodes, such as Seriously Scientific and Bill Nye The Science Guy HD, are fan uploads. Bill Nye's own channel (`@therealbillnye`) has 26 pieces of about two minutes from 2009, which are what the site uses. Each starts and ends with the show's title, so an episode here repeats it. They air in Make and Build, which is three hours long, so they come up more often than in Treehouse Club. Disney sold every episode on its own disc.
+- **Bill Nye the Science Guy** has no free full episodes in the US (checked December 2026). JustWatch lists it only to buy. YouTube's own listing (14 episodes) plays only in Canada, Netflix's channel has one clip, and the channels with full episodes, such as Seriously Scientific and Bill Nye The Science Guy HD, are fan uploads. Bill Nye's own channel (`@therealbillnye`) has 26 pieces of about two minutes from 2009, which the site uses, and `@billnyevevo` has one song from the show, Sound Is a Vibe. Each starts and ends with the show's title, so an episode here repeats it. They air in Make and Build, which is three hours long, so they come up more often than in Treehouse Club. Disney sold every episode on its own disc.
+- **The Eyes of Nye** (2005) is Bill Nye's later show for teenagers and adults. Its producer, Cascade PBS (`@cascadepbs`), has 10 full episodes free in the US. The owner said no to it, because it isn't Bill Nye the Science Guy.
+- **Kratts' Creatures** (1996) has no official full episodes. JustWatch lists it only on a paid channel or to buy, and the full ones on YouTube are fan uploads. The brothers' own channel (`@thekrattbros`) has seven clips, two long behind the scenes videos and the theme song, joined into three episodes. The bull hippo clip ends with a long "Subscribe here" card, so it has `start: 0` and stops where a still frame shows the card. Other clips may end with a short one.
 - **Lilo & Stitch: The Series:** 10 full episodes from Disney Kids and 2 from Disney Channel Animation. Disney Kids' two 90 minute marathons repeat 8 of them. All but Richter have a Disney+ ad in the corner; they were added anyway because someone asked for the show and there is no cleaner source. Disney Kids adds one every few weeks, so look again now and then. Spooky is for Halloween and Topper for Christmas.
 - **Rocky Mountain Holiday** (1983) is on YouTube only as fan uploads, including one from a channel named "John Denver" (`@channelusa66`). The estate's channel is `@johndenver`, and it has two songs from the special.
 - **Two LeapFrog videos** (`_TynRmHMhCA`, `WD5TVriftSc`) belong to YouTube Movies. `WD5TVriftSc` failed with error 5 on a real iPhone in December 2026, and both fail in some test browsers, although YouTube's API calls them embeddable in the US. The TV skips an episode when that happens.
@@ -242,4 +245,4 @@ Top-level names such as `mode`, `cur`, `eps`, `onAt()` and `live()` can be used 
 
 ## Ideas not done
 
-- Full Bill Nye episodes, Rocky Mountain Holiday, Oobi, Blue's Clues with Steve and other gaps, from discs.
+- Full Bill Nye and Kratts' Creatures episodes, Rocky Mountain Holiday, Oobi, Blue's Clues with Steve and other gaps, from discs.
