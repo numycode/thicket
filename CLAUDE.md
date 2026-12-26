@@ -296,7 +296,7 @@ sudo tailscale serve --bg --https=8443 --set-path=/account http://127.0.0.1:8090
 - **See the names:** `sudo python3 -c "import sqlite3; print(sqlite3.connect('file:/var/lib/thicket-feedback/accounts.db?mode=ro', uri=True).execute('SELECT name FROM users').fetchall())"`
 - **Remove a login,** for example when someone lost their passkey and wants the name again (their progress goes too): `sudo python3 -c "import sqlite3; c = sqlite3.connect('file:/var/lib/thicket-feedback/accounts.db?mode=rw', uri=True); c.execute('PRAGMA foreign_keys = ON'); c.execute('DELETE FROM users WHERE name = ?', ['NAME']); c.commit()"`
 - **Turn it off:** `sudo tailscale serve --https=8443 --set-path=/account off`
-- **Back it up:** copy `accounts.db`. Nothing else has these logins.
+- **Back it up:** `sudo python3 -c "import sqlite3; sqlite3.connect('file:/var/lib/thicket-feedback/accounts.db?mode=ro', uri=True).backup(sqlite3.connect('/root/thicket-accounts.db'))"`. Don't just copy the file: a save during the copy can spoil it. Nothing else has these logins.
 
 ## Counting
 

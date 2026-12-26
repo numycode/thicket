@@ -279,6 +279,7 @@ const account = route => new Promise((ok, no) => {
     assert.deepEqual(await theirs(one), { name: 'Robin', stickers: ['Bluey'], tally: {}, hat: 'crown', favs: ['Franklin'], unsent: 0 }, 'a new login starts with what the browser had');
     assert.equal(await one.textContent('#hi'), 'Hi, Robin!');
     assert.deepEqual(await one.locator('#badges b').allTextContents(), ['1', '1'], 'the card counts favorites and stickers');
+    await one.evaluate("Promise.all($('pass').getAnimations().map(a => a.finished))"); // a click while the card flips can miss
     await one.click('[data-mine=tabs]');
     assert.ok(await one.isVisible('#g-dress'), 'the card opens the dress-up game');
     const known = await one.evaluate("sent.find(e => e.event === 'identify')");
@@ -301,6 +302,7 @@ const account = route => new Promise((ok, no) => {
     await one.click('[data-fav="Kipper"]');
     await two.click('[data-fav="LeapFrog"]');
     for (const p of [one, two, one]) await p.evaluate('sync()');
+    assert.equal(await one.evaluate('document.activeElement.dataset.fav'), 'Kipper', 'saving keeps the keyboard on the heart');
     both.favs = ['Bluey', 'Franklin', 'Kipper', 'LeapFrog'];
     assert.deepEqual([await theirs(one), await theirs(two)], [both, both], 'a heart on one device does not undo one on another');
     // Without a connection, changes wait and are sent later.
@@ -360,10 +362,15 @@ const account = route => new Promise((ok, no) => {
     let asked = 0;
     await one.evaluate(() => { Storage.prototype.setItem = () => { throw Error('full'); }; });
     one.on('request', r => asked += r.url().endsWith('/account'));
+    // Another tab's save waits for the login, which changes the cookie they share.
+    let early = 0, loggedIn = false;
+    tab.on('request', r => early += r.url().endsWith('/account') && !loggedIn);
+    await one.route('**/account', async route => { if (route.request().postDataJSON().do === 'login') { await tab.evaluate('void sync()'); await tab.waitForTimeout(300); loggedIn = true; } await route.fallback(); });
     await one.click('#lin');
     await says(one, "You're in!");
     await one.waitForTimeout(1000);
     assert.equal((await theirs(one)).name, 'Robin');
+    assert.deepEqual([early, loggedIn], [0, true], 'no save during a login');
     assert.ok(asked <= 4, `${asked} requests for one login`);
     await one.context().close(); await two.context().close();
 

@@ -1148,7 +1148,7 @@ async function account(ask) {
   const r = await fetch('account', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(ask), signal: AbortSignal.timeout(15e3)});
   if (!r.ok) throw r.status; return r.json();
 }
-const inTurn = job => waiting = waiting.catch(() => {}).then(job); // so an old answer can't arrive after a logout
+const inTurn = job => waiting = waiting.catch(() => {}).then(() => navigator.locks ? navigator.locks.request('thicket', job) : job()); // also between tabs, because they share the login cookie: so an old answer can't arrive after a logout, or a save reach the next login
 function parcel(keys) { // of the hearts only the ones pressed here, so another device's stay as they are
   const all = {stickers, tally, wear}, shows = keys.filter(k => k.startsWith('fav ')).map(k => k.slice(4));
   return {...Object.fromEntries(keys.filter(k => k in all).map(k => [k, all[k]])), favs: Object.fromEntries(shows.map(s => [s, !!favs[s]]))};
@@ -1200,8 +1200,8 @@ async function passkey(name) { // makes a login, or without a name, opens one
     const c = await (name ? navigator.credentials.create({publicKey: {challenge: bytes, rp: {name: 'Thicket'}, user: {id: bytes, name, displayName: name},
       pubKeyCredParams: algs.map(alg => ({type: 'public-key', alg})), authenticatorSelection: {residentKey: 'required', requireResidentKey: true, userVerification: 'required'}}}) : navigator.credentials.get({publicKey: {challenge: bytes, userVerification: 'required'}}));
     const r = c.response, proof = {id: c.id, client: b64(r.clientDataJSON)};
-    const answer = await account(name ? {do: 'join', name, ...proof, auth: b64(r.getAuthenticatorData()), key: r.getPublicKey() && b64(r.getPublicKey())} : {do: 'login', ...proof, auth: b64(r.authenticatorData), sig: b64(r.signature)});
-    await inTurn(() => arrived(answer)); $('lname').value = ''; owlSays("You're in!"); again($('pass'), 'flip'); party('pass'); next = $('hi');
+    await inTurn(async () => arrived(await account(name ? {do: 'join', name, ...proof, auth: b64(r.getAuthenticatorData()), key: r.getPublicKey() && b64(r.getPublicKey())} : {do: 'login', ...proof, auth: b64(r.authenticatorData), sig: b64(r.signature)})));
+    $('lname').value = ''; owlSays("You're in!"); again($('pass'), 'flip'); party('pass'); next = $('hi');
   } catch (e) {
     owlSays(e === 409 ? 'Someone already has that name. Try another one.' : e === 404 ? "Thicket doesn't know that passkey. You can make a new login." : e === 400 && name ? "That name won't work. Try another one." : e === 'none' ? "This browser can't use passkeys. Try a newer one."
       : e?.name === 'NotAllowedError' ? 'No passkey was used, so nothing changed. Try again when you like.' : "Logging in isn't working right now. Try again later."); jingle([7, 2], .1, .12);
@@ -1211,6 +1211,7 @@ async function passkey(name) { // makes a login, or without a name, opens one
 $('lform').onsubmit = e => { e.preventDefault(); const name = $('lname').value.trim(); if (name) passkey(name); };
 $('lin').onclick = () => passkey();
 $('leave').onclick = () => inTurn(async () => { // what is saved leaves this browser, so the next person starts fresh
+  otherTab(); if (!me) return;
   const was = watched; watched = 0; document.body.inert = true; // nothing can change after it is sent, not even by earning a sticker
   const left = await account({do: 'leave', data: parcel(['stickers', 'tally', ...unsent])}).catch(() => {});
   document.body.inert = false;
@@ -1609,12 +1610,14 @@ function paint() {
   document.querySelectorAll('#blocks button').forEach(x => x.classList.toggle('is', x.dataset.block === b.id));
 }
 function build() {
+  const at = document.activeElement, box = at?.closest('#shows12, #all, #blocks')?.id, [key, value] = box ? Object.entries(at.dataset)[0] : []; // new buttons lose the keyboard's place
   const names = Object.keys(ICONS).filter(s => eps.some(e => e.show === s)).sort((a, b) => !!favs[b] - !!favs[a]); // favorites first
   $('shows12').innerHTML = `<button data-login>${me ? '<svg viewBox="96 14 100 100" aria-hidden="true"><use href="#bramble" width="200" height="140"/></svg>' : icon('key')}${me ? `Hi, ${esc(me.name)}!` : 'Log into Thicket'}</button>` + names.map(s => `<button data-show="${esc(s)}">${icon(ICONS[s])}${esc(s)}</button>`).join('');
   $('all').innerHTML = names.map((s, i) => { const n = eps.filter(e => e.show === s).length; return `<li><button data-show="${esc(s)}" style="--c:${COLORS[i % COLORS.length]}"><span class="pic">${icon(ICONS[s])}</span>${esc(s)}<small>${n} to watch</small></button><button class="fav" data-fav="${esc(s)}" aria-label="Favorite: ${esc(s)}" aria-pressed="${!!favs[s]}">${icon('heart')}</button></li>`; }).join('');
   $('blocks').innerHTML = BLOCKS.filter(b => b.id !== 'overnight').map(b => `<button data-block="${b.id}">${icon(b.icon)}<span>${b.name}<small>${hour(b.from)} to ${hour(b.to)}<br>${b.about}</small></span></button>`).join('');
   $('soonlist').textContent = SOON.filter(s => !names.includes(s)).join(', ') + '.';
   $('ticks').innerHTML = Array.from({length: 12}, (_, i) => `<circle r="${i % 3 ? 2.5 : 4.5}" transform="rotate(${i * 30}) translate(0 -43)"/>`).join('');
+  if (box) document.querySelector(`#${box} [data-${key}="${CSS.escape(value)}"]`)?.focus({preventScroll: true});
 }
 function preview() { if (!yt) { if (!demo) problem('YouTube did not load'); demo = true; resolvePlayer(); } }
 let subbed = null;

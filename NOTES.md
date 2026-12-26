@@ -84,6 +84,15 @@ An audit on 25 December 2026 attacked it and found these, all fixed since. `test
 - **PostHog kept the old name after the server ended a login.** The page now resets it, and never records what login requests hold.
 - **Smaller ones:** a passkey always needs a face, finger or PIN, can't be used inside another website, and must be a kind the page asked for. Logging in again ends that browser's old login.
 
+Later reviews found ways to lose or misplace progress, all fixed and in `test.js`:
+
+- **A page closed while saving forgot what it was sending.** Changes stay in `thicket-unsent` until the server answers.
+- **Two tabs of one login overwrote each other's changes.** Each now rereads what the other stored.
+- **A save from one tab could land in the login another tab had just opened,** because tabs share the cookie. Saves, logins and logouts now take turns through the browser's lock (`inTurn()`).
+- **A change made while logging out was wiped.** The page can't be used until the server answers, 15 seconds at most. A change made in another tab in that moment is still lost.
+
+CodeQL reports `save()` as storing birthdays in plain text. That is known and was dismissed, but editing that line makes it report it again.
+
 Left as they are, on purpose: anyone on the private network can use up all 1,000 logins in seconds, a login lasts a year, and a lost passkey can't be recovered.
 
 **Post-quantum,** as of December 2026:
