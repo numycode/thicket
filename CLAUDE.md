@@ -342,8 +342,11 @@ Disc rips must never go on a public host.
 
 ## Shows people asked for
 
-- **Wanted, with no official full episodes found:** Oobi, Blue's Clues with Steve (the original, not the newer series), Noodle and Doodle, Kratts' Creatures, Bill Nye, Fetch! with Ruff Ruffman, Rugrats, Wonder Pets (the original, not In the City).
+- **Wanted, with no official full episodes found:** Oobi, Blue's Clues with Steve (the original, not the newer series), Noodle and Doodle, Kratts' Creatures, Fetch! with Ruff Ruffman, Rugrats, Wonder Pets (the original, not In the City).
 - **Doc McStuffins:** Disney's two full episodes have a Disney+ ad burned into the corner, so the site uses compilations and clips instead.
+- **Bill Nye the Science Guy:** the most wanted show. No full episode is free in the US, so the site joins the 26 two-minute pieces from Bill Nye's own channel into five episodes. Full ones need discs. Don't use the many fan uploads.
+- **Rocky Mountain Holiday** (John Denver and the Muppets, 1983): two songs from John Denver's official channel, under The Muppets. The whole special is only on disc.
+- **Lilo & Stitch: The Series:** 12 full episodes. All but Richter have a Disney+ ad in the corner.
 - **Bear in the Big Blue House:** only two official full episodes found.
 - **LeapFrog:** wanted as TV shows, not the movies.
 - **Discs:** these may fill the gaps. Put the MP4s in `videos/` and use `file`. Oobi clips are bonus features on some 2003 and 2004 Nick Jr. DVDs.
