@@ -57,6 +57,10 @@ Background for anyone working on the code: how it got here, why things are the w
 | The login looks like membership cards on a wooden board | The owner asked for what it would have looked like in 2007. Kids' sites then had member cards with your character's picture, your name and things you collected. |
 | A die picks a name | 2007 sites had name makers, and a made-up name is also a private one. |
 | The language button is a menu tile | A toggle switch was tried first and looked AI-made. |
+| Wrapped is worked out by a command, not when someone opens it | The key that can read everyone's events never stays on the server, a slow or blocked PostHog can't break it, and the numbers survive PostHog deleting old events. |
+| Wrapped needs a login | A login is the only thing that proves whose numbers they are. Safari also forgets a browser that isn't logged in after a week. |
+| Wrapped waits behind a PostHog feature flag | The owner asked for a flag (26 December 2026), so it can be merged a year early and tried by one login first. PostHog hands over the previous flags again when it can't get new ones, so the page skips those and remembers which login an answer was for. |
+| Wrapped has no page about everyone together | With a few viewers, a total would give away what the others watched. |
 | The quiz comes after a show, not during it | A viewer asked for either (26 December 2026). Nothing may be drawn on a playing video, and stopping the show for questions would feel less like TV. |
 | Quizzes start with 48 episodes | Every question has to match its episode, and nobody can watch 757 of them. Only episodes with a full written summary were used. |
 | The sleep timer steps through 5, 10, 15, 30, 45, 60 and 90 minutes, then off | It started at 30, and a viewer asked for shorter times. |
@@ -197,6 +201,7 @@ A passkey is a signature, so nobody can collect one today and break it later. Th
 - Events take 2 to 4 minutes to show up, and not in order. An empty list right after a visit doesn't mean it is broken.
 - Its SQL reads a date without a time zone in the project's own time zone, not UTC. `now() - INTERVAL 1 HOUR` avoids the question.
 - Every scout run costs money, even when it finds nothing: about $0.08 to $0.13 each in December 2026. The Viewing depth and Visit to watch scouts need 30 and 50 viewers a week by their own rules, so a pre-check keeps them from starting until there are that many.
+- Its free plan keeps events for one year and clears old ones monthly, early in the month. The Thicket project was set to that on 26 December 2026.
 - A person's `name` is on an event only if they were already logged in when it was sent, even though PostHog later joins the older events to them. So filtering by the person property `name` misses what they did before logging in, and so does `viewer`. To see all of it, open the person under People.
 - The dropdowns on a dashboard (quick filters) only take event properties, not person properties. That is why `viewer` exists (December 2026). Events from before it don't have it. PostHog's connector for Claude can't create a quick filter, so the owner has to.
 - Until pull request 16 (25 December 2026) each visit counted as a new browser, so older visits can't be joined.
@@ -250,6 +255,7 @@ Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by 
 
 ## Not proven yet
 
+- Wrapped's query ran on real events through PostHog's own tools (26 December 2026), but `wrapped.py` itself was only tried with a pretend PostHog, not with a real key or on the server. The flag was only tried with a stand-in script.
 - The whole finder page on the live server was never watched end to end by whoever wrote it. The full check has been used for real and worked.
 - Post-quantum passkeys worked in Chromium's pretend device during the audit, but were never tried with 1Password or Dashlane.
 - Passkeys were tested with Chromium's pretend device, not on a real iPhone, iPad, Mac or Windows computer, and `/account` was never tried through Tailscale.
@@ -268,7 +274,7 @@ npm install --no-save playwright && npx playwright install chromium   # first ti
 node test.js
 ```
 
-It turns the TV on, pauses and plays, presses Live, steps through the sleep timer and lets it run out, walks two weeks of schedule to see that every show comes up, checks that favorites reorder the show lists but not the schedule, checks for sideways overflow at the five screen widths, moves the clock into other months, checks what PostHog would be given and what is hidden from it, logs in on two browsers with Chromium's pretend passkey device and the real `accounts.py`, reads, copies and marks notes in the inbox, answers a quiz and checks every question's format, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
+It turns the TV on, pauses and plays, presses Live, steps through the sleep timer and lets it run out, walks two weeks of schedule to see that every show comes up, checks that favorites reorder the show lists but not the schedule, checks for sideways overflow at the five screen widths, moves the clock into other months, checks what PostHog would be given and what is hidden from it, logs in on two browsers with Chromium's pretend passkey device and the real `accounts.py`, opens Wrapped in both languages, reads, copies and marks notes in the inbox, answers a quiz and checks every question's format, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
 
 - The page clips anything too wide, so `scrollWidth` looks fine even when something sticks out. The test turns the clipping off before measuring.
 - Playwright's fake clock swallows errors thrown inside timers, so the test reports those itself.

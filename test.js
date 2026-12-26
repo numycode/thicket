@@ -24,7 +24,7 @@ const FINDER_MOCK = `window.YT = {Player: function (id, o) {
 
 // PostHog's script, replaced by a list of what it would be given.
 const POSTHOG = `window.sent = [];
-window.posthog = { init(token, config) { window.setup = { token, ...config }; }, identify(id, set) { sent.push({ event: 'identify', id, ...set }); }, register(more) { sent.push({ event: 'register', ...more }); }, reset() { sent.push({ event: 'reset' }); }, capture(event, properties) { sent.push({ event, properties }); } };`;
+window.posthog = { init(token, config) { window.setup = { token, ...config }; }, identify(id, set) { window.who = id; sent.push({ event: 'identify', id, ...set }); }, register(more) { sent.push({ event: 'register', ...more }); }, get_distinct_id: () => window.who, reset() { window.who = 'nobody'; sent.push({ event: 'reset' }); }, onFeatureFlags(f) { window.flags = f; }, capture(event, properties) { sent.push({ event, properties }); } };`;
 
 // Hands a login request to the real service, as Tailscale does on the server.
 const account = route => new Promise((ok, no) => {
@@ -417,6 +417,42 @@ const account = route => new Promise((ok, no) => {
     await one.reload();
     await one.waitForFunction('eps.length');
     assert.deepEqual((await theirs(one)).favs, ['Bluey', 'Kipper', 'LeapFrog'], 'a change made offline survives a reload');
+    // Thicket Wrapped shows only with both a year on the server and PostHog's flag.
+    const year = { year: 2027, minutes: 12345, days: 210, shows: 31, top: [['Bluey', 900], ['Kipper', 1], ['<b>x</b>', 3]], hours: Array.from({ length: 24 }, (_, h) => h === 20 ? 600 : 60), best: ['2027-03-09', 82], streak: 5, again: ['Bluey', 'Camping', 4] };
+    const bar = () => one.isVisible('#wrapbar');
+    await one.evaluate("flags(['wrapped'])"); assert.equal(await bar(), false, 'the flag alone shows nothing');
+    execFileSync('python3', ['-c', "import sqlite3, sys; c = sqlite3.connect(sys.argv[1]); c.execute('INSERT INTO wrapped SELECT id, ? FROM users', [sys.argv[2]]); c.commit()", path.join(folder, 'accounts.db'), JSON.stringify(year)]);
+    await one.evaluate('flags([]), sync()'); assert.equal(await bar(), false, 'a year without the flag shows nothing');
+    await one.evaluate("flags(['wrapped'])"); assert.equal(await bar(), true);
+    await one.evaluate("window.was = me; me = {...me, id: 'other'}; wraps.other = wraps[was.id]; present()"); assert.equal(await bar(), false, "one login's flag doesn't count for the next");
+    await one.evaluate("flags(['wrapped'], {}, {errorsLoading: true})"); assert.equal(await bar(), false, 'nor do flags that could not be read');
+    await one.evaluate('me = was; present()'); assert.equal(await bar(), true);
+    await one.evaluate('air(eps[0], 0, {show: eps[0].show})');
+    await one.click('#unwrap');
+    await one.waitForTimeout(6000); await one.evaluate('away = Date.now() - 2 * 60e3; back()'); assert.equal(await one.evaluate('mode'), 'bumper', 'nothing starts to play behind the present, also after a phone was locked');
+    const read = [];
+    for (let more = true; more; more = await one.evaluate("$('wnext').textContent !== 'The end!'") && !await one.click('#wnext')) read.push(await one.innerText('#tag'));
+    assert.equal(read.length, 8);
+    for (const [i, words] of [[1, '12,345 minutes'], [1, '206 hours'], [3, '<b>x</b>'], [3, '1 minute'], [4, 'Lantern keeper'], [5, 'March 9'], [5, '5 days in a row'], [6, 'Camping'], [7, 'Robin']]) assert.ok(read[i].includes(words), `${words} in ${read[i]}`);
+    await one.evaluate("speak('es')");
+    for (let i = 7; i >= 0; i--) { // every line has its Spanish, except names
+      const same = (await one.innerText('#tag')).split('\n').filter(l => l.trim() && read[i].split('\n').includes(l));
+      assert.deepEqual(same.filter(l => !/^(Robin|Bluey|Kipper|Camping|<b>x<\/b>|Thicket Wrapped 2027)$/.test(l)), [], `not in Spanish, tag ${i}`);
+      if (i) await one.keyboard.press('ArrowLeft');
+    }
+    await one.evaluate("window.was = me.name; me.name = 'May'; tags = unwrap(wraps[me.id]); turnTag(7)"); assert.equal(await one.innerText('#tag h2'), 'May', 'a name is not translated');
+    await one.evaluate("me.name = was; tags = unwrap(wraps[me.id]); turnTag(0); speak('en')");
+    for (const width of [320, 390, 760, 1100]) for (const height of [500, 800]) {
+      await one.setViewportSize({ width, height });
+      assert.deepEqual(await one.evaluate(() => tags.flatMap((_, i) => { turnTag(i); return $('wrapped').scrollWidth > innerWidth || $('tag').scrollWidth > $('tag').clientWidth ? [i] : []; })), [], `tags too wide at ${width}`);
+    }
+    await one.setViewportSize({ width: 1100, height: 900 });
+    await one.keyboard.press('Escape'); await one.waitForFunction("mode === 'show'"); // the TV carries on
+    await one.click('#unwrap'); assert.equal(await one.evaluate('mode'), 'break');
+    await one.click('#wclose'); await one.waitForFunction("mode === 'show'");
+    await one.evaluate("quizzes = {[cur.ep.id]: [['Q', 'A', 'B', 'C']]}; saw = 1e4; ended()"); assert.equal(await one.evaluate('mode'), 'quiz');
+    await one.click('#unwrap'); await one.click('#wclose'); assert.equal(await one.evaluate('mode'), 'ads', 'the break comes after a quiz that was left');
+    await one.evaluate('turnOff()'); await one.evaluate('flags([])'); assert.equal(await bar(), false, 'hidden again when the flag is off');
     // The owner's inbox, once the server lists this login. Notes are strangers' words, so markup in them must stay text.
     const inbox = await one.context().newPage();
     inbox.on('pageerror', e => errors.push(String(e)));
