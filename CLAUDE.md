@@ -207,6 +207,8 @@ Keep these behaviours. Each one was asked for or fixes a real bug:
 - Autoplay works. If the browser blocks sound, the video starts muted and the next click or key turns sound on.
 - The TV shrinks to the picture, in Big TV and the normal size, so older shows have no black bars. Only its width changes, in one step without a slide, and the buttons under it keep theirs. Bars that are part of the video itself stay.
 - After the TV changes size and when a video starts, `settle()` makes the player 1 pixel narrower for a moment. Without it, iPhones can show the picture off to one side.
+- Every change on the screen fades to dark and back: shows, ads, and the pieces of a show with `parts`. A YouTube video stays dark until it really plays. After 6 seconds it is shown anyway, because it may need a click on YouTube's own button.
+- The CC button turns subtitles on and off, and that browser remembers it (`cc`). Until someone presses it they are off in English and on in Spanish. `subtitles()` has to say on or off for every video, because YouTube turns its own on without being asked.
 - Thicket does the pausing, not YouTube. The paused card hides YouTube's own pause screen.
 - No arrow-key skipping and no hold for 2x speed (`controls: 0`, `disablekb: 1`).
 - Picking a show stays on that show, even if a video fails or the phone was locked. It must not jump to another show.
@@ -240,7 +242,7 @@ The page is written in English, and `speak()` swaps the text. Episodes don't cha
 - **New text with a name or number in it:** add a pattern to `SAY_ES`.
 - Show and episode titles stay in English.
 - Put `translate="no"` on a name someone chose when it stands alone, or a login called May becomes "mayo".
-- Spanish captions use a YouTube option that isn't documented (`setOption('captions', 'track', ...)`). If it breaks, captions fall back to English.
+- Subtitles use a YouTube option that isn't documented (`setOption('captions', 'track', ...)`). If it breaks, Spanish ones fall back to English.
 
 ## Saved data
 

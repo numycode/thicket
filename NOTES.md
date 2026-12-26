@@ -165,6 +165,10 @@ A passkey is a signature, so nobody can collect one today and break it later. Th
 - `after()` doesn't cancel the timer before it. The quiz offer's 12 seconds kept running after "Quiz me!" and cut the first question short, so `quizCard()` calls `halt()` first.
 - `watched` counts a whole show, for its sticker. The quiz needs time on one episode, so it has its own count, `saw`.
 - YouTube remembers captions. Going back to English has to turn them off, or Spanish captions stick.
+- YouTube also turned English subtitles on by itself for a new viewer, and there was no button to stop them. Seen with its real player on 26 December 2026.
+- Wrong subtitles are YouTube's automatic ones. Of the 872 episode videos on that day, YouTube's Data API listed subtitles written by people for 196. The site takes those first. Thicket can't correct the automatic ones.
+- The player's `tracklist` holds only subtitles written by people. Asking for a plain `{languageCode: 'en'}` gets the automatic ones too. After they were off, a new video ignores that until `loadModule('captions')`.
+- Pieces of a joined show used to flash YouTube's loading screen between them, because the player faded in before the video had loaded.
 - Changing language rebuilds the player at the same spot, because caption language is set when a player is made.
 
 **Data**
@@ -257,7 +261,7 @@ Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by 
 - Real phones: layouts were checked in emulated screens, plus tester screenshots.
 - Episodes that use `file` (your own MP4s) work in the code but no real disc rip has been tried.
 - The quiz questions were never compared with the videos themselves.
-- Spanish captions depend on an undocumented YouTube option.
+- Subtitles depend on an undocumented YouTube option. Turning them on and off worked with YouTube's real player and a pretend iPhone, but video can't stream in the test network, so nobody saw the words. The fades between videos weren't seen with real videos either.
 - PostHog recognizing a browser that comes back worked in a test with its real script and a stand-in server. It hasn't been seen yet on the live site.
 
 ## Testing without YouTube
