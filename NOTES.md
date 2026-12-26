@@ -57,6 +57,8 @@ Background for anyone working on the code: how it got here, why things are the w
 | The login looks like membership cards on a wooden board | The owner asked for what it would have looked like in 2007. Kids' sites then had member cards with your character's picture, your name and things you collected. |
 | A die picks a name | 2007 sites had name makers, and a made-up name is also a private one. |
 | The language button is a menu tile | A toggle switch was tried first and looked AI-made. |
+| The quiz comes after a show, not during it | A viewer asked for either (26 December 2026). Nothing may be drawn on a playing video, and stopping the show for questions would feel less like TV. |
+| Quizzes start with 48 episodes | Every question has to match its episode, and nobody can watch 757 of them. Only episodes with a full written summary were used. |
 | The sleep timer steps through 5, 10, 15, 30, 45, 60 and 90 minutes, then off | It started at 30, and a viewer asked for shorter times. |
 
 ## Finding your way around `index.html`
@@ -169,6 +171,8 @@ The owner asked for a nicer address on 26 December 2026, and chose a real move o
 - Coming back after a minute away used to jump to the schedule even when a show had been picked by hand. Now `back()` carries on with a picked show, and rejoins the schedule only when nothing was picked.
 - YouTube can send a second error for a video the TV has already left. `onError` ignores errors when nothing is on the screen.
 - When the main video of an episode with `parts` failed, only its short fillers played. Now the whole episode is skipped if the failed part is more than half of it.
+- `after()` doesn't cancel the timer before it. The quiz offer's 12 seconds kept running after "Quiz me!" and cut the first question short, so `quizCard()` calls `halt()` first.
+- `watched` counts a whole show, for its sticker. The quiz needs time on one episode, so it has its own count, `saw`.
 - YouTube remembers captions. Going back to English has to turn them off, or Spanish captions stick.
 - Changing language rebuilds the player at the same spot, because caption language is set when a player is made.
 
@@ -200,6 +204,8 @@ The owner asked for a nicer address on 26 December 2026, and chose a real move o
 - Events take 2 to 4 minutes to show up, and not in order. An empty list right after a visit doesn't mean it is broken.
 - Its SQL reads a date without a time zone in the project's own time zone, not UTC. `now() - INTERVAL 1 HOUR` avoids the question.
 - Every scout run costs money, even when it finds nothing: about $0.08 to $0.13 each in December 2026. The Viewing depth and Visit to watch scouts need 30 and 50 viewers a week by their own rules, so a pre-check keeps them from starting until there are that many.
+- A person's `name` is on an event only if they were already logged in when it was sent, even though PostHog later joins the older events to them. So filtering by the person property `name` misses what they did before logging in, and so does `viewer`. To see all of it, open the person under People.
+- The dropdowns on a dashboard (quick filters) only take event properties, not person properties. That is why `viewer` exists (December 2026). Events from before it don't have it. PostHog's connector for Claude can't create a quick filter, so the owner has to.
 - Until pull request 16 (25 December 2026) each visit counted as a new browser, so older visits can't be joined.
 
 ## What was found for each show
@@ -225,6 +231,15 @@ The owner asked for a nicer address on 26 December 2026, and chose a real move o
 - **Rocky Mountain Holiday** (1983) is on YouTube only as fan uploads, including one from a channel named "John Denver" (`@channelusa66`). The estate's channel is `@johndenver`, and it has two songs from the special.
 - **Two LeapFrog videos** (`_TynRmHMhCA`, `WD5TVriftSc`) belong to YouTube Movies. `WD5TVriftSc` failed with error 5 on a real iPhone in December 2026, and both fail in some test browsers, although YouTube's API calls them embeddable in the US. The TV skips an episode when that happens.
 
+## Where the quiz questions came from
+
+All were written on 26 December 2026 from episode summaries, not by watching. A wrong one is possible, so fix or remove any that a viewer reports.
+
+- **Phineas and Ferb** (26): Wikipedia's season 1 page, plus the fan wiki for a few. Most uploads hold two stories. The questions are only about the one in the title.
+- **Lilo & Stitch: The Series** (12) and **The Magic School Bus** (10): their fan wikis on Fandom. Topper, Link, Slushy, Amnesio and Swapper only have short summaries there.
+- **Not possible yet:** compilations, numbered parts and "Season 1, episode 4" style titles, because it isn't certain which story is in them.
+- **Good next ones:** Liberty's Kids, The Backyardigans and VeggieTales, which have one story per video. Their summaries weren't checked.
+
 ## Where the commercials came from
 
 Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by when the ad was made, not when it was uploaded.
@@ -244,6 +259,7 @@ Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by 
 - Passkeys were tested with Chromium's pretend device, not on a real iPhone, iPad, Mac or Windows computer, and `/account` was never tried through Tailscale.
 - Real phones: layouts were checked in emulated screens, plus tester screenshots.
 - Episodes that use `file` (your own MP4s) work in the code but no real disc rip has been tried.
+- The quiz questions were never compared with the videos themselves.
 - Spanish captions depend on an undocumented YouTube option.
 - PostHog recognizing a browser that comes back worked in a test with its real script and a stand-in server. It hasn't been seen yet on the live site.
 
@@ -256,7 +272,7 @@ npm install --no-save playwright && npx playwright install chromium   # first ti
 node test.js
 ```
 
-It turns the TV on, pauses and plays, presses Live, steps through the sleep timer and lets it run out, walks two weeks of schedule to see that every show comes up, checks that favorites reorder the show lists but not the schedule, checks for sideways overflow at the five screen widths, moves the clock into other months, checks what PostHog would be given and what is hidden from it, logs in on two browsers with Chromium's pretend passkey device and the real `accounts.py`, reads, copies and marks notes in the inbox, moves two browsers to a new address, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
+It turns the TV on, pauses and plays, presses Live, steps through the sleep timer and lets it run out, walks two weeks of schedule to see that every show comes up, checks that favorites reorder the show lists but not the schedule, checks for sideways overflow at the five screen widths, moves the clock into other months, checks what PostHog would be given and what is hidden from it, logs in on two browsers with Chromium's pretend passkey device and the real `accounts.py`, reads, copies and marks notes in the inbox, moves two browsers to a new address, answers a quiz and checks every question's format, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
 
 - The page clips anything too wide, so `scrollWidth` looks fine even when something sticks out. The test turns the clipping off before measuring.
 - Playwright's fake clock swallows errors thrown inside timers, so the test reports those itself.

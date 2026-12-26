@@ -25,7 +25,7 @@ const FINDER_MOCK = `window.YT = {Player: function (id, o) {
 
 // PostHog's script, replaced by a list of what it would be given.
 const POSTHOG = `window.sent = [];
-window.posthog = { init(token, config) { window.setup = { token, ...config }; }, identify(id, set) { sent.push({ event: 'identify', id, ...set }); }, reset() { sent.push({ event: 'reset' }); }, capture(event, properties) { sent.push({ event, properties }); } };`;
+window.posthog = { init(token, config) { window.setup = { token, ...config }; }, identify(id, set) { sent.push({ event: 'identify', id, ...set }); }, register(more) { sent.push({ event: 'register', ...more }); }, reset() { sent.push({ event: 'reset' }); }, capture(event, properties) { sent.push({ event, properties }); } };`;
 
 // Hands a login request to the real service, as Tailscale does on the server.
 const account = route => new Promise((ok, no) => {
@@ -49,8 +49,9 @@ const account = route => new Promise((ok, no) => {
     const errors = [];
     let shape = { width: 1600, height: 900 }; // what YouTube says about every video
     page.on('pageerror', e => errors.push(String(e)));
+    let sendQuizzes; const quizFile = new Promise(ok => sendQuizzes = ok); // held back until the quiz test: the TV has to work without it
     // The site's files come straight from this folder, and nothing reaches the internet.
-    const serve = route => {
+    const serve = async route => {
       const url = new URL(route.request().url());
       if (url.pathname === '/oembed') return route.fulfill({ json: shape, headers: { 'access-control-allow-origin': '*' } });
       if (url.pathname === '/iframe_api') return route.fulfill({ body: MOCK, contentType: 'text/javascript' });
@@ -58,6 +59,7 @@ const account = route => new Promise((ok, no) => {
       if (url.pathname === '/account') return account(route);
       if (url.pathname === '/moved.json') return fs.existsSync(path.join(folder, 'moved.json')) ? route.fulfill({ path: path.join(folder, 'moved.json') }) : route.fulfill({ status: 404 });
       if (url.host === 'us-assets.i.posthog.com') return route.fulfill({ body: POSTHOG, contentType: 'text/javascript' });
+      if (url.pathname === '/quizzes.json') await quizFile;
       if (url.origin === SITE || url.origin === NEW) return route.fulfill({ path: path.join(__dirname, url.pathname === '/' ? 'index.html' : url.pathname) });
       return route.abort();
     };
@@ -228,6 +230,36 @@ const account = route => new Promise((ok, no) => {
     const [over, said] = await page.evaluate(() => { const o = onAt(new Date()).ep; air(eps.find(e => e.show !== o.show), 0, {}); mode = 'show'; ended(); return [o, cur.ep].map(e => `${e.show}: ${e.title}`); });
     assert.notEqual(said, over, 'a show that is nearly over is not announced');
 
+    // Every quiz belongs to an episode, has its questions in both languages, and never says anything the page already says another way.
+    const quizList = JSON.parse(fs.readFileSync(path.join(__dirname, 'quizzes.json'))), onList = new Set(['episodes.json', 'removed-shows.json'].flatMap(f => JSON.parse(fs.readFileSync(path.join(__dirname, f))).map(e => e.id)));
+    for (const { id, episode, en, es } of quizList) {
+      assert.ok(onList.has(id), `${episode}: no such episode`);
+      assert.ok(en.length === 3 && es.length === 3 && [...en, ...es].every(q => new Set(q).size === 4), `${episode}: three questions with three answers, in both languages`);
+    }
+    sendQuizzes(); await page.waitForFunction('Object.keys(quizzes).length');
+    assert.deepEqual(await page.evaluate(l => l.flatMap(({ en, es }) => en.flat().filter((t, i) => ES[t] !== es.flat()[i])), quizList), [], 'the same words are always translated the same way');
+    // The quiz comes only after enough of the show, counts right answers, and goes on to the break by itself.
+    const endShow = share => page.evaluate(([id, share]) => { const e = all.find(e => e.id === id); air(e, 0, { show: e.show }); mode = 'show'; saw = e.seconds * share; ended(); return mode; }, [quizList[0].id, share]);
+    assert.equal(await endShow(.4), 'ads', 'no quiz for someone who missed most of the show');
+    assert.equal(await page.evaluate(([a, b]) => { const e = [a, b].map(id => all.find(e => e.id === id)); air(e[0], 0, { show: e[0].show }); saw = watched = 9000; air(e[1], 0, { show: e[1].show }); mode = 'show'; ended(); return e[0].show === e[1].show && mode; }, quizList.slice(0, 2).map(q => q.id)), 'ads', 'time spent on another episode of the show does not count');
+    assert.equal(await endShow(.6), 'quiz');
+    await page.click('[data-quiz]');
+    for (const [n, q] of quizList[0].en.entries()) {
+      await page.clock.runFor(13000); // longer than the offer waits
+      assert.equal(await page.textContent('#signbody h2'), q[0], 'time to think');
+      await page.click(`#signbody button:text-is("${q[n ? 1 : 2]}")`); // the first answer is wrong
+      assert.equal(await page.textContent('#signbody .yes'), q[1], 'the right answer is shown');
+      await page.clock.runFor(2600);
+    }
+    assert.equal(await page.textContent('#signbody p'), 'You got 2 of 3!');
+    await page.clock.runFor(5100);
+    assert.equal(await page.evaluate('mode'), 'ads', 'the break follows the score');
+    for (const button of ['[data-noquiz]', '[data-quiz]', null]) { // said no, walked away in the middle, or never answered
+      await endShow(.6); if (button) await page.click(button);
+      await page.clock.runFor(button === '[data-noquiz]' ? 0 : button ? 30100 : 12100);
+      assert.equal(await page.evaluate('mode'), 'ads', `the TV carries on after ${button}`);
+    }
+
     // The clip between two ads can't be paused, and an ad before your own video can.
     await page.evaluate(() => commercials({ ...eps[0], file: 'videos/x.mp4' }, { block: BLOCKS[1], live: true }));
     await page.clock.runFor(4600);
@@ -322,6 +354,7 @@ const account = route => new Promise((ok, no) => {
     assert.ok(await one.isVisible('#g-dress'), 'the card opens the dress-up game');
     const known = await one.evaluate("sent.find(e => e.event === 'identify')");
     assert.deepEqual([known.name, known.id], ['Robin', await one.evaluate('me.id')], 'PostHog gets the name');
+    assert.equal(await one.evaluate("sent.find(e => e.event === 'register')?.viewer"), 'Robin', 'and puts it on every event');
     await two.fill('#lname', 'robin');
     await two.click('#lform .green');
     await says(two, 'Someone already has that name. Try another one.');
