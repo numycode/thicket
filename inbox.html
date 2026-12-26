@@ -8,9 +8,10 @@
 body{font:16px/1.45 system-ui,sans-serif;max-width:720px;margin:0 auto;padding:20px;background:#fbf7ea;color:#2a2350}
 h1{margin:0 0 4px}p{margin:6px 0}
 button{font:inherit;font-weight:600;border:2px solid #35600d;border-radius:8px;padding:6px 14px;background:#4a7f17;color:#fff;cursor:pointer}button:disabled{opacity:.5;cursor:default}
-details button{background:#fff;color:#35600d}
+details button,#copy{background:#fff;color:#35600d}
 :focus-visible{outline:3px solid #2f80c8;outline-offset:2px}
-#say{font-weight:600;min-height:1.5em}
+#top{display:flex;gap:12px;align-items:center;justify-content:space-between;min-height:54px}
+#say{font-weight:600}
 ul{list-style:none;padding:0;margin:0 0 24px}
 li{overflow-wrap:anywhere;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:12px 4px;border-top:1px solid #d9cda9}
 li p{margin:0;white-space:pre-wrap}
@@ -18,7 +19,7 @@ summary{font-weight:600;padding:8px 0;cursor:pointer}
 </style>
 
 <h1>Notes to Bramble</h1>
-<p id="say" role="status" tabindex="-1">Loading...</p>
+<div id="top"><p id="say" role="status" tabindex="-1">Loading...</p><button id="copy" hidden>Copy all</button></div>
 <ul id="open"></ul>
 <details id="old" hidden><summary></summary><ul id="done"></ul></details>
 
@@ -44,7 +45,7 @@ async function load(change) {
   const r = await fetch('account', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({do: 'notes', ...change}), signal: AbortSignal.timeout(15e3)}).catch(() => ({}));
   const notes = r.ok && (await r.json().catch(() => ({}))).notes;
   document.querySelectorAll('button').forEach(b => b.disabled = false);
-  if (r.ok || r.status === 403) { $('open').replaceChildren(); $('done').replaceChildren(); $('old').hidden = true; } // logged out, or not allowed: nothing stays on the screen
+  if (r.ok || r.status === 403) { $('open').replaceChildren(); $('done').replaceChildren(); $('old').hidden = $('copy').hidden = true; } // logged out, or not allowed: nothing stays on the screen
   if (!notes) {
     $('say').textContent = r.status === 403 ? "This login can't read the notes." : r.ok ? 'Log into Thicket first, then come back here. ' : change ? "That didn't save. Try again." : "The notes didn't load. Try again later.";
     if (r.ok) $('say').append(Object.assign(document.createElement('a'), {href: './#login', textContent: 'Log in'}));
@@ -52,10 +53,14 @@ async function load(change) {
     notes.reverse().forEach(row); // newest first
     const left = $('open').children.length, done = $('done').children.length;
     $('say').textContent = left ? `${left} to look at` : done ? 'All done!' : 'No notes yet.';
-    $('old').hidden = !done; $('old').firstChild.textContent = `Done (${done})`;
+    $('copy').hidden = !left; $('old').hidden = !done; $('old').firstChild.textContent = `Done (${done})`;
   }
   if (change) $('say').focus(); // the button that was pressed has moved
 }
+$('copy').onclick = () => { // only the notes that aren't done
+  const notes = [...$('open').children].map(li => li.querySelector('small').textContent + '\n' + li.querySelector('p').textContent);
+  navigator.clipboard.writeText(notes.join('\n\n')).then(() => $('say').textContent = `${notes.length} copied`, () => $('say').textContent = "That didn't copy. Try again.");
+};
 addEventListener('storage', e => { if (e.key === 'thicket-me') location.reload(); }); // someone logged in or out in another tab
 // Inside another page, a hidden button could be clicked by mistake.
 if (top === self) load(); else $('say').textContent = 'Open this page by itself.';
