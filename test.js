@@ -650,11 +650,15 @@ const account = route => new Promise((ok, no) => {
       assert.equal((await has(mum)).cards, names);
       // A browser without the key shows its own cards, changes nothing on the server, and opens them with the passkey.
       await ipad.evaluate("drawer('readwrite', s => s.clear())"); await ipad.reload(); await ipad.waitForFunction('eps.length');
-      await ipad.waitForFunction("!$('unlock').hidden && $('bsay').textContent.startsWith('Cards are kept only')");
+      await ipad.waitForFunction("!$('unlock').hidden && $('bsay').textContent.startsWith('Your login has birthday cards') && $('lsay').textContent.startsWith('Welcome back! Your birthday cards need')");
       await make(ipad, 'Moth'); await settle(ipad); await settle(mum);
       assert.equal((await has(mum)).cards, names);
-      await ipad.click('#unlock'); await ipad.waitForFunction("$('unlock').hidden"); await settle(ipad); await settle(mum);
+      await ipad.click('#unlock'); await ipad.waitForFunction("$('unlock').hidden && $('lsay').textContent === HELLO"); await settle(ipad); await settle(mum);
       assert.ok((await has(mum)).cards.includes('Moth'));
+      // A page that was already open hears about a new card when someone comes back to it, and sends its own when they leave.
+      const turn = (p, hidden) => p.evaluate(h => { Object.defineProperty(document, 'hidden', { value: h, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); return waiting; }, hidden);
+      await turn(ipad, true); await mum.evaluate("stampCard(cardKey({ name: 'Finch', m: 6, d: 4 }), 1)"); await turn(mum, true); await turn(ipad, false);
+      assert.ok((await has(ipad)).cards.includes('Finch')); await turn(mum, false);
       // A note carries the login.
       await mum.route('**/feedback', route => { const q = route.request(); return account({ request: () => q, fulfill: a => route.fulfill(a), abort: () => route.abort() }); });
       await mum.fill('#ftext', 'More Kipper!'); await mum.click('#fform button'); await mum.waitForFunction("$('fsay').textContent.startsWith('Bramble got')");
