@@ -291,7 +291,7 @@ When a browser logs in, what it already had joins the login. If both have a page
 - Without the key, for example when a passkey can't do `prf`, cards stay in that browser and the page says so. "Use my passkey" gets the key for someone who is already logged in.
 - `share()` joins the cards of two devices, because the server can't. Each card has a time, and a removed one a time below 0, so it stays removed. The server refuses a list from a browser that hadn't seen the newest one (`n`), and the browser then joins and sends again.
 - Changes that haven't reached the server yet are listed in `thicket-unsent` and go with the next change or visit. Other open tabs of the same login read it too.
-- Logging out clears those values and the key from the browser, once the server has them, so the next person starts fresh. Cards that the login doesn't have stay. Other open tabs follow through the `storage` event.
+- Logging out clears those values and the key from the browser, once the server has them, so the next person starts fresh. Only cards that the login does not have yet stay. Other open tabs follow through the `storage` event.
 - The browser stays logged in for a year with a cookie that the page can't read. Its name starts with `__Host-`, so no other machine can plant one. The server keeps a scrambled copy. A login stays open in 20 browsers at most.
 - **Passkeys belong to the site's address, with the port.** If it changes, nobody can log in with the old ones.
 - **Post-quantum:** the page asks for an ML-DSA-65 passkey (`-49`) first and takes today's kinds (`-7`, `-257`) from devices that can't make one. `algorithms()` leaves out `-49` if the server's `cryptography` can't check it. Keep the older kinds until every device can do without them.

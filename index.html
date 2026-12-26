@@ -1174,7 +1174,7 @@ const sync = () => inTurn(async () => { // sends what changed here, and gets wha
   const got = await account({do: 'save', data}).catch(() => {});
   if (!got || me?.id !== who) return; // tried again at the next change or visit, or another tab logged out or in meanwhile
   keys.forEach((k, i) => { if (value(k) === was[i]) unsent.delete(k); }); // what changed again meanwhile goes next time
-  if (data.count) owed = plus(plus(given, owed), data.count, -1);
+  if (data.count && got.id) owed = plus(plus(given, owed), data.count, -1);
   arrived(got); owe(); await share(got.data?.cards).catch(() => {});
 });
 function reread() { unsent.clear(); load('unsent', []).forEach(k => unsent.add(k)); refill(Object.fromEntries(Object.entries(blank()).map(([k, v]) => [k, load(k, v)]))); bdays = load('birthdays', []); cardTimes = load('cards', {}); drawCards(); }
@@ -1198,6 +1198,7 @@ function arrived({id, name, data, counted}) {
       ...(first ? ['stickers', ...(wear && !data.wear ? ['wear'] : []), ...Object.keys(favs).filter(s => favs[s]).map(s => 'fav ' + s)] : [])];
     join.forEach(k => unsent.add(k)); owe(); sync(); // written down before pass() stores the login
   }
+  if (more && !first) for (const [k, n] of Object.entries(plus(tally, owed, -1))) { const missed = n - (data.tally?.[k] || 0); if (missed > 0) owed[k] = (owed[k] || 0) + missed; } // the old page hadn't sent these yet
   if (counted) given = counted; // the server remembers this browser even when Safari has emptied its storage
   const all = theirs(), here = parcel([...unsent]);
   for (const k of ['stickers', 'flowers', 'wear', 'ontv']) if (k in data && !unsent.has(k)) all[k] = data[k];
@@ -1227,16 +1228,16 @@ async function cutKey(c) { // from the passkey's answer. Some passkeys can't do 
   const key = await crypto.subtle.deriveKey({name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: LOCK.prf.eval.first}, await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']), {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
   return drawer('readwrite', s => s.put(key, me.id)).then(() => true, () => false);
 }
-let shared; // the cards as the server last had them
+let shared = {}; // the cards as the server last had them
 async function share(saved) { // joins this browser's cards with the login's, and saves what the login didn't have
   const key = await lockKey(), way = iv => ({name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(me.id)}); if (!key) return;
   for (let i = 0; i < 5; i++) { // again if another device saved in between
     let old = {};
     if (saved) try { const b = Uint8Array.from(atob(saved.box), c => c.charCodeAt()); old = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt(way(b.slice(0, 12)), key, b.slice(12)))); }
       catch { await drawer('readwrite', s => s.delete(me.id)); return locks(); } // the wrong key: the saved cards stay as they are, and the page asks for the passkey again
-    const newer = Object.entries(cardTimes).filter(([k, t]) => Math.abs(t) > Math.abs(old[k] || 0)), all = {...old, ...Object.fromEntries(newer)}, text = JSON.stringify(all);
+    shared = old; const newer = Object.entries(cardTimes).filter(([k, t]) => Math.abs(t) > Math.abs(old[k] || 0)), all = {...old, ...Object.fromEntries(newer)}, text = JSON.stringify(all);
     if (text !== JSON.stringify(cardTimes)) recard(all);
-    if (!newer.length) { shared = text; return; }
+    if (!newer.length) return;
     const iv = crypto.getRandomValues(new Uint8Array(12)), box = new Uint8Array(await crypto.subtle.encrypt(way(iv), key, new TextEncoder().encode(text)));
     saved = (await account({do: 'save', data: {cards: {n: (saved?.n || 0) + 1, box: btoa(String.fromCharCode(...iv, ...box))}}})).data?.cards; if (!saved) return;
   }
@@ -1280,8 +1281,8 @@ $('leave').onclick = async () => { await sync(); inTurn(async () => { // what is
   const left = await account({do: 'leave', data: parcel(['stickers', 'flowers', 'tally', ...unsent])}).catch(() => {});
   document.body.inert = false;
   if (!left) { watched = was; $('leave').focus({preventScroll: true}); return owlSays("That didn't work, so you're still logged in. Try again later."); }
-  clearTimeout(soon); unsent.clear(); save('unsent', []); if (shared === JSON.stringify(cardTimes)) recard({}); // cards the login doesn't have stay here
-  drawer('readwrite', s => s.clear()).catch(() => {}); shared = undefined; me = null; refill({}); watched = 0;
+  clearTimeout(soon); unsent.clear(); save('unsent', []); recard(Object.fromEntries(Object.entries(cardTimes).filter(([k, t]) => t > Math.abs(shared[k] || 0)))); // only cards the login doesn't have stay here
+  drawer('readwrite', s => s.clear()).catch(() => {}); shared = {}; me = null; refill({}); watched = 0;
   pass(); meet(); owlSays(bdays.length ? 'See you soon! Your birthday cards stay in this browser. Everything else is saved with your login.' : 'See you soon! Everything is saved with your login.'); again($('pass'), 'flip'); $('lin').focus({preventScroll: true});
 }); };
 $('dice').onclick = () => { $('lname').value = `${one(['Mossy', 'Sunny', 'Sleepy', 'Speedy', 'Fuzzy', 'Jolly', 'Dizzy', 'Snowy'])} ${one(['Acorn', 'Badger', 'Mushroom', 'Fern', 'Otter', 'Pumpkin', 'Moth', 'Pebble'])}`; again($('dice'), 'spin'); jingle([0, 5, 9], .06, .1); };

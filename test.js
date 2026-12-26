@@ -490,6 +490,16 @@ const account = route => new Promise((ok, no) => {
       await mum.reload(); await mum.waitForFunction('eps.length'); assert.deepEqual(await has(mum), none);
       await mum.click('#lin'); await says(mum, "You're in!"); await settle(mum);
       assert.deepEqual(await has(mum), before);
+      // A catch that arrives after the server ended the login waits for the next one, and so does one that the old page hadn't sent.
+      await ipad.evaluate("inTurn(() => account({ do: 'leave' }))"); await ipad.evaluate("add('caught'), sync()"); await ipad.waitForFunction('!me');
+      await ipad.click('#lin'); await says(ipad, "You're in!");
+      await ipad.evaluate("waiting.then(() => { save('tally', { ...tally, Musician: 3 }); localStorage.removeItem('thicket-owed'); localStorage.removeItem('thicket-caught'); save('me', { id: me.id, name: me.name }); })");
+      await ipad.reload(); await ipad.waitForFunction('eps.length'); await settle(ipad); await settle(mum);
+      assert.deepEqual([(await has(mum)).caught, await mum.evaluate('tally.Musician')], ['49 caught', 3]);
+      // When only the last card can't be saved, only that one stays after logging out.
+      await mum.route('**/account', route => route.request().postData().includes('"cards"') ? route.abort() : route.fallback());
+      await make(mum, 'Vole'); await mum.click('#leave'); await says(mum, 'See you soon! Your birthday cards stay in this browser. Everything else is saved with your login.');
+      assert.equal((await has(mum)).cards, 'Vole');
       // A passkey that can't lock cards leaves them in the browser, also after logging out.
       const { p: plain } = await device();
       await plain.evaluate(() => { PublicKeyCredential.prototype.getClientExtensionResults = () => ({}); });
