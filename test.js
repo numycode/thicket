@@ -8,6 +8,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const SITE = 'http://localhost'; // browsers only allow passkeys on https or localhost
+const NEW = 'http://localhost:81'; // the address the site moves to
 const PORT = 8096; // where this test runs feedback.py, for logging in
 const MOCK = `window.YT = {PlayerState: {ENDED: 0, PLAYING: 1, PAUSED: 2}, Player: function (id, o) {
   let st = -1, v = {}; window.fail = data => { const id = window.last; o.events.onError({data}); return id; }; window.set = s => { st = s; o.events.onStateChange({data: s}); };
@@ -30,7 +31,7 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
 const account = route => new Promise((ok, no) => {
   const q = route.request();
   q.allHeaders().then(({ cookie = '' }) => {
-    const r = http.request({ port: PORT, host: '127.0.0.1', path: new URL(q.url()).pathname, method: 'POST', headers: { 'Content-Type': q.headers()['content-type'], 'Content-Length': q.postDataBuffer().length, Host: 'localhost', Cookie: cookie } }, a => {
+    const r = http.request({ port: PORT, host: '127.0.0.1', path: new URL(q.url()).pathname, method: 'POST', headers: { 'Content-Type': q.headers()['content-type'], 'Content-Length': q.postDataBuffer().length, Host: new URL(q.url()).host, Cookie: cookie } }, a => {
       const body = []; a.on('data', b => body.push(b)).on('end', () => route.fulfill({ status: a.statusCode, headers: a.headers['set-cookie'] ? { 'set-cookie': a.headers['set-cookie'][0] } : {}, body: Buffer.concat(body) }).then(ok, no));
     });
     r.on('error', () => route.abort().then(ok, no)); r.end(q.postDataBuffer());
@@ -39,7 +40,8 @@ const account = route => new Promise((ok, no) => {
 
 (async () => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'thicket-'));
-  const service = spawn('python3', [path.join(__dirname, 'feedback.py'), path.join(folder, 'feedback.jsonl'), PORT], { stdio: 'ignore' });
+  for (const f of ['feedback.py', 'accounts.py']) fs.copyFileSync(path.join(__dirname, f), path.join(folder, f)); // moved.json goes next to them
+  const service = spawn('python3', ['-B', path.join(folder, 'feedback.py'), path.join(folder, 'feedback.jsonl'), PORT], { stdio: 'ignore' });
   let browser;
   try {
     browser = await chromium.launch();
@@ -54,8 +56,9 @@ const account = route => new Promise((ok, no) => {
       if (url.pathname === '/iframe_api') return route.fulfill({ body: MOCK, contentType: 'text/javascript' });
       if (url.pathname === '/posthog.txt') return route.fulfill({ body: 'phc_test\n' });
       if (url.pathname === '/account') return account(route);
+      if (url.pathname === '/moved.json') return fs.existsSync(path.join(folder, 'moved.json')) ? route.fulfill({ path: path.join(folder, 'moved.json') }) : route.fulfill({ status: 404 });
       if (url.host === 'us-assets.i.posthog.com') return route.fulfill({ body: POSTHOG, contentType: 'text/javascript' });
-      if (url.origin === SITE) return route.fulfill({ path: path.join(__dirname, url.pathname) });
+      if (url.origin === SITE || url.origin === NEW) return route.fulfill({ path: path.join(__dirname, url.pathname === '/' ? 'index.html' : url.pathname) });
       return route.abort();
     };
     await page.route('**/*', serve);
@@ -597,6 +600,40 @@ const account = route => new Promise((ok, no) => {
       await plain.click('#leave'); await says(plain, 'See you soon! Your birthday cards stay in this browser. Everything else is saved with your login.');
       assert.equal((await has(plain)).cards, 'Mole');
       for (const p of [mum, ipad, plain]) await p.context().close();
+    }
+
+    // Moving to a new address, with and without a login.
+    {
+      const move = go => fs.writeFileSync(path.join(folder, 'moved.json'), JSON.stringify({ origins: [NEW], old: SITE, go }));
+      const all = p => p.evaluate("waiting.then(() => ({ name: me?.name, favs: Object.keys(favs), acorns: tally['Acorn catcher'], cards: bdays.map(b => b.name).join(), vol: load('vol', null) }))");
+      const play = p => p.evaluate(() => { favs = { Bluey: true }; keep('favs', favs, 'fav Bluey'); tick('Acorn catcher'); stampCard(cardKey({ name: 'Zoë #1', m: 3, d: 4 }), 1); save('vol', 33); });
+      const arrives = async p => { await p.goto(`${SITE}/index.html`); await p.waitForURL(u => u.href === `${NEW}/`); await p.waitForFunction("eps.length && performance.getEntriesByType('navigation')[0].type === 'reload'"); };
+      const mine = { name: undefined, favs: ['Bluey'], acorns: 1, cards: 'Zoë #1', vol: 33 };
+      const { p: guest } = await device(), { p: member } = await device();
+      await play(guest); await play(member);
+      await member.fill('#lname', 'Mover'); await member.click('#lform .green'); await says(member, "You're in!"); await member.evaluate('sync()');
+      move(false); await guest.reload(); await guest.waitForFunction('eps.length'); await guest.evaluate('moving');
+      assert.equal(new URL(guest.url()).origin, SITE, 'nobody is sent on before "go"');
+      move(true);
+      await member.route(`${NEW}/**`, route => route.abort()); await member.reload(); await member.waitForFunction('eps.length'); await member.evaluate('moving');
+      assert.deepEqual([new URL(member.url()).origin, (await all(member)).name], [SITE, 'Mover'], 'nobody is sent to an address they cannot open');
+      await member.unroute(`${NEW}/**`);
+      await arrives(guest);
+      assert.deepEqual(await all(guest), mine, 'what a browser kept comes along');
+      assert.equal(await guest.evaluate("sent.filter(e => e.event === 'visit').length"), 1);
+      await guest.evaluate("favs.Kipper = true, keep('favs', favs, 'fav Kipper')");
+      await guest.goto(`${SITE}/index.html`); await guest.waitForURL(u => u.href === `${NEW}/`); await guest.waitForFunction('eps.length');
+      assert.deepEqual((await all(guest)).favs, ['Bluey', 'Kipper'], 'an old bookmark undoes nothing');
+      await arrives(member);
+      assert.equal(await member.textContent('#lsay'), 'Thicket has a new address! Log in once more, and everything comes back.');
+      assert.deepEqual(await all(member), { ...mine, favs: [], acorns: undefined, cards: '' }, 'a login keeps its things on the server');
+      await member.click('#lin'); await says(member, "You're in!"); await member.evaluate('sync()');
+      assert.deepEqual(await all(member), { ...mine, name: 'Mover' }, 'the old passkey opens the login and its cards');
+      const { p: fresh } = await device();
+      await fresh.goto(`${NEW}/index.html#${encodeURIComponent('[["thicket-vol","1"]]')}`, { referer: 'https://evil.example/' }); await fresh.waitForFunction('eps.length'); await fresh.evaluate('moving');
+      assert.deepEqual([(await all(fresh)).vol, fresh.url()], [null, `${NEW}/index.html`], 'only the old address may bring things, and nothing stays in the address');
+      fs.rmSync(path.join(folder, 'moved.json'));
+      for (const p of [guest, member, fresh]) await p.context().close();
     }
 
     // A page left open follows the months. 29 February birthdays move to the 28th.

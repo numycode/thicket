@@ -5,5 +5,7 @@ videos/
 node_modules/
 # the PostHog project token, only on the server
 posthog.txt
+# the old and new address, only on the server
+moved.json
 # made by Python when a test runs
 __pycache__/

@@ -18,6 +18,14 @@ class Box(BaseHTTPRequestHandler):
 
     turn = Lock()    # one change to the logins or the notes at a time; reading what was sent isn't, so a slow sender holds up nobody
 
+    def do_GET(self):  # browsers ask the old address which new one may use its passkeys, and want this type
+        body = accounts.MOVED.read_bytes() if accounts.MOVED.exists() else b''
+        self.send_response(200 if body else 404)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_POST(self):
         self.cookie, body = None, b''
         # Other websites can't send JSON here without the browser asking first, and that question gets refused.
