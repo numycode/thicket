@@ -272,7 +272,7 @@ Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by 
 - Wrapped's query ran on real events through PostHog's own tools (26 December 2026), but `wrapped.py` itself was only tried with a pretend PostHog, not with a real key or on the server. The flag was only tried with a stand-in script.
 - The whole finder page on the live server was never watched end to end by whoever wrote it. The full check has been used for real and worked.
 - Post-quantum passkeys worked in Chromium's pretend device during the audit, but were never tried with 1Password or Dashlane.
-- Passkeys were tested with Chromium's pretend device, not on a real iPhone, iPad, Mac or Windows computer, and `/account` was never tried through Tailscale.
+- Passkeys have been used on the live site with Apple devices, through Tailscale, but never on a Windows computer.
 - Real phones: layouts were checked in emulated screens, plus tester screenshots.
 - Episodes that use `file` (your own MP4s) work in the code but no real disc rip has been tried.
 - The quiz questions were never compared with the videos themselves.
