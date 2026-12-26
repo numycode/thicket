@@ -111,6 +111,24 @@ with tempfile.TemporaryDirectory() as d:
         assert send({'do': 'leave', 'data': {'stickers': 5}}, full)[0] == 200 and not save_(full), 'logging out works even when the last change is refused'
         assert save('__Host-thicket=nonsense', {})[1] == {} == save('', {})[1]
 
+        # The owner's inbox. Being called Robin isn't enough: only the server's own list counts.
+        inbox = lambda who, **more: send({'do': 'notes', **more}, who)
+        box = Path(d, 'feedback.jsonl')
+        assert inbox('')[:2] == inbox(phone)[:2] == (200, {}), 'logged out'
+        assert inbox(laptop)[0] == inbox(laptop, note='x', done=True)[0] == 403
+        with sqlite3.connect(Path(d, 'accounts.db')) as c:  # how the owner gets in, from CLAUDE.md
+            assert c.execute("INSERT OR IGNORE INTO readers SELECT id FROM users WHERE name = 'robin'").rowcount == 1
+        c.close()
+        assert inbox(laptop)[1] == {'notes': []}, 'no notes yet'
+        old, new = '{"at": "2026-12-25 13:23", "text": "Más\u2028Bluey 🦔"}', '{"at": "2026-12-25 16:54", "text": "<b>hi</b>", "name": "Wren"}'
+        box.write_text(f'{old}\n{new}\n', 'utf-8')
+        assert inbox(laptop)[1]['notes'] == [[old, False], [new, False]]
+        assert inbox(laptop, note=old, done=True)[1]['notes'] == inbox(laptop, note=old, done=True)[1]['notes'] == inbox(laptop)[1]['notes'] == [[old, True], [new, False]]
+        assert inbox(laptop, note=old, done=False)[1]['notes'] == [[old, False], [new, False]]
+        assert inbox(laptop, note=5, done=True)[0] == inbox(laptop, note=old)[0] == 400
+        assert inbox(send(wren.use('login'))[2].split(';')[0])[0] == 403, 'someone else'
+        assert box.read_text('utf-8') == f'{old}\n{new}\n', 'the notes themselves never change'
+
         assert send({'do': 'dance'})[0] == send('[1]')[0] == send('no')[0] == send({'do': 'ask', 'name': 5})[0] == 400
         assert send({'do': 'ask'}, kind='text/plain')[0] == 415, 'another website could send this'
         db = Path(d, 'accounts.db')
@@ -120,6 +138,8 @@ with tempfile.TemporaryDirectory() as d:
             c.execute('PRAGMA foreign_keys = ON'); c.execute("DELETE FROM users WHERE name = 'robin'")
         c.close()
         assert save(laptop, {})[1] == {} and send(robin.use('login'))[0] == 404
+        again = send(Passkey().use('join', 'Robin'))[2].split(';')[0]
+        assert inbox(again)[0] == 403, 'a new login with the same name'
     finally:
         server.terminate()
 print('all good')

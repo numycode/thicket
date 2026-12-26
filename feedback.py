@@ -44,6 +44,10 @@ class Box(BaseHTTPRequestHandler):
             cookie = re.search(r'(?:^|; *)__Host-thicket=([\w-]+)', self.headers['Cookie'] or '')
             with self.turn:
                 reply, self.cookie = accounts.answer(Path(self.server.path).with_name('accounts.db'), self.server.asked, ask, self.headers['Host'], cookie[1] if cookie else '')
+                if 'done' in reply:  # someone who may read the notes, for inbox.html
+                    done, file = set(reply['done']), Path(self.server.path)
+                    lines = file.read_text('utf-8', 'replace').split('\n') if file.exists() else []
+                    reply = {'notes': [[line, accounts.scramble(line) in done] for line in lines if line]}
             return 200, json.dumps(reply).encode()
         except accounts.No as no:
             return no.args[0], b''

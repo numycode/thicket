@@ -1,6 +1,6 @@
 // Browser test with a stand-in for YouTube, so it can't trigger the rate limit. How to run it: NOTES.md, "Testing without YouTube".
 const assert = require('node:assert/strict');
-const { spawn } = require('node:child_process');
+const { execFileSync, spawn } = require('node:child_process');
 const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
@@ -323,6 +323,32 @@ const account = route => new Promise((ok, no) => {
     await one.reload();
     await one.waitForFunction('eps.length');
     assert.deepEqual((await theirs(one)).favs, ['Bluey', 'Kipper', 'LeapFrog'], 'a change made offline survives a reload');
+    // The owner's inbox, once the server lists this login. Notes are strangers' words, so markup in them must stay text.
+    const inbox = await one.context().newPage();
+    inbox.on('pageerror', e => errors.push(String(e)));
+    await inbox.route('**/*', serve);
+    const told = text => inbox.waitForFunction(t => $('say').textContent === t, text);
+    fs.writeFileSync(path.join(folder, 'feedback.jsonl'), ['{"at": "2026-12-25 13:23", "text": "More Bluey"}', '{"at": "2026-12-25 16:54", "name": "Wren", "text": "<img src=x onerror=boom()>"}', '{"at": "2026'].join('\n') + '\n');
+    await inbox.goto(`${SITE}/inbox.html`);
+    await told("This login can't read the notes.");
+    execFileSync('python3', ['-c', "import sqlite3, sys; c = sqlite3.connect(sys.argv[1]); c.execute('INSERT INTO readers SELECT id FROM users'); c.commit()", path.join(folder, 'accounts.db')]);
+    await inbox.reload();
+    await told('3 to look at');
+    assert.deepEqual(await inbox.locator('li p').allTextContents(), ['{"at": "2026', '<img src=x onerror=boom()>', 'More Bluey'], 'newest first, as plain text, and a damaged line still shows');
+    assert.equal(await inbox.locator('li small').nth(1).textContent(), '2026-12-25 16:54, from Wren');
+    await inbox.click('#open li:last-child button');
+    await told('2 to look at');
+    await inbox.reload();
+    await told('2 to look at');
+    await inbox.click('summary');
+    assert.equal(await inbox.textContent('#done p'), 'More Bluey');
+    await inbox.click('#done button');
+    await told('3 to look at');
+    await inbox.route('**/account', route => route.abort());
+    await inbox.click('#open button >> nth=0');
+    await told("That didn't save. Try again.");
+    assert.equal(await inbox.locator('#open li').count(), 3, 'nothing moves when a change is not saved');
+    await inbox.close();
     const tab = await one.context().newPage(); // the same browser, a second time
     await tab.route('**/*', serve);
     await tab.goto(`${SITE}/index.html`);
