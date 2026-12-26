@@ -13,7 +13,7 @@ const MOCK = `window.YT = {PlayerState: {ENDED: 0, PLAYING: 1, PAUSED: 2}, Playe
   let st = -1, v = {}; window.fail = data => { const id = window.last; o.events.onError({data}); return id; }; window.set = s => { st = s; o.events.onStateChange({data: s}); };
   Object.assign(this, {loadVideoById: x => { v = x; window.last = x.videoId; setTimeout(() => set(1), 10); }, cueVideoById: x => v = x,
     playVideo: () => set(1), pauseVideo: () => set(2), stopVideo: () => st = 5, getPlayerState: () => st, getCurrentTime: () => 100, getDuration: () => 1500,
-    mute() {}, unMute() {}, setVolume() {}, getOption: () => [], setOption() {}, destroy() {}});
+    mute() {}, unMute() {}, setVolume() {}, getOption: () => [], loadModule: m => window.track = m, setOption: (m, k, t) => window.track = t, destroy() {}});
   setTimeout(() => o.events.onReady({}), 10); }}; onYouTubeIframeAPIReady();`;
 // For check.html. Each video answers in its own way: a length in seconds, an error number, or nothing at all.
 const FINDER_MOCK = `window.YT = {Player: function (id, o) {
@@ -103,6 +103,28 @@ const account = route => new Promise((ok, no) => {
       await page.clock.runFor(500);
       assert.deepEqual(await page.evaluate('widths.slice(-2)'), ['calc(100% - 1px)', ''], `YouTube is made to place the picture again after ${cause}`);
     }
+
+    // A video stays in the dark until it really plays, also between the pieces of one show.
+    const dark = () => page.evaluate("$('screen').className.includes('dip')");
+    await page.evaluate("window.quick = yt.loadVideoById; yt.loadVideoById = x => window.last = x.videoId; window.whole = cur.ep; cur.ep = { show: 'Pieces', title: 'Two', parts: [{ id: 'one', seconds: 60 }, { id: 'two', seconds: 60 }] }; show(cur.ep.parts[0], 0)");
+    assert.equal(await dark(), true, 'a video that is still loading is hidden');
+    await page.evaluate('set(1)');
+    assert.equal(await dark(), false, 'and comes on when it plays');
+    await page.evaluate('fadeOut(), set(0)');
+    assert.deepEqual([await page.evaluate('last'), await dark()], ['two', true], 'the next piece loads in the dark');
+    await page.clock.runFor(6100);
+    assert.equal(await dark(), false, "a video that won't start is shown, so its play button can be pressed");
+    await page.evaluate('yt.loadVideoById = quick; cur.ep = whole; show(whole, 0)');
+
+    // YouTube is told to keep subtitles off until someone asks for them, and the choice is remembered.
+    const subs = async () => { await page.clock.runFor(3100); return page.evaluate("[$('cc').getAttribute('aria-pressed'), track, load('cc', null)]"); };
+    assert.deepEqual(await subs(), ['false', {}, null]);
+    await page.click('#cc');
+    assert.deepEqual(await subs(), ['true', { languageCode: 'en' }, true]);
+    await page.evaluate("yt.getOption = () => [{ languageCode: 'fr' }, { languageCode: 'en', name: 'by a person' }]; subbed = null; subtitles()");
+    assert.equal((await subs())[1].name, 'by a person', 'subtitles written by a person come first');
+    await page.click('#cc');
+    assert.deepEqual(await subs(), ['false', {}, false]);
 
     // A thumb is sent and remembered, the other one replaces it, and pressing it again takes it back.
     const pressed = () => page.evaluate("[...document.querySelectorAll('[data-vote]')].map(b => b.getAttribute('aria-pressed')).join()");
