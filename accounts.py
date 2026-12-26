@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user TEXT NOT NULL 
 CREATE TABLE IF NOT EXISTS counted (token TEXT PRIMARY KEY REFERENCES sessions ON DELETE CASCADE, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS readers (user TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS done (note TEXT PRIMARY KEY);
-"""  # counted: how much each logged-in browser has added to the counts so far
+CREATE TABLE IF NOT EXISTS wrapped (user TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE, data TEXT NOT NULL);
+"""  # counted: how much each logged-in browser has added to the counts so far. wrapped: only wrapped.py fills it
 
 
 class No(Exception):
@@ -218,4 +219,5 @@ def answer(path, asked, ask, host, token):
         if do == 'leave':
             db.execute('DELETE FROM sessions WHERE token = ?', [scramble(token)])
             return {}, ''
-        return {'id': user, 'name': name, 'data': data, 'counted': counted}, fresh
+        wrapped = db.execute('SELECT data FROM wrapped WHERE user = ?', [user]).fetchone()
+        return {'id': user, 'name': name, 'data': data, 'counted': counted, 'wrapped': wrapped and json.loads(wrapped[0])}, fresh

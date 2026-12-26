@@ -24,6 +24,7 @@ Read `NOTES.md` before changing the player, schedule, finder or show list. It ha
 | `index.html` | The whole site: CSS, JavaScript and SVG art inline. No build step, no framework, no dependencies. |
 | `feedback.py` | Small service on the server that saves notes from the feedback box. `thicket-feedback.service` starts it, `test_feedback.py` checks it. |
 | `accounts.py` | Logins: passkeys, and what each login keeps. `feedback.py` runs it, `test_accounts.py` checks it. |
+| `wrapped.py` | Works out everyone's Thicket Wrapped from PostHog, once a year. `test_wrapped.py` checks it. |
 | `inbox.html` | The owner's page for reading those notes and marking them done |
 | `episodes.json` | Every episode on the channel, one per line |
 | `breaks.json` | Commercials (`"kind": "ad"`) and Sprout clips (`"kind": "sprout"`) |
@@ -230,7 +231,7 @@ All of it is in `localStorage` under keys starting with `thicket-`. They belong 
 
 ## Before you finish a change
 
-1. Run the data check above, and `node test.js` (setup is in `NOTES.md`). After changing `accounts.py` or `feedback.py`, also run `python3 test_accounts.py` and `python3 test_feedback.py`.
+1. Run the data check above, and `node test.js` (setup is in `NOTES.md`). After changing `accounts.py` or `feedback.py`, also run `python3 test_accounts.py`, `python3 test_feedback.py` and `python3 test_wrapped.py`.
 2. Load the page and check the console for errors.
 3. Turn the TV on, pause, play, and pick a show from the list.
 4. Check widths of 320, 390, 760, 1100 and 1440: nothing overflows and no labels overlap.
@@ -344,12 +345,34 @@ These four also have `device` (`computer`, `tablet` or `phone`).
 - Each browser keeps a random number in `localStorage`, under a key starting with `ph_`, so PostHog knows when it comes back. The owner asked for this. There are no cookies: they wouldn't last longer in Safari, and they'd be sent to the server with every request. PostHog only falls back to a cookie if `localStorage` is blocked or full. Safari deletes the number after 7 days without a tap or click on Thicket, unless Thicket was added to the Home Screen. After that, or in a private window, the browser counts as a new one.
 - **Name a browser** that isn't logged in: open it under People in PostHog and add a property called `name`. This needs `person_profiles: 'always'`. Names stay in PostHog; never put them in this repo or in the page.
 - Only the end of a login calls `reset()`, so the next person isn't counted as the last one. Don't call it anywhere else: it gives the browser a new number. To count visits in PostHog, count `visit` events. To count how many visits had some other event, count `$session_id`, not `distinct_id`; reloads within half an hour share one.
-- **Scouts:** PostHog agents that read these events and file reports in its inbox. Their instructions and schedules live in PostHog, not here. Broken videos checks each day, but only runs after a new `problem` or if visits stop leading to any `watch`. Show ratings writes a digest of watch time and votes every Sunday. If an event here is renamed or changes meaning, update both scouts.
+- **Scouts:** PostHog agents that read these events and file reports in its inbox. Their instructions and schedules live in PostHog, not here. Broken videos checks each day, but only runs after a new `problem` or if visits stop leading to any `watch`. Show ratings writes a digest of watch time and votes every Sunday. If an event here is renamed or changes meaning, update both scouts, and `wrapped.py` for `watch`.
 - PostHog is sent the site's address, but only the private network can open it. Don't turn the referrer off for the whole page to hide it: YouTube refuses to play embeds without it (error 153).
 - Recordings show the page but not the video, because YouTube's player is a separate page inside it.
 - PostHog's servers still see the address a request comes from. `$ip` is filled with zeros so it isn't saved with the event.
 - YouTube error 150 can mean blocked or rate limited (see "Testing videos"), so one report doesn't prove a video is bad.
 - Ad blockers often block PostHog, so the numbers can be low.
+
+## Wrapped
+
+A present under the TV with someone's year: minutes, number one show, top five, time of day, biggest day and most repeated episode. The first one is for December 2027. It is hidden until then.
+
+It shows only when both of these are true, so it stays hidden if PostHog is blocked or doesn't answer:
+
+- the login has a year in the `wrapped` table of `accounts.db`, which only `wrapped.py` fills. `accounts.py` sends each login only its own.
+- PostHog's feature flag `wrapped` is on for that login. The owner's login has it for previews.
+
+**Try it, or release it,** on the server after pulling:
+
+1. `sudo systemctl restart thicket-feedback`, if it hasn't been restarted since Wrapped was merged.
+2. In PostHog, make a personal API key (Settings, Personal API keys) with only "Query Read", for only the Thicket project. Never save it on the server or here.
+3. `cd /srv/thicket && sudo python3 wrapped.py 2027`, and paste the key when it asks. It prints how many minutes each login watched. Running it again replaces everyone's numbers.
+4. Reload Thicket to see your own. To release it, set the flag to 100% of everyone.
+5. Delete the key.
+
+- **Run it in December 2027.** PostHog keeps events for one year on the free plan, so January's go first.
+- **Take it down:** turn the flag off.
+- Only watching while logged in counts, plus what a browser watched before its first login. What each tag says is in `unwrap()`.
+- `hours` are in the PostHog project's time zone.
 
 ## Hosting
 
