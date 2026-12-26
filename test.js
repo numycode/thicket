@@ -128,6 +128,16 @@ const account = route => new Promise((ok, no) => {
     await page.clock.runFor(5000);
     await page.evaluate("turnOff('')");
     assert.equal(await page.evaluate('sent.at(-1).event'), 'watch', 'turning the TV off sends what was watched');
+    // Each press of the sleep timer picks the next time, and the last one stops it. When it runs out, the TV goes off.
+    await page.evaluate('live()');
+    const naps = [];
+    for (let i = 0; i < 8; i++) { await page.click('#nap'); naps.push(await page.textContent('#nap span')); }
+    assert.deepEqual(naps, ['5 min', '10 min', '15 min', '30 min', '45 min', '60 min', '90 min', 'Sleep']);
+    await page.click('#nap');
+    await page.clock.fastForward(4 * 60e3);
+    assert.deepEqual(await page.evaluate("[mode !== 'off', $('nap').textContent]"), [true, '1 min'], 'the TV stays on until the time is up');
+    await page.clock.fastForward(65e3);
+    assert.deepEqual(await page.evaluate("[mode, $('nap').textContent]"), ['off', 'Sleep'], 'the sleep timer turns the TV off');
     // A video that refuses to play is reported, and the TV moves on.
     await page.evaluate(() => { air(eps[0], 0, { show: eps[0].show }); roll(); });
     await page.clock.runFor(500);

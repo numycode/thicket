@@ -192,6 +192,7 @@ Keep these behaviours. Each one was asked for or fixes a real bug:
 - Big TV keeps its buttons and wooden frame on screen at all times. Never hide them, not even when nobody touches anything.
 - Nothing is drawn on top of a playing video. Bumpers and games appear between videos.
 - The show named before a station break is the one that plays after it.
+- Each press of the Sleep button picks the next time in `NAPS` (5, 10, 15, 30, 45, 60 and 90 minutes), then off. When the time is up, the TV turns off.
 - The thumbs vote for the show, show only while an episode is on or paused, and pressing the same one again takes the vote back.
 
 ## Look and feel
