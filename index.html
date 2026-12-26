@@ -1120,7 +1120,7 @@ function back() {
   otherTab(); // a sleeping page can miss it
   const gone = away ? Date.now() - away : 0; away = 0; paint();
   if (gone > 30 * 60e3) { arrive(); sync(); }
-  if (gone < 60e3 || !cur || mode === 'off' || demo || pausedByHand) return;
+  if (gone < 60e3 || !cur || mode === 'off' || demo || pausedByHand || $('wrapped').open) return;
   if (onFile() ? !$('file').paused : mode === 'show' && yt?.getPlayerState?.() === 1) return; // it carried on by itself, as computers do
   if (!cur.show) return live();
   if (mode === 'show') { held = mode; mode = 'break'; } // picked by hand: carry on with it
@@ -1366,10 +1366,10 @@ $('all').addEventListener('click', e => {
 
 /* ---- Thicket Wrapped: someone's year, worked out by wrapped.py on the server. Only shown while PostHog's "wrapped" flag is on for them ---- */
 const wraps = {}; // by login
-let released = false, tags = [], tagAt = 0, carryOn;
-counter.then(c => c?.onFeatureFlags(on => { released = on.includes('wrapped'); present(); })); // no answer, or no PostHog: it stays hidden
+let released, tags = [], tagAt = 0, carryOn;
+counter.then(c => c?.onFeatureFlags((on, _, more) => { if (more?.errorsLoading) return; released = on.includes('wrapped') && c.get_distinct_id(); present(); })); // the login it is on for. No answer, or no PostHog: it stays hidden
 function present() {
-  const w = released && wraps[me?.id]; $('wrapbar').hidden = !w;
+  const w = me && released === me.id && wraps[me.id]; $('wrapbar').hidden = !w;
   if (w) $('wrapsay').textContent = `Your ${w.year} Thicket Wrapped is here!`; else $('wrapped').close();
 }
 const KINDS = {'wake-up': 'Early bird', sunny: 'Porch sitter', 'make-and-build': 'Busy beaver', explorers: 'Trail scout', 'big-kid': 'Treehouse captain', 'good-night': 'Lantern keeper', overnight: 'Night owl'};
@@ -1385,7 +1385,7 @@ function unwrap({year, minutes, days, shows, top, hours, best, streak, again}) {
     tag('Your time of day', icon(b.icon), h(KINDS[b.id]), p('You watched the most during'), p(`<b>${b.name}</b>`), p(`${hour(b.from)} to ${hour(b.to)}`)),
     tag('Your biggest day', icon('sun'), h(`${MONTHS[day.getMonth()]} ${day.getDate()}`), p(mins(best[1])), streak > 1 && p(`Your longest run was ${streak} days in a row.`)),
     again[2] > 1 && tag('One more time!', pic(again[0]), h(esc(again[1])), p(esc(again[0])), p(`You came back to it on ${again[2]} different days.`)),
-    tag(`Your ${year} in the Thicket`, pal, h(esc(me.name)), `<dl>${row('Watched', mins(minutes))}${row('Number one', esc(top[0][0]))}${row('Kind of viewer', KINDS[b.id])}</dl>`, p('Take a picture of this one to show your friends!'))].filter(Boolean);
+    tag(`Your ${year} in the Thicket`, pal, `<h2 translate="no">${esc(me.name)}</h2>`, `<dl>${row('Watched', mins(minutes))}${row('Number one', esc(top[0][0]))}${row('Kind of viewer', KINDS[b.id])}</dl>`, p('Take a picture of this one to show your friends!'))].filter(Boolean);
 }
 const PAPER = [['#c4261d', '#ad1d15'], ['#2f8fd0', '#2379b3'], ['#d8427a', '#bd3166'], ['#4da33a', '#3f8a2e'], ['#6a4bb0', '#583c98'], ['#e0702c', '#c65c1d'], ['#2f9e8f', '#248577']];
 function turnTag(n) {
@@ -1762,9 +1762,9 @@ function swap(o, k, get, set) {
 }
 const swapAttr = (e, a) => swap(e, a, () => e.getAttribute(a), v => e.setAttribute(a, v));
 function swapAll(root) {
-  if (root.nodeType === 3) { if (!root.parentElement?.closest('script,style,.lang,#cards b')) swap(root, 't', () => root.data, v => root.data = v); return; }
+  if (root.nodeType === 3) { if (!root.parentElement?.closest('script,style,.lang,[translate=no],#cards b')) swap(root, 't', () => root.data, v => root.data = v); return; }
   if (root.nodeType !== 1) return;
-  const w = document.createTreeWalker(root, 4, n => n.parentElement.closest('script,style,.lang,#cards b') ? 2 : 1), l = []; while (w.nextNode()) l.push(w.currentNode);
+  const w = document.createTreeWalker(root, 4, n => n.parentElement.closest('script,style,.lang,[translate=no],#cards b') ? 2 : 1), l = []; while (w.nextNode()) l.push(w.currentNode);
   l.forEach(swapAll);
   [root, ...root.querySelectorAll('[aria-label],[title]')].forEach(e => { swapAttr(e, 'aria-label'); swapAttr(e, 'title'); });
 }

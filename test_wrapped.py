@@ -1,5 +1,5 @@
 """Checks Thicket Wrapped's numbers with a pretend PostHog. Run: python3 test_wrapped.py"""
-import json, sqlite3, tempfile
+import io, json, sqlite3, tempfile, urllib.request
 from pathlib import Path
 
 import accounts, wrapped
@@ -11,6 +11,14 @@ assert (w['minutes'], w['days'], w['shows'], w['streak']) == (61, 3, 2, 2), w  #
 assert w['top'] == [['Bluey', 36], ['Kipper', 25]] and w['best'] == ['2027-02-28', 46] and w['again'] == ['Bluey', 'Camping', 3], w
 assert w['hours'][20] == 1800 and len(w['hours']) == 24
 assert wrapped.wrap(2027, []) is wrapped.wrap(2027, rows[4:]) is None, 'nothing to show'
+
+urllib.request.urlopen = lambda q, timeout: io.BytesIO(json.dumps({'results': [rows[0]] * size}).encode())
+size = 2
+assert wrapped.watched('key', 'r', 2027) == [rows[0]] * 2
+size = 50000
+try: wrapped.watched('key', 'r', 2027)
+except SystemExit: pass
+else: assert False, 'a list that was cut short is refused'
 
 with tempfile.TemporaryDirectory() as d:
     path = Path(d, 'accounts.db')

@@ -239,6 +239,7 @@ The page is written in English, and `speak()` swaps the text. Episodes don't cha
 - **New fixed text:** add it to `ES`.
 - **New text with a name or number in it:** add a pattern to `SAY_ES`.
 - Show and episode titles stay in English.
+- Put `translate="no"` on a name someone chose when it stands alone, or a login called May becomes "mayo".
 - Spanish captions use a YouTube option that isn't documented (`setOption('captions', 'track', ...)`). If it breaks, captions fall back to English.
 
 ## Saved data

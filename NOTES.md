@@ -59,7 +59,7 @@ Background for anyone working on the code: how it got here, why things are the w
 | The language button is a menu tile | A toggle switch was tried first and looked AI-made. |
 | Wrapped is worked out by a command, not when someone opens it | The key that can read everyone's events never stays on the server, a slow or blocked PostHog can't break it, and the numbers survive PostHog deleting old events. |
 | Wrapped needs a login | A login is the only thing that proves whose numbers they are. Safari also forgets a browser that isn't logged in after a week. |
-| Wrapped waits behind a PostHog feature flag | The owner asked for a flag (26 December 2026), so it can be merged a year early and tried by one login first. |
+| Wrapped waits behind a PostHog feature flag | The owner asked for a flag (26 December 2026), so it can be merged a year early and tried by one login first. PostHog hands over the previous flags again when it can't get new ones, so the page skips those and remembers which login an answer was for. |
 | Wrapped has no page about everyone together | With a few viewers, a total would give away what the others watched. |
 | The quiz comes after a show, not during it | A viewer asked for either (26 December 2026). Nothing may be drawn on a playing video, and stopping the show for questions would feel less like TV. |
 | Quizzes start with 48 episodes | Every question has to match its episode, and nobody can watch 757 of them. Only episodes with a full written summary were used. |

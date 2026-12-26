@@ -22,7 +22,10 @@ def watched(key, login, year):
     ask = {'query': {'kind': 'HogQLQuery', 'query': QUERY, 'values': {'login': login, 'start': f'{year}-01-01', 'end': f'{year + 1}-01-01'}}}
     q = urllib.request.Request(API, json.dumps(ask).encode(), {'Authorization': f'Bearer {key}', 'Content-Type': 'application/json'})
     with urllib.request.urlopen(q, timeout=60) as r:
-        return json.load(r)['results']
+        rows = json.load(r)['results']
+    if len(rows) >= 50000:
+        sys.exit('PostHog cut the list short, so the numbers would be too low. Nothing was changed.')
+    return rows
 
 
 def wrap(year, rows):
