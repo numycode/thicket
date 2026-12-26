@@ -8,12 +8,15 @@ SESSIONS = 20        # browsers one login stays logged in on; the oldest goes fi
 ASKED = 50_000       # shortcut: passkey questions remembered at once; more than this in 10 minutes pushes out people who are logging in
 MOST = 1000          # shortcut: no new logins after this many, so nobody can fill the disk; raise it if Thicket ever has that many viewers
 
+# readers may open inbox.html, and only a command on the server adds one. done holds a scrambled copy of each note marked done.
 # How someone logs in is kept apart from who they are, so a password could be one more table (see NOTES.md).
 TABLES = """
 CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, data TEXT NOT NULL DEFAULT '{}');
 CREATE TABLE IF NOT EXISTS passkeys (id TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users ON DELETE CASCADE, site TEXT NOT NULL, key BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users ON DELETE CASCADE, until REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS counted (token TEXT PRIMARY KEY REFERENCES sessions ON DELETE CASCADE, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS readers (user TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS done (note TEXT PRIMARY KEY);
 """  # counted: how much each logged-in browser has added to the counts so far
 
 
@@ -184,12 +187,19 @@ def answer(path, asked, ask, host, token):
             db.execute('DELETE FROM sessions WHERE until < ? OR token = ?', [time.time(), scramble(token)])
             db.execute('INSERT INTO sessions VALUES (?, ?, ?)', [scramble(fresh), user, time.time() + YEAR])
             db.execute('DELETE FROM sessions WHERE user = ? AND token NOT IN (SELECT token FROM sessions WHERE user = ? ORDER BY until DESC LIMIT ?)', [user, user, SESSIONS])
-        elif do in ('save', 'leave'):
+        elif do in ('save', 'leave', 'notes'):
             user = owner(db, token)
             if not user:
                 return {}, None
         else:
             raise No(400)
+
+        if do == 'notes':  # feedback.py adds the notes themselves
+            if not db.execute('SELECT 1 FROM readers WHERE user = ?', [user]).fetchone():
+                raise No(403)
+            if 'note' in ask:
+                db.execute('INSERT OR IGNORE INTO done VALUES (?)' if ask['done'] else 'DELETE FROM done WHERE note = ?', [scramble(ask['note'])])
+            return {'done': [note for note, in db.execute('SELECT note FROM done')]}, None
 
         name, data = db.execute('SELECT name, data FROM users WHERE id = ?', [user]).fetchone()
         data, here = json.loads(data), scramble(fresh or token)

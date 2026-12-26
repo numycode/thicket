@@ -4,7 +4,7 @@ Background for anyone working on the code: how it got here, why things are the w
 
 ## Where things stand (25 December 2026)
 
-- 736 episodes, 48 shows, about 309 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
+- 754 episodes, 50 shows, about 315 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
 - `breaks.json` has about 100 commercials and 10 Sprout clips.
 - The finder's full check, run with a real API key, found no dead videos. It found 12 wrong lengths, which are fixed.
 - The site runs on an always-on server on a private network, and the owner confirmed it works. Before that it ran on a local web server on a Mac.
@@ -50,6 +50,8 @@ Background for anyone working on the code: how it got here, why things are the w
 | Pressing a heart moves the show to the front straight away | It shows what the heart is for. The second click of a double click is ignored, because another card may be there by then. |
 | `cryptography` comes from `pip`, not `apt` | Debian 13 has version 43 and Ubuntu 26.04 has 46. Checking post-quantum passkeys needs 48. |
 | Our own passkeys, not Clerk | Clerk's live version needs a domain the owner controls, and the site is on a private Tailscale address. |
+| The notes have their own page, `inbox.html` | The owner was reading raw JSON on the server and wanted to mark notes done. A separate page keeps the notes out of the main page, where PostHog records. |
+| Done marks are kept apart from the notes | `feedback.jsonl` never has to be rewritten, so marking can't damage it. Two identical notes from the same minute share a mark. |
 | Logins live in `feedback.py`'s service | One service to run on the server instead of two. |
 | The login button is first in the strip of shows | The menu has no room for a seventh tile on phones. |
 | The login looks like membership cards on a wooden board | The owner asked for what it would have looked like in 2007. Kids' sites then had member cards with your character's picture, your name and things you collected. |
@@ -114,6 +116,8 @@ Later reviews found ways to lose or misplace progress, all fixed and in `test.js
 CodeQL reports `save()` as storing birthdays in plain text. That is known and was dismissed, but editing that line makes it report it again.
 
 Left as they are, on purpose: anyone on the private network can use up all 1,000 logins in seconds, a login lasts a year, and a lost passkey can't be recovered.
+
+The inbox uses the same login, so two risks accepted then now cover the notes too. PostHog's and YouTube's scripts run on the main page and could ask for the notes while the owner is logged in, and the other apps on that hostname get the login cookie.
 
 **Post-quantum,** as of December 2026:
 
@@ -185,13 +189,16 @@ A passkey is a signature, so nobody can collect one today and break it later. Th
 - **Doc McStuffins** has seven DVDs, a clean source for full episodes.
 - **Bear in the Big Blue House** has over a dozen DVDs, mostly three episodes each.
 - **Bob the Builder** has official videos, but only of the 2015 remake, so it was left out. The classic series is only on fan channels.
-- **Small lists:** Bear in the Big Blue House 2, LeapFrog 4, The Muppets 6. Official sources had no more full episodes when last checked.
+- **Small lists:** Bear in the Big Blue House 2, LeapFrog 4, The Muppets 7. Official sources had no more full episodes when last checked.
 - **Arthur** has its own official channel (`@arthur`) with over 100 full episodes, but they are blocked in the US. PBS KIDS allows embedding on only some of its Arthur episodes.
 - **Liberty's Kids:** WildBrain's `@libertyskids` has all 40 episodes, each uploaded many times. The January 2016 set is used: all 40, one length, no words added to the picture.
 - **WordWorld:** 8 full episodes from PBS KIDS and 2 more from its own free channel, `@wordworld`. PBS KIDS' single stories are blocked in the US. A second channel titled "WordWorld" with 36 episodes looks like a paid store listing, like the "Martha Speaks" one, where the one episode opened says "This video requires payment to watch".
 - **pbskids.org** can't be used: PBS retired its stations' PBS KIDS player in January 2024 and tells them to link to the site instead.
 - **Phineas and Ferb:** Disney Channel Animation has all 26 season 1 episodes, Star Wars and Mission Marvel free. Its long season 1 and summer compilations repeat those. Seasons 2 to 4 are on a channel named "Phineas and Ferb", but the one checked says "This video requires payment to watch", even though YouTube's API calls it embeddable. The newer season 5 uploads have a Disney+ ad in the corner, so the Halloween one (`dI_15M9ZCYE`) was left out.
 - **Wonder Pets** (2006) has no free official episodes in the US. The three checked on the US channel, one per season, need payment, even though YouTube's API calls them embeddable, and two other channels only play in Canada. Apple TV's channel has only trailers and a singalong for the reboot, In the City. Checked December 2026.
+- **Bill Nye the Science Guy** has no free full episodes in the US (checked December 2026). JustWatch lists it only to buy. YouTube's own listing (14 episodes) plays only in Canada, Netflix's channel has one clip, and the channels with full episodes, such as Seriously Scientific and Bill Nye The Science Guy HD, are fan uploads. Bill Nye's own channel (`@therealbillnye`) has 26 pieces of about two minutes from 2009, which are what the site uses. Each starts and ends with the show's title, so an episode here repeats it. They air in Make and Build, which is three hours long, so they come up more often than in Treehouse Club. Disney sold every episode on its own disc.
+- **Lilo & Stitch: The Series:** 10 full episodes from Disney Kids and 2 from Disney Channel Animation. Disney Kids' two 90 minute marathons repeat 8 of them. All but Richter have a Disney+ ad in the corner; they were added anyway because someone asked for the show and there is no cleaner source. Disney Kids adds one every few weeks, so look again now and then. Spooky is for Halloween and Topper for Christmas.
+- **Rocky Mountain Holiday** (1983) is on YouTube only as fan uploads, including one from a channel named "John Denver" (`@channelusa66`). The estate's channel is `@johndenver`, and it has two songs from the special.
 - **Two LeapFrog videos** (`_TynRmHMhCA`, `WD5TVriftSc`) belong to YouTube Movies. `WD5TVriftSc` failed with error 5 on a real iPhone in December 2026, and both fail in some test browsers, although YouTube's API calls them embeddable in the US. The TV skips an episode when that happens.
 
 ## Where the commercials came from
@@ -225,7 +232,7 @@ npm install --no-save playwright && npx playwright install chromium   # first ti
 node test.js
 ```
 
-It turns the TV on, pauses and plays, presses Live, walks two weeks of schedule to see that every show comes up, checks that favorites reorder the show lists but not the schedule, checks for sideways overflow at the five screen widths, moves the clock into other months, checks what PostHog would be given and what is hidden from it, logs in on two browsers with Chromium's pretend passkey device and the real `accounts.py`, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
+It turns the TV on, pauses and plays, presses Live, walks two weeks of schedule to see that every show comes up, checks that favorites reorder the show lists but not the schedule, checks for sideways overflow at the five screen widths, moves the clock into other months, checks what PostHog would be given and what is hidden from it, logs in on two browsers with Chromium's pretend passkey device and the real `accounts.py`, reads and marks notes in the inbox, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
 
 - The page clips anything too wide, so `scrollWidth` looks fine even when something sticks out. The test turns the clipping off before measuring.
 - Playwright's fake clock swallows errors thrown inside timers, so the test reports those itself.
@@ -234,4 +241,4 @@ Top-level names such as `mode`, `cur`, `eps`, `onAt()` and `live()` can be used 
 
 ## Ideas not done
 
-- Oobi, Blue's Clues with Steve and other gaps, from discs.
+- Full Bill Nye episodes, Rocky Mountain Holiday, Oobi, Blue's Clues with Steve and other gaps, from discs.
