@@ -262,7 +262,7 @@ const account = route => new Promise((ok, no) => {
     assert.notEqual(said, over, 'a show that is nearly over is not announced');
 
     // Every quiz belongs to an episode, has its questions in both languages, and never says anything the page already says another way.
-    const quizList = JSON.parse(fs.readFileSync(path.join(__dirname, 'quizzes.json'))), onList = new Set(['episodes.json', 'removed-shows.json'].flatMap(f => JSON.parse(fs.readFileSync(path.join(__dirname, f))).map(e => e.id)));
+    const quizList = JSON.parse(fs.readFileSync(path.join(__dirname, 'quizzes.json'))), onList = new Set(['episodes.json', 'removed-shows.json'].flatMap(f => JSON.parse(fs.readFileSync(path.join(__dirname, f))).map(e => e.id || e.parts?.[0].id)));
     for (const { id, episode, en, es } of quizList) {
       assert.ok(onList.has(id), `${episode}: no such episode`);
       assert.ok(en.length === 3 && es.length === 3 && [...en, ...es].every(q => new Set(q).size === 4), `${episode}: three questions with three answers, in both languages`);
@@ -273,6 +273,7 @@ const account = route => new Promise((ok, no) => {
     const endShow = share => page.evaluate(([id, share]) => { const e = all.find(e => e.id === id); air(e, 0, { show: e.show }); mode = 'show'; saw = e.seconds * share; ended(); return mode; }, [quizList[0].id, share]);
     assert.equal(await endShow(.4), 'ads', 'no quiz for someone who missed most of the show');
     assert.equal(await page.evaluate(([a, b]) => { const e = [a, b].map(id => all.find(e => e.id === id)); air(e[0], 0, { show: e[0].show }); saw = watched = 9000; air(e[1], 0, { show: e[1].show }); mode = 'show'; ended(); return e[0].show === e[1].show && mode; }, quizList.slice(0, 2).map(q => q.id)), 'ads', 'time spent on another episode of the show does not count');
+    assert.deepEqual(await page.evaluate(() => { const e = all.find(e => e.parts && quizOf(e)); air(e, 0, { show: e.show }); mode = 'show'; saw = e.seconds; onScreen = e.parts[0]; const more = nextPart(), during = mode; onScreen = partsOf(e).at(-1); if (!nextPart()) ended(); return [more, during, mode]; }), [true, 'show', 'quiz'], 'a show made of several videos has its quiz after the last one');
     assert.equal(await endShow(.6), 'quiz');
     await page.click('[data-quiz]');
     for (const [n, q] of quizList[0].en.entries()) {
@@ -453,7 +454,7 @@ const account = route => new Promise((ok, no) => {
     await one.keyboard.press('Escape'); await one.waitForFunction("mode === 'show'"); // the TV carries on
     await one.click('#unwrap'); assert.equal(await one.evaluate('mode'), 'break');
     await one.click('#wclose'); await one.waitForFunction("mode === 'show'");
-    await one.evaluate("quizzes = {[cur.ep.id]: [['Q', 'A', 'B', 'C']]}; saw = 1e4; ended()"); assert.equal(await one.evaluate('mode'), 'quiz');
+    await one.evaluate("quizzes = {[cur.ep.id || cur.ep.parts[0].id]: [['Q', 'A', 'B', 'C']]}; saw = 1e4; ended()"); assert.equal(await one.evaluate('mode'), 'quiz');
     await one.click('#unwrap'); await one.click('#wclose'); assert.equal(await one.evaluate('mode'), 'ads', 'the break comes after a quiz that was left');
     await one.evaluate('turnOff()'); await one.evaluate('flags([])'); assert.equal(await bar(), false, 'hidden again when the flag is off');
     // The owner's inbox, once the server lists this login. Notes are strangers' words, so markup in them must stay text.

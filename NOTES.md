@@ -62,7 +62,8 @@ Background for anyone working on the code: how it got here, why things are the w
 | Wrapped waits behind a PostHog feature flag | The owner asked for a flag (26 December 2026), so it can be merged a year early and tried by one login first. PostHog hands over the previous flags again when it can't get new ones, so the page skips those and remembers which login an answer was for. |
 | Wrapped has no page about everyone together | With a few viewers, a total would give away what the others watched. |
 | The quiz comes after a show, not during it | A viewer asked for either (26 December 2026). Nothing may be drawn on a playing video, and stopping the show for questions would feel less like TV. |
-| Quizzes start with 48 episodes | Every question has to match its episode, and nobody can watch 757 of them. Only episodes with a full written summary were used. |
+| Only some episodes have a quiz | Every question has to match its episode, and nobody can watch 757 of them. Only episodes with a written summary or a readable transcript were used. |
+| Handy Manny's quiz is about Spanish words | A viewer asked for the important ones from the episode (26 December 2026), and teaching them is what the show is for. |
 | The sleep timer steps through 5, 10, 15, 30, 45, 60 and 90 minutes, then off | It started at 30, and a viewer asked for shorter times. |
 
 ## Finding your way around `index.html`
@@ -248,10 +249,13 @@ The owner asked for a nicer address on 26 December 2026, and chose a real move o
 
 ## Where the quiz questions came from
 
-All were written on 26 December 2026 from episode summaries, not by watching. A wrong one is possible, so fix or remove any that a viewer reports.
+All were written on 26 December 2026 from episode summaries and transcripts, not by watching. A wrong one is possible, so fix or remove any that a viewer reports.
 
 - **Phineas and Ferb** (26): Wikipedia's season 1 page, plus the fan wiki for a few. Most uploads hold two stories. The questions are only about the one in the title.
 - **Lilo & Stitch: The Series** (12) and **The Magic School Bus** (10): their fan wikis on Fandom. Topper, Link, Slushy, Amnesio and Swapper only have short summaries there.
+- **LazyTown** (9): the videos' transcripts and the fan wiki. The two Christmas videos are the same episode in two cuts, so they share their questions. Mr X is left out because it is a compilation.
+- **Bill Nye the Science Guy** (3): the transcripts of the pieces. The Sun, The Atmosphere, Pressure, Magnetism, Momentum, Balance, Plants and The Food Web had none, so nothing is asked about them.
+- **Handy Manny** (5): the transcripts. Automatic subtitles garble Spanish ("muy olympio"), so only words that came out clearly, mostly with their English right after them, were used. The Earth Day Challenge, Part 1 has no quiz because only one word (la camioneta) was sure.
 - **Not possible yet:** compilations, numbered parts and "Season 1, episode 4" style titles, because it isn't certain which story is in them.
 - **Good next ones:** Liberty's Kids, The Backyardigans and VeggieTales, which have one story per video. Their summaries weren't checked.
 

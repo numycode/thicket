@@ -103,9 +103,10 @@ After an episode that has questions in `quizzes.json`, Bramble offers a short qu
 {"id": "467GFAwZvR4", "episode": "Phineas and Ferb: S'winter", "en": [["Question?", "Right answer", "Wrong", "Wrong"], ...], "es": [...]}
 ```
 
-- `id` is the episode's YouTube ID. `episode` is only there for people reading the file. Episodes with `parts` or `start` can't have a quiz yet.
+- `id` is the episode's YouTube ID, or the first part's for one with `parts`. `episode` is only there for people reading the file. Episodes with `start` can't have a quiz yet.
 - Three questions each. **The right answer comes first**; the page shuffles them. `es` has the same questions and answers in the same order.
-- Only write questions from a written plot summary of that exact episode, never from its title or from memory. Ask about the main story, and make sure the wrong answers are clearly wrong.
+- Only write questions from a written plot summary or the spoken words of that exact episode, never from its title or from memory. Ask about the main story, and make sure the wrong answers are clearly wrong.
+- **Handy Manny** asks what Spanish words from that episode mean, not about the plot. Only use a word that is really said in it. In Spanish the question asks for the English word, and the answers stay in English.
 - The page adds the Spanish to `ES`, so the same English words must always have the same Spanish. `test.js` checks this. If it complains, reword one of them.
 - Keep questions under about 55 characters and answers under about 32, or they don't fit on a small phone.
 
