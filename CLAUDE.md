@@ -150,7 +150,7 @@ Set in `BLOCKS`. Times are the viewer's local time.
 | `good-night` | 6 pm to 3 am | Lantern Time |
 | `overnight` | 3 am to 6 am | Night Owl Reruns. Picks from everything, so never use it as an episode's `block`. |
 
-- A browser may still have an old copy of the page after an update, so the page checks while it loads and reloads itself once if there is a newer one.
+- A browser may still have an old copy of the page after an update, so the page checks while it loads and reloads itself once if there is a newer one, unless someone has already clicked or typed.
 - Nothing is stored on a server. `onAt(date)` works out what is on from the clock and the episode list, so devices in the same time zone agree.
 - `lineup()` takes turns between shows and reorders them each day. Don't replace its hash with `Math.random()`, or devices will disagree.
 - A heart on a show card (`favs`) only puts that show first in the strip and in "Our shows". The schedule never looks at it.

@@ -1738,9 +1738,10 @@ function onYouTubeIframeAPIReady(again) {
   });
 }
 pass(); sync();
-const fresh = f => fetch(f, {cache: 'no-cache'}); // always ask for a newer file, or browsers keep an old schedule
-// An old page can be kept too, and it has no pictures for new shows. A page that was just reloaded is new, so this can't go round in circles.
-const latest = performance.getEntriesByType('navigation')[0]?.type === 'reload' ? 0 : fresh(location.pathname).then(r => {
+const fresh = (f, signal) => fetch(f, {cache: 'no-cache', signal}); // always ask for a newer file, or browsers keep an old schedule
+// An old page can be kept too, and it has no pictures for new shows. A page that was just reloaded is new, so this can't go round in circles. A slow answer is given up on, so it never keeps anyone waiting or reloads later.
+const latest = performance.getEntriesByType('navigation')[0]?.type === 'reload' ? 0 : fresh(location.pathname, AbortSignal.timeout?.(4000)).then(r => {
+  if (navigator.userActivation?.hasBeenActive) return; // someone may be typing already, so the next visit gets it
   if (r.ok && Date.parse(r.headers.get('last-modified')) > Date.parse(document.lastModified)) { location.reload(); return new Promise(() => {}); }
 }).catch(() => {});
 Promise.all([fresh('episodes.json').then(r => r.json()), fresh('breaks.json').then(r => r.json()).catch(() => []), latest]).then(([list, breaks]) => {
