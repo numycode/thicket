@@ -86,7 +86,7 @@ const account = route => new Promise((ok, no) => {
 
     // The TV shrinks to a 4:3 picture in both sizes, at the same height, and the buttons keep their room.
     const size = () => page.evaluate("['screen', 'log'].flatMap(id => [$(id).offsetWidth, $(id).offsetHeight])");
-    const play = async s => { shape = s; await page.evaluate("$('frame').style.transition = 'none', show(cur.ep, 0)"); await page.waitForTimeout(200); return size(); };
+    const play = async s => { shape = s; await page.evaluate('show(cur.ep, 0)'); await page.waitForTimeout(200); return size(); };
     for (const big of [false, true]) {
       if (big) await page.evaluate('fill()');
       const wide = await play({ width: 1600, height: 900 }), old = await play({ width: 1200, height: 900 });
@@ -94,8 +94,11 @@ const account = route => new Promise((ok, no) => {
       assert.ok(Math.abs(wide[1] - old[1]) <= 1 && wide[2] === old[2] && old[3] > 0, `only the TV gets narrower: ${wide} ${old}`);
     }
     await page.evaluate('fill()');
+    await page.evaluate("window.widths = []; new MutationObserver(() => widths.push($('yt').style.width)).observe($('yt'), { attributeFilter: ['style'] })");
     await play({ width: 1600, height: 900 });
     await page.clock.runFor(500);
+    // Soon after its size changed, the player gets a tiny second change, or iPhones can leave the picture off to one side.
+    assert.deepEqual(await page.evaluate('widths.slice(-2)'), ['calc(100% - 1px)', ''], 'YouTube is made to place the picture again, and then fills the TV');
 
     // A thumb is sent and remembered, the other one replaces it, and pressing it again takes it back.
     const pressed = () => page.evaluate("[...document.querySelectorAll('[data-vote]')].map(b => b.getAttribute('aria-pressed')).join()");

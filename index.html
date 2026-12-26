@@ -273,9 +273,8 @@ nav a:active{transform:translateY(2px)}
 
 <style>
 #watch{position:relative;margin:12px 0 0;padding:34px 44px 18px;background:radial-gradient(circle at 50% 40%,#fff2c4,#ffc56e 55%,#f3934a);border-radius:20px 20px 0 0;overflow:hidden}
-/* --fit narrows the TV to the shape of older shows: 1 is 16:9 and .75 is 4:3. The height stays, so nothing below moves. --w is the full width, --wood the frame's two sides */
-@property --fit{syntax:"<number>";inherits:true;initial-value:1}
-#frame{--w:100%;--wood:48px;width:calc(var(--w) - (var(--w) - var(--wood))*(1 - var(--fit,1)));margin-inline:auto;transition:--fit .45s ease}
+/* --fit narrows the TV to the shape of older shows: 1 is 16:9 and .75 is 4:3. The height stays, so nothing below moves. --w is the full width, --wood the frame's two sides. It changes in one step: a slide leaves YouTube's picture off to one side on iPhones */
+#frame{--w:100%;--wood:48px;width:calc(var(--w) - (var(--w) - var(--wood))*(1 - var(--fit,1)));margin-inline:auto}
 #frame{position:relative;padding:18px 20px 20px;background:repeating-linear-gradient(92deg,#8a5a2e 0 9px,#7d4f27 9px 13px,#96653a 13px 21px);border:4px solid var(--barkd);border-radius:44px 26px 38px 30px/28px 42px 26px 40px;box-shadow:0 6px 0 #0003}
 /* each sprig fits in the wood between the frame's edge and the screen, so nothing cuts it off */
 #frame>svg{position:absolute;width:72px;height:52px}#frame>svg.c3{width:60px;height:44px}
@@ -950,6 +949,12 @@ async function clip() {
   } else show(c, 0);
 }
 function fit(shape) { $('frame').style.setProperty('--fit', Math.max(.75, Math.min(1, shape * 9 / 16)) || 1); } // the TV shrinks to the picture, but never past 4:3
+let settling;
+function settle() { // after a size change, YouTube can leave its picture off to one side on iPhones. A tiny second change makes it place the picture again
+  clearTimeout(settling); $('yt').style.width = '';
+  settling = setTimeout(() => { $('yt').style.width = 'calc(100% - 1px)'; settling = setTimeout(() => $('yt').style.width = '', 100); }, 300);
+}
+new ResizeObserver(settle).observe($('ytbox'));
 async function measure(v) { // YouTube's player doesn't tell a video's shape, but its oEmbed lookup does
   const o = await fetch(`https://www.youtube.com/oembed?format=json&maxwidth=1600&maxheight=900&url=https://www.youtube.com/watch?v=${v.id}`).then(r => r.json()).catch(() => ({}));
   if (onScreen === v) fit(o.width / o.height);
@@ -1721,7 +1726,7 @@ function onYouTubeIframeAPIReady(again) {
     playerVars: {controls: 0, disablekb: 1, playsinline: 1, rel: 0, ...(lang === 'es' ? {hl: 'es', cc_lang_pref: 'es', cc_load_policy: 1} : {})},
     events: {
       onReady: () => { const late = demo; yt = p; demo = false; resolvePlayer(); if (again) again(); else if (late && cur) live(); },
-      onStateChange: ({data}) => { if (data === YT.PlayerState.PLAYING) { subtitles(); fails = 0; if (!playing) ticked = performance.now(); playing = true; glide(1); label(); } else if (data === YT.PlayerState.PAUSED && playing) { // the video itself was clicked: Thicket does the pausing
+      onStateChange: ({data}) => { if (data === YT.PlayerState.PLAYING) { subtitles(); fails = 0; if (!playing) { ticked = performance.now(); settle(); } playing = true; glide(1); label(); } else if (data === YT.PlayerState.PAUSED && playing) { // the video itself was clicked: Thicket does the pausing
         const v = onScreen; playing = false;
         setTimeout(() => { if (v !== onScreen || playing || yt.getPlayerState() !== 2) return; if (Date.now() - heardAt < 2000) startMuted(); else pause(!document.hidden && !away); }, 250);
       } else if (data !== 3) playing = false; if (data === YT.PlayerState.ENDED) { if (mode === 'ads') clip(); else if (mode === 'show' && !cur.ep.file && !nextPart()) ended(); } },
