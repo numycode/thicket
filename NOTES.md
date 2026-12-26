@@ -4,7 +4,7 @@ Background for anyone working on the code: how it got here, why things are the w
 
 ## Where things stand (25 December 2026)
 
-- 757 episodes, 51 shows, about 316 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
+- 779 episodes, 54 shows, about 324 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
 - `breaks.json` has about 100 commercials and 10 Sprout clips.
 - The finder's full check, run with a real API key, found no dead videos. It found 12 wrong lengths, which are fixed.
 - The site runs on an always-on server on a private network, and the owner confirmed it works. Before that it ran on a local web server on a Mac.
@@ -57,6 +57,8 @@ Background for anyone working on the code: how it got here, why things are the w
 | The login looks like membership cards on a wooden board | The owner asked for what it would have looked like in 2007. Kids' sites then had member cards with your character's picture, your name and things you collected. |
 | A die picks a name | 2007 sites had name makers, and a made-up name is also a private one. |
 | The language button is a menu tile | A toggle switch was tried first and looked AI-made. |
+| The quiz comes after a show, not during it | A viewer asked for either (26 December 2026). Nothing may be drawn on a playing video, and stopping the show for questions would feel less like TV. |
+| Quizzes start with 48 episodes | Every question has to match its episode, and nobody can watch 757 of them. Only episodes with a full written summary were used. |
 | The sleep timer steps through 5, 10, 15, 30, 45, 60 and 90 minutes, then off | It started at 30, and a viewer asked for shorter times. |
 
 ## Finding your way around `index.html`
@@ -156,6 +158,8 @@ A passkey is a signature, so nobody can collect one today and break it later. Th
 - Coming back after a minute away used to jump to the schedule even when a show had been picked by hand. Now `back()` carries on with a picked show, and rejoins the schedule only when nothing was picked.
 - YouTube can send a second error for a video the TV has already left. `onError` ignores errors when nothing is on the screen.
 - When the main video of an episode with `parts` failed, only its short fillers played. Now the whole episode is skipped if the failed part is more than half of it.
+- `after()` doesn't cancel the timer before it. The quiz offer's 12 seconds kept running after "Quiz me!" and cut the first question short, so `quizCard()` calls `halt()` first.
+- `watched` counts a whole show, for its sticker. The quiz needs time on one episode, so it has its own count, `saw`.
 - YouTube remembers captions. Going back to English has to turn them off, or Spanish captions stick.
 - YouTube also turned English subtitles on by itself for a new viewer, and there was no button to stop them. Seen with its real player on 26 December 2026.
 - Wrong subtitles are YouTube's automatic ones. Of the 872 episode videos on that day, YouTube's Data API listed subtitles written by people for 196. The site takes those first. Thicket can't correct the automatic ones.
@@ -171,6 +175,7 @@ A passkey is a signature, so nobody can collect one today and break it later. Th
 
 **Finding where to cut a video**
 - The three still frames are too few, and the third isn't always at three quarters: going by it cut 36 seconds off the bull hippo clip. YouTube's player also loads small pictures of every second or two (its storyboard). Start the video in the player with the network's video host (`googlevideo.com`) blocked, so nothing streams, and read `playerStoryboardSpecRenderer` from the answer to `youtubei/v1/player`. Leave 6 seconds or more between videos, because this may count as playing.
+- Long videos only have a picture every 10 seconds. Their captions are more exact: with `loadModule('captions')` and `setOption('captions', 'track', {languageCode: 'en'})`, the player asks `api/timedtext` for every line with its time, and Bluey even says each episode's name. YouTube often refuses this with error 429, so try once and wait. It never answered for `BoeAH4at-HU`, so its cut at 1023 comes from pictures and may be 2 seconds off.
 
 **Finder**
 - `cuePlaylist` on an existing player returns the previous playlist. This returned the wrong shows until each lookup got a new player.
@@ -191,6 +196,8 @@ A passkey is a signature, so nobody can collect one today and break it later. Th
 - Events take 2 to 4 minutes to show up, and not in order. An empty list right after a visit doesn't mean it is broken.
 - Its SQL reads a date without a time zone in the project's own time zone, not UTC. `now() - INTERVAL 1 HOUR` avoids the question.
 - Every scout run costs money, even when it finds nothing: about $0.08 to $0.13 each in December 2026. The Viewing depth and Visit to watch scouts need 30 and 50 viewers a week by their own rules, so a pre-check keeps them from starting until there are that many.
+- A person's `name` is on an event only if they were already logged in when it was sent, even though PostHog later joins the older events to them. So filtering by the person property `name` misses what they did before logging in, and so does `viewer`. To see all of it, open the person under People.
+- The dropdowns on a dashboard (quick filters) only take event properties, not person properties. That is why `viewer` exists (December 2026). Events from before it don't have it. PostHog's connector for Claude can't create a quick filter, so the owner has to.
 - Until pull request 16 (25 December 2026) each visit counted as a new browser, so older visits can't be joined.
 
 ## What was found for each show
@@ -205,16 +212,28 @@ A passkey is a signature, so nobody can collect one today and break it later. Th
 - **Small lists:** Bear in the Big Blue House 2, LeapFrog 4, The Muppets 7. Official sources had no more full episodes when last checked.
 - **Arthur** has its own official channel (`@arthur`) with over 100 full episodes, but they are blocked in the US. PBS KIDS allows embedding on only some of its Arthur episodes.
 - **Liberty's Kids:** WildBrain's `@libertyskids` has all 40 episodes, each uploaded many times. The January 2016 set is used: all 40, one length, no words added to the picture.
+- **Gone from YouTube** (26 December 2026): WordWorld's Duck's Hiccups / Achoo!, Dragon Tales' Small Time / Roller Coaster Dragon and Mister Rogers' Little Red Riding Hood. No official channel has them any more, so a different full episode from each show's own channel took their place. All 996 videos were looked up then, and only these three were gone.
 - **WordWorld:** 8 full episodes from PBS KIDS and 2 more from its own free channel, `@wordworld`. PBS KIDS' single stories are blocked in the US. A second channel titled "WordWorld" with 36 episodes looks like a paid store listing, like the "Martha Speaks" one, where the one episode opened says "This video requires payment to watch".
 - **pbskids.org** can't be used: PBS retired its stations' PBS KIDS player in January 2024 and tells them to link to the site instead.
 - **Phineas and Ferb:** Disney Channel Animation has all 26 season 1 episodes, Star Wars and Mission Marvel free. Its long season 1 and summer compilations repeat those. Seasons 2 to 4 are on a channel named "Phineas and Ferb", but the one checked says "This video requires payment to watch", even though YouTube's API calls it embeddable. The newer season 5 uploads have a Disney+ ad in the corner, so the Halloween one (`dI_15M9ZCYE`) was left out.
 - **Wonder Pets** (2006) has no free official episodes in the US. The three checked on the US channel, one per season, need payment, even though YouTube's API calls them embeddable, and two other channels only play in Canada. Apple TV's channel has only trailers and a singalong for the reboot, In the City. Checked December 2026.
-- **Bill Nye the Science Guy** has no free full episodes in the US (checked December 2026). JustWatch lists it only to buy. YouTube's own listing (14 episodes) plays only in Canada, Netflix's channel has one clip, and the channels with full episodes, such as Seriously Scientific and Bill Nye The Science Guy HD, are fan uploads. Bill Nye's own channel (`@therealbillnye`) has 26 pieces of about two minutes from 2009, which the site uses, and `@billnyevevo` has one song from the show, Sound Is a Vibe. Each starts with 11 seconds of titles and ends with a short one, and a viewer said the intro played far too often. So only the first piece of each episode keeps its intro (`start: 0`), the others have `start: 11`, and all stop before the closing title. They air in Make and Build, which is three hours long, so they come up more often than in Treehouse Club. Disney sold every episode on its own disc.
+- **Bill Nye the Science Guy** has no free full episodes in the US (checked December 2026). JustWatch lists it only to buy. YouTube's own listing (14 episodes) plays only in Canada, Netflix's channel has one clip, and the channels with full episodes, such as Seriously Scientific and Bill Nye The Science Guy HD, are fan uploads. Bill Nye's own channel (`@therealbillnye`) has 26 pieces of about two minutes from 2009, which the site uses, and `@billnyevevo` has one song from the show, Sound Is a Vibe. Each starts with 11 seconds of titles and ends with a short one, and a viewer said the intro played far too often. So only the first piece of each episode keeps its intro (`start: 0`), the others have `start: 11`, and all stop before the closing title. A viewer then asked for the pieces to run in the order of a real episode, so the five short episodes became three of 14 to 19 minutes: titles, Bill's talks and experiments with a related piece next, the music last (the real show ends with a "Soundtrack of Science" song), then the closing title. Pressure and The Brain end with a song, so they go last and keep their closing title. Sound Is a Vibe ends Energy and forces. They air in Make and Build, which is three hours long, so they come up more often than in Treehouse Club. Disney sold every episode on its own disc.
 - **The Eyes of Nye** (2005) is Bill Nye's later show for teenagers and adults. Its producer, Cascade PBS (`@cascadepbs`), has 10 full episodes free in the US. The owner said no to it, because it isn't Bill Nye the Science Guy.
 - **Kratts' Creatures** (1996) has no official full episodes. JustWatch lists it only on a paid channel or to buy, and the full ones on YouTube are fan uploads. The brothers' own channel (`@thekrattbros`) has seven clips, two long behind the scenes videos and the theme song, joined into three episodes. Each clip ends with about 11 seconds of "Subscribe here", so all seven have `start: 0` and stop just before it.
 - **Lilo & Stitch: The Series:** 10 full episodes from Disney Kids and 2 from Disney Channel Animation. Disney Kids' two 90 minute marathons repeat 8 of them. All but Richter have a Disney+ ad in the corner; they were added anyway because someone asked for the show and there is no cleaner source. Disney Kids adds one every few weeks, so look again now and then. Spooky is for Halloween and Topper for Christmas.
+- **Star Wars:** `@starwarskids` is the official channel. In December 2026 it had The Clone Wars season 1, episodes 1 to 4, and Rebels season 1, episodes 1 to 5, one from season 3 and the first six of season 4. It adds one or two a month, so look again now and then. Its marathons repeat them. LEGO Star Wars is one Freemaker Adventures episode, the All-Stars shorts, The Mandalorian and the Holiday Special (December only). Nearly all have a small show logo and Disney+ line in the corner, with no cleaner source. Left out because nobody asked: three episodes of Droids (1985), Young Jedi Adventures and Jedi Temple Challenge. Most other "full episodes" on YouTube are fan uploads.
+- **Bluey's Christmas compilations** were 26 to 52 minutes long, so a viewer asked for shorter ones. They are now seven December episodes of 12 to 20 minutes, cut between stories. Most of the stories in them also air all year.
 - **Rocky Mountain Holiday** (1983) is on YouTube only as fan uploads, including one from a channel named "John Denver" (`@channelusa66`). The estate's channel is `@johndenver`, and it has two songs from the special.
 - **Two LeapFrog videos** (`_TynRmHMhCA`, `WD5TVriftSc`) belong to YouTube Movies. `WD5TVriftSc` failed with error 5 on a real iPhone in December 2026, and both fail in some test browsers, although YouTube's API calls them embeddable in the US. The TV skips an episode when that happens.
+
+## Where the quiz questions came from
+
+All were written on 26 December 2026 from episode summaries, not by watching. A wrong one is possible, so fix or remove any that a viewer reports.
+
+- **Phineas and Ferb** (26): Wikipedia's season 1 page, plus the fan wiki for a few. Most uploads hold two stories. The questions are only about the one in the title.
+- **Lilo & Stitch: The Series** (12) and **The Magic School Bus** (10): their fan wikis on Fandom. Topper, Link, Slushy, Amnesio and Swapper only have short summaries there.
+- **Not possible yet:** compilations, numbered parts and "Season 1, episode 4" style titles, because it isn't certain which story is in them.
+- **Good next ones:** Liberty's Kids, The Backyardigans and VeggieTales, which have one story per video. Their summaries weren't checked.
 
 ## Where the commercials came from
 
@@ -235,6 +254,7 @@ Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by 
 - Passkeys were tested with Chromium's pretend device, not on a real iPhone, iPad, Mac or Windows computer, and `/account` was never tried through Tailscale.
 - Real phones: layouts were checked in emulated screens, plus tester screenshots.
 - Episodes that use `file` (your own MP4s) work in the code but no real disc rip has been tried.
+- The quiz questions were never compared with the videos themselves.
 - Subtitles depend on an undocumented YouTube option. Turning them on and off worked with YouTube's real player and a pretend iPhone, but video can't stream in the test network, so nobody saw the words. The fades between videos weren't seen with real videos either.
 - PostHog recognizing a browser that comes back worked in a test with its real script and a stand-in server. It hasn't been seen yet on the live site.
 
@@ -247,7 +267,7 @@ npm install --no-save playwright && npx playwright install chromium   # first ti
 node test.js
 ```
 
-It turns the TV on, pauses and plays, presses Live, steps through the sleep timer and lets it run out, walks two weeks of schedule to see that every show comes up, checks that favorites reorder the show lists but not the schedule, checks for sideways overflow at the five screen widths, moves the clock into other months, checks what PostHog would be given and what is hidden from it, logs in on two browsers with Chromium's pretend passkey device and the real `accounts.py`, reads, copies and marks notes in the inbox, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
+It turns the TV on, pauses and plays, presses Live, steps through the sleep timer and lets it run out, walks two weeks of schedule to see that every show comes up, checks that favorites reorder the show lists but not the schedule, checks for sideways overflow at the five screen widths, moves the clock into other months, checks what PostHog would be given and what is hidden from it, logs in on two browsers with Chromium's pretend passkey device and the real `accounts.py`, reads, copies and marks notes in the inbox, answers a quiz and checks every question's format, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
 
 - The page clips anything too wide, so `scrollWidth` looks fine even when something sticks out. The test turns the clipping off before measuring.
 - Playwright's fake clock swallows errors thrown inside timers, so the test reports those itself.

@@ -27,6 +27,7 @@ Read `NOTES.md` before changing the player, schedule, finder or show list. It ha
 | `inbox.html` | The owner's page for reading those notes and marking them done |
 | `episodes.json` | Every episode on the channel, one per line |
 | `breaks.json` | Commercials (`"kind": "ad"`) and Sprout clips (`"kind": "sprout"`) |
+| `quizzes.json` | Plot questions for some episodes (see "Quizzes") |
 | `removed-shows.json` | Shows taken off after feedback. The site never loads it. |
 | `check.html` | Episode finder: finds, checks and adds episodes, and checks what is already on |
 | `test.js` | Browser test with a stand-in for YouTube. The site never loads it. |
@@ -92,6 +93,20 @@ Icons are simple objects, not characters from the show: thick brown outline, fla
 - **Remove:** move its lines from `episodes.json` to `removed-shows.json`. Leave its `ICONS` entry and symbol, because shows with no episodes are hidden.
 - **Restore:** move the lines back. Nothing else is needed.
 - Both files are plain JSON arrays: a comma after every line except the last.
+
+### Quizzes
+
+After an episode that has questions in `quizzes.json`, Bramble offers a short quiz before the station break. It is one line per episode:
+
+```json
+{"id": "467GFAwZvR4", "episode": "Phineas and Ferb: S'winter", "en": [["Question?", "Right answer", "Wrong", "Wrong"], ...], "es": [...]}
+```
+
+- `id` is the episode's YouTube ID. `episode` is only there for people reading the file. Episodes with `parts` or `start` can't have a quiz yet.
+- Three questions each. **The right answer comes first**; the page shuffles them. `es` has the same questions and answers in the same order.
+- Only write questions from a written plot summary of that exact episode, never from its title or from memory. Ask about the main story, and make sure the wrong answers are clearly wrong.
+- The page adds the Spanish to `ES`, so the same English words must always have the same Spanish. `test.js` checks this. If it complains, reword one of them.
+- Keep questions under about 55 characters and answers under about 32, or they don't fit on a small phone.
 
 ### Check the data
 
@@ -168,6 +183,7 @@ Set in `BLOCKS`. Times are the viewer's local time.
 | `bumper` | "Coming up next" card (`BREAK`, 9 seconds; 5 when joining a show or after picking one) |
 | `show` | The episode |
 | `ads` | Station break: ident, 3 ads, ident, 1 Sprout clip |
+| `quiz` | Bramble's quiz, between a show and its station break |
 | `break` | Paused, with Bramble covering the video |
 
 | Function | Job |
@@ -178,7 +194,8 @@ Set in `BLOCKS`. Times are the viewer's local time.
 | `measure()` / `fit()` | Ask YouTube for a video's shape / shrink the TV to it |
 | `settle()` | Make YouTube put its picture back in the middle |
 | `commercials()` / `clip()` | Run a station break |
-| `ended()` | Break, then back to the schedule |
+| `ended()` | Quiz if there is one, break, then back to the schedule |
+| `offerQuiz()` / `ask()` | Offer the quiz / ask a question or show the score |
 | `broken()` / `another()` | Skip a video that won't play |
 | `pause()` / `resume()` | Pause and play |
 | `back()` | Catch up after a phone was locked |
@@ -199,6 +216,7 @@ Keep these behaviours. Each one was asked for or fixes a real bug:
 - Nothing is drawn on top of a playing video. Bumpers and games appear between videos.
 - The show named before a station break is the one that plays after it.
 - Each press of the Sleep button picks the next time in `NAPS` (5, 10, 15, 30, 45, 60 and 90 minutes), then off. When the time is up, the TV turns off.
+- The quiz never holds up the TV. It is offered for 12 seconds, only to someone who saw at least half of that episode, and each question waits 30 seconds. Then the station break starts. `quizzes.json` loads by itself, so the TV never waits for it.
 - The thumbs vote for the show, show only while an episode is on or paused, and pressing the same one again takes the vote back.
 
 ## Look and feel
@@ -337,13 +355,14 @@ The live site uses PostHog, so the owner can see visits, watch time, votes, prob
 | `vote` | A thumb under the TV is pressed | `show`, `title`, `vote` and `was` (`up`, `down` or `none`) |
 | `problem` | A video fails, or won't start while the page is visible, YouTube doesn't load, or the page has an error | `what`, `show`, `title`, `video` |
 
-These four also have `device` (`computer`, `tablet` or `phone`).
+These four also have `device` (`computer`, `tablet` or `phone`). For someone who is logged in, every event, PostHog's own too, has `viewer`: the name of their login.
 
 - **Turn it on:** put the project token in `/srv/thicket/posthog.txt` on the server. Git ignores that file. Without it PostHog's script isn't loaded and nothing is sent, so copies on other computers don't count. Recordings also need "Record user sessions" on in the PostHog project. The missing file shows as a 404 in the console, which is expected.
 - **Turn it off:** delete that file. Pages that are already open keep counting and recording until they are reloaded.
-- When someone logs in, the page tells PostHog their name with `identify()`, using the login's random ID, so all their devices are one person there. It never sends birthdays, notes or anything else that says who is watching. Put `class="ph-no-capture"` on anything that shows them: it keeps the element out of recordings and click tracking. PostHog hides typed text by itself. The About section promises this, so change its words, in both languages, if what is sent changes.
+- When someone logs in, the page tells PostHog their name with `identify()`, using the login's random ID, so all their devices are one person there. `register()` puts the same name on each event as `viewer`, until `reset()`. It never sends birthdays, notes or anything else that says who is watching. Put `class="ph-no-capture"` on anything that shows them: it keeps the element out of recordings and click tracking. PostHog hides typed text by itself. The About section promises this, so change its words, in both languages, if what is sent changes.
 - A changed or withdrawn vote is another event. So is one that gives way to the login's when someone logs in (`vote` is `none`), so one person's thumb counts once. Likes for a show are its events with `vote` up minus those with `was` up, and the same for down. Votes don't change the schedule. The owner wants to collect some first, then decide.
 - Each browser keeps a random number in `localStorage`, under a key starting with `ph_`, so PostHog knows when it comes back. The owner asked for this. There are no cookies: they wouldn't last longer in Safari, and they'd be sent to the server with every request. PostHog only falls back to a cookie if `localStorage` is blocked or full. Safari deletes the number after 7 days without a tap or click on Thicket, unless Thicket was added to the Home Screen. After that, or in a private window, the browser counts as a new one.
+- **See one person:** pick them in the Person dropdown at the top of the Thicket TV dashboard. Set it up once: Configure quick filters there, a new filter named Person on the event property `viewer`, with "Discover automatically". It lists names seen in the last 7 days. A new SQL chart only follows it if its query has `{filters}`.
 - **Name a browser** that isn't logged in: open it under People in PostHog and add a property called `name`. This needs `person_profiles: 'always'`. Names stay in PostHog; never put them in this repo or in the page.
 - Only the end of a login calls `reset()`, so the next person isn't counted as the last one. Don't call it anywhere else: it gives the browser a new number. To count visits in PostHog, count `visit` events. To count how many visits had some other event, count `$session_id`, not `distinct_id`; reloads within half an hour share one.
 - **Scouts:** PostHog agents that read these events and file reports in its inbox. Their instructions and schedules live in PostHog, not here. Broken videos checks each day, but only runs after a new `problem` or if visits stop leading to any `watch`. Show ratings writes a digest of watch time and votes every Sunday. If an event here is renamed or changes meaning, update both scouts.
@@ -372,11 +391,13 @@ Disc rips must never go on a public host.
 
 - **Wanted, with no official full episodes found:** Oobi, Blue's Clues with Steve (the original, not the newer series), Noodle and Doodle, Fetch! with Ruff Ruffman, Rugrats, Wonder Pets (the original, not In the City).
 - **Doc McStuffins:** Disney's two full episodes have a Disney+ ad burned into the corner, so the site uses compilations and clips instead.
-- **Bill Nye the Science Guy:** the most wanted show. No full episode is free in the US, so the site joins the 26 two-minute pieces from Bill Nye's own channel and one official song into five episodes. Only the first piece of each episode keeps its intro. Full ones need discs. Don't use the many fan uploads.
+- **Bill Nye the Science Guy:** the most wanted show. No full episode is free in the US, so the site joins the 26 two-minute pieces from Bill Nye's own channel and one official song into three episodes. Each runs like a real one: titles, experiments, then a song. Only the first piece keeps its intro. Two of the three end with the closing title; Energy and forces ends with a song that has none. Full ones need discs. Don't use the many fan uploads.
 - **The Eyes of Nye** (Bill Nye's 2005 show) isn't what people mean by Bill Nye. The owner turned it down in December 2026, so don't add it unless asked.
 - **Kratts' Creatures:** three episodes joined from clips on the Kratt brothers' own channel. No full episode is official.
 - **Rocky Mountain Holiday** (John Denver and the Muppets, 1983): two songs from John Denver's official channel, under The Muppets. The whole special is only on disc.
 - **Lilo & Stitch: The Series:** 12 full episodes. All but Richter have a Disney+ ad in the corner.
+- **Star Wars:** The Clone Wars, Rebels and LEGO Star Wars, from the official Star Wars Kids channel, which keeps adding episodes. Nearly all have a small logo and Disney+ line in the corner.
+- **Bluey:** keep each episode to two or three real ones. Split longer compilations.
 - **Bear in the Big Blue House:** only two official full episodes found.
 - **LeapFrog:** wanted as TV shows, not the movies.
 - **Discs:** these may fill the gaps. Put the MP4s in `videos/` and use `file`. Oobi clips are bonus features on some 2003 and 2004 Nick Jr. DVDs.
