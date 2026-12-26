@@ -50,6 +50,8 @@ Background for anyone working on the code: how it got here, why things are the w
 | Pressing a heart moves the show to the front straight away | It shows what the heart is for. The second click of a double click is ignored, because another card may be there by then. |
 | `cryptography` comes from `pip`, not `apt` | Debian 13 has version 43 and Ubuntu 26.04 has 46. Checking post-quantum passkeys needs 48. |
 | Our own passkeys, not Clerk | Clerk's live version needs a domain the owner controls, and the site is on a private Tailscale address. |
+| The notes have their own page, `inbox.html` | The owner was reading raw JSON on the server and wanted to mark notes done. A separate page keeps the notes out of the main page, where PostHog records. |
+| Done marks are kept apart from the notes | `feedback.jsonl` never has to be rewritten, so marking can't damage it. Two identical notes from the same minute share a mark. |
 | Logins live in `feedback.py`'s service | One service to run on the server instead of two. |
 | The login button is first in the strip of shows | The menu has no room for a seventh tile on phones. |
 | The login looks like membership cards on a wooden board | The owner asked for what it would have looked like in 2007. Kids' sites then had member cards with your character's picture, your name and things you collected. |
@@ -94,6 +96,8 @@ Later reviews found ways to lose or misplace progress, all fixed and in `test.js
 CodeQL reports `save()` as storing birthdays in plain text. That is known and was dismissed, but editing that line makes it report it again.
 
 Left as they are, on purpose: anyone on the private network can use up all 1,000 logins in seconds, a login lasts a year, and a lost passkey can't be recovered.
+
+The inbox uses the same login, so two risks accepted then now cover the notes too. PostHog's and YouTube's scripts run on the main page and could ask for the notes while the owner is logged in, and the other apps on that hostname get the login cookie.
 
 **Post-quantum,** as of December 2026:
 
@@ -208,7 +212,7 @@ npm install --no-save playwright && npx playwright install chromium   # first ti
 node test.js
 ```
 
-It turns the TV on, pauses and plays, presses Live, walks two weeks of schedule to see that every show comes up, checks that favorites reorder the show lists but not the schedule, checks for sideways overflow at the five screen widths, moves the clock into other months, checks what PostHog would be given and what is hidden from it, logs in on two browsers with Chromium's pretend passkey device and the real `accounts.py`, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
+It turns the TV on, pauses and plays, presses Live, walks two weeks of schedule to see that every show comes up, checks that favorites reorder the show lists but not the schedule, checks for sideways overflow at the five screen widths, moves the clock into other months, checks what PostHog would be given and what is hidden from it, logs in on two browsers with Chromium's pretend passkey device and the real `accounts.py`, reads and marks notes in the inbox, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
 
 - The page clips anything too wide, so `scrollWidth` looks fine even when something sticks out. The test turns the clipping off before measuring.
 - Playwright's fake clock swallows errors thrown inside timers, so the test reports those itself.
