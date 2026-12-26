@@ -438,7 +438,7 @@ The site can get a second address, a [Tailscale Service](https://tailscale.com/k
    ```
 3. Approve the server on the service's page in the admin console.
 4. Look at port 443 in `sudo tailscale serve status`. **Only if it lists `https://SERVER.TAILNET.ts.net` with paths under it,** add one more path: `sudo tailscale serve --bg --https=443 --set-path=/.well-known/webauthn http://127.0.0.1:8090/.well-known/webauthn`. If something else answers there, add the path to that program instead: turning on Tailscale's own port 443 would hide it.
-5. Write `moved.json` with `"go": false`, then check that `curl -i https://SERVER.TAILNET.ts.net/.well-known/webauthn` shows it with `application/json`.
+5. Write `moved.json` with `"go": false`, then check from another device, not the server, that `curl -i https://SERVER.TAILNET.ts.net/.well-known/webauthn` shows it with `application/json`.
 6. Log in at the new address with an old passkey on an iPhone and a Mac, and see that the birthday cards are there.
 7. Change `"go"` to `true`.
 

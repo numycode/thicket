@@ -146,9 +146,10 @@ A passkey is a signature, so nobody can collect one today and break it later. Th
 The owner asked for a nicer address on 26 December 2026, and chose a real move over a short link that forwards.
 
 - **Why the passkeys stay with the old name.** A passkey can't change its name, and the key for birthday cards comes from the passkey, so new passkeys would have meant locking everyone's cards again, one person at a time. Browsers have a way around it, [related origins](https://www.w3.org/TR/webauthn-3/#sctn-related-origins): the old name says which other address may use its passkeys. The price is that the old name can never go away. New passkeys use the old name too, because a page can only ask for one name at a time.
-- **It should work on Apple devices** from iOS 18 and macOS 15. [The device itself fetches the file](https://mysk.blog/2026/08/04/webkit-proxy-icloud-private-relay-ip-leak/), not Apple's servers, so a private address is fine. This is from reading, not from a try on a real device.
+- **It works on Apple devices** from iOS 18 and macOS 15. [The device itself fetches the file](https://mysk.blog/2026/08/04/webkit-proxy-icloud-private-relay-ip-leak/), not Apple's servers, so a private address is fine. The owner tried it on 26 December 2026, on the real server and with real devices, and said it was all good.
 - **What was tried:** Chromium with its pretend passkeys, two made-up `ts.net` names over HTTPS, and the real `accounts.py`. The old passkey opened its login at the new address, the cards opened, and a new login could be made there. `test.js` can't check the related origins part, because it only has `localhost`.
 - Firefox had no related origins in December 2026.
+- On the server itself, `curl` to port 443 failed with `tlsv1 alert internal error`, while other devices got the file. Probably another program there also listens on that port and answers the server's own requests. So check from another device.
 - **`feedback.py` serves the file, not Tailscale,** because Tailscale would call it plain text (it has no `.json` in its name) and browsers insist on `application/json`.
 - Someone who played at both addresses without a login keeps what they had at both: `both()` joins them.
 - **Known and left alone:** if someone used the old address without a login and is already logged in at the new one, what that old browser kept stays behind there.
@@ -271,7 +272,7 @@ Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by 
 - Wrapped's query ran on real events through PostHog's own tools (26 December 2026), but `wrapped.py` itself was only tried with a pretend PostHog, not with a real key or on the server. The flag was only tried with a stand-in script.
 - The whole finder page on the live server was never watched end to end by whoever wrote it. The full check has been used for real and worked.
 - Post-quantum passkeys worked in Chromium's pretend device during the audit, but were never tried with 1Password or Dashlane.
-- Passkeys were tested with Chromium's pretend device, not on a real iPhone, iPad, Mac or Windows computer, and `/account` was never tried through Tailscale.
+- Passkeys have been used on the live site with Apple devices, through Tailscale, but never on a Windows computer.
 - Real phones: layouts were checked in emulated screens, plus tester screenshots.
 - Episodes that use `file` (your own MP4s) work in the code but no real disc rip has been tried.
 - The quiz questions were never compared with the videos themselves.
