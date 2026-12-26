@@ -348,9 +348,21 @@ const account = route => new Promise((ok, no) => {
     await inbox.click('#open button >> nth=0');
     await told("That didn't save. Try again.");
     assert.equal(await inbox.locator('#open li').count(), 4, 'nothing moves when a change is not saved');
+    await inbox.unroute('**/account');
+    await inbox.route('**/account', route => route.fulfill({ json: {} })); // what the server says after a logout
+    await inbox.click('#open button >> nth=0');
+    await told('Log into Thicket first, then come back here. Log in');
+    assert.equal(await inbox.locator('li').count(), 0, 'no notes stay on the screen after a logout');
+    await inbox.unroute('**/account');
+    await inbox.reload();
+    await told('4 to look at');
+    await inbox.route('**/account', route => route.fulfill({ json: {} }));
+    await one.evaluate("localStorage.setItem('thicket-me', 'null')"); // logging out in another tab
+    await told('Log into Thicket first, then come back here. Log in');
     await inbox.evaluate(() => document.body.append(Object.assign(document.createElement('iframe'), { src: 'inbox.html' })));
     await inbox.frameLocator('iframe').getByText('Open this page by itself.').waitFor();
     await inbox.close();
+    await one.evaluate("save('me', me)");
     const tab = await one.context().newPage(); // the same browser, a second time
     await tab.route('**/*', serve);
     await tab.goto(`${SITE}/index.html`);
