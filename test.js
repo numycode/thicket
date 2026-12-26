@@ -336,6 +336,12 @@ const account = route => new Promise((ok, no) => {
         `the page is ${wide} wide on a ${width} screen`);
     }
 
+    // Installing it as an app: the icons are what the manifest says, and the title bar follows the sky. (Chromium's own check never complains without a window.)
+    const wrong = await page.evaluate(async () => { const m = await (await fetch(document.querySelector('[rel=manifest]').href)).json(); return Promise.all(m.icons.map(async i => { const pic = new Image(); pic.src = i.src; await pic.decode(); return `${pic.naturalWidth}x${pic.naturalHeight}` === i.sizes ? '' : i.src; })); });
+    assert.deepEqual(wrong, ['', '']);
+    for (const [time, color] of [['dusk', '#d9653b'], ['night', '#1c5a78']]) assert.equal(await page.evaluate(t => { sky = t; paint(); return document.querySelector('[name=theme-color]').content; }, time), color);
+    await page.evaluate("sky = ''; paint()");
+
     // A round svg cuts off the corners of its icon unless its overflow is visible.
     const cut = await page.evaluate(() => [...document.querySelectorAll('svg:not([viewBox])')].filter(s => getComputedStyle(s).borderRadius === '50%' && getComputedStyle(s).overflow !== 'visible').map(s => s.parentElement.outerHTML.slice(0, 80)));
     assert.deepEqual(cut, [], 'icons cut off by their circle');
@@ -659,6 +665,14 @@ const account = route => new Promise((ok, no) => {
       await mum.route('**/feedback', route => { const q = route.request(); return account({ request: () => q, fulfill: a => route.fulfill(a), abort: () => route.abort() }); });
       await mum.fill('#ftext', 'More Kipper!'); await mum.click('#fform button'); await mum.waitForFunction("$('fsay').textContent.startsWith('Bramble got')");
       assert.deepEqual((({ name, text }) => ({ name, text }))(JSON.parse(fs.readFileSync(path.join(folder, 'feedback.jsonl'), 'utf8').trim().split('\n').pop())), { name: 'Mum', text: 'More Kipper!' });
+      // An app added to the Home Screen or Dock starts with Safari's cookie and nothing else: logged in, but asking for the passkey to open the cards.
+      const { p: app, ...a } = await device();
+      await app.context().addCookies(await mum.context().cookies()); await app.reload(); await app.waitForFunction("eps.length && me && !$('unlock').hidden");
+      assert.deepEqual([await app.textContent('#hi'), (await has(app)).cards], ['Hi, Mum!', '']);
+      await a.cdp.send('WebAuthn.addCredential', { authenticatorId: a.authenticatorId, credential: (await m.cdp.send('WebAuthn.getCredentials', { authenticatorId: m.authenticatorId })).credentials[0] });
+      await app.evaluate(sameSecret, secret); await app.click('#unlock'); await app.waitForFunction("$('unlock').hidden"); await settle(app);
+      assert.equal((await has(app)).cards, (await has(mum)).cards);
+      await app.context().close();
       // Logging out takes it all along, and logging in brings it back once.
       const before = await has(mum);
       await mum.evaluate("add('caught')"); before.caught = '48 caught';

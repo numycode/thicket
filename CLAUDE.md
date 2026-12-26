@@ -30,6 +30,7 @@ Read `NOTES.md` before changing the player, schedule, finder or show list. It ha
 | `breaks.json` | Commercials (`"kind": "ad"`) and Sprout clips (`"kind": "sprout"`) |
 | `quizzes.json` | Plot questions for some episodes (see "Quizzes") |
 | `removed-shows.json` | Shows taken off after feedback. The site never loads it. |
+| `manifest.json`, `icon.png` | What makes the site an app (see "Installing it as an app") |
 | `check.html` | Episode finder: finds, checks and adds episodes, and checks what is already on |
 | `test.js` | Browser test with a stand-in for YouTube. The site never loads it. |
 | `NOTES.md` | History, reasons, known traps, what each show's sources looked like, and how to test |
@@ -250,6 +251,17 @@ The page is written in English, and `speak()` swaps the text. Episodes don't cha
 A login also keeps what belongs to a person on the server (see "Logging in"). Settings of one device stay in the browser: volume, language, captions, the last game, the mushrooms' instrument, and which ads came last. So does everything for someone who isn't logged in.
 
 All of it is in `localStorage` under keys starting with `thicket-`. They belong to one browser at one address, so changing the site's address or port resets them for everyone, unless it is done as in "Moving to a new address". Don't rename the keys. `caught` and `picked` are only read once, to move old progress into `tally.caught` and `flowers`.
+
+## Installing it as an app
+
+`manifest.json` gives the site a name, an icon and a window of its own. There is no service worker: nothing works offline anyway, because the videos come from YouTube.
+
+- **iPhone and iPad:** in Safari, Share, then Add to Home Screen, and keep "Open as Web App" on. **Mac:** in Safari, File, then Add to Dock. **Chrome and Edge:** the install button in the address bar.
+- Add it from the new address, never the old one.
+- `icon.png` is square, has no see-through parts and keeps Bramble in the middle, because each system cuts its own shape out of it. Don't add an `apple-touch-icon`: iPhones would use it instead.
+- `paint()` keeps `theme-color` the same as the sky. It colors the app's title bar or status bar.
+- Devices may keep the name and icon from the day the app was added, so changing them can mean adding it again.
+- **An app on an Apple device keeps its own storage.** It starts with a copy of Safari's cookie and nothing else, so it opens logged in, but birthday cards need "Use my passkey" once. Someone who isn't logged in starts with nothing. Until someone logs out and in again there, Safari and the app also share one login on the server: logging out of one logs out the other.
 
 ## Before you finish a change
 
