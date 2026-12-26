@@ -74,7 +74,7 @@ grep -n '/\* ----' index.html
 - Browsers can block sound without firing `onAutoplayBlocked`. `toYt()` also has a 6 second check that retries muted.
 - When a picked show's video failed, `broken()` used to play the next *scheduled* show, so Mister Rogers turned into Sid the Science Kid. `another()` fixed it.
 - The show after a station break is chosen once, when the break starts. It used to be chosen again after the ads, so the TV could say "Next: Caillou" and play Kipper, mostly after "Skip ads" or near the end of a block.
-- Browsers hold videos back while the page is hidden, and Safari gives hidden pages a timer turn only every 20 seconds or so. So a video that hasn't started isn't reported until the page is visible, and watch time is measured by the clock, not by counting turns. Before that, 3 minutes in a hidden tab counted as 9 seconds.
+- Browsers hold videos back while the page is hidden, and Safari gives hidden pages a timer turn only every 20 seconds or so. So a video that hasn't started isn't reported until the page is visible, and watch time is measured by the clock, not by counting turns. The clock is reset when a video starts, so the time before it isn't counted. Before that, 3 minutes in a hidden tab counted as 9 seconds.
 - Coming back after a minute away used to jump to the schedule even when a show had been picked by hand. Now `back()` carries on with a picked show, and rejoins the schedule only when nothing was picked.
 - YouTube can send a second error for a video the TV has already left. `onError` ignores errors when nothing is on the screen.
 - When the main video of an episode with `parts` failed, only its short fillers played. Now the whole episode is skipped if the failed part is more than half of it.
