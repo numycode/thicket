@@ -93,7 +93,7 @@ Later reviews found ways to lose or misplace progress, all fixed and in `test.js
 
 **Everything follows a login since 26 December 2026.** The owner asked for "everything", including fireflies and flowers. What decided the design:
 
-- **Counts were merged by taking the larger one,** so 7 fireflies on a phone and 5 on an iPad made 7. Sending each new catch would count twice when an answer gets lost. So each logged-in browser sends its own running total, and the server remembers how much of it is already in.
+- **Counts were merged by taking the larger one,** so 7 fireflies on a phone and 5 on an iPad made 7. Sending each new catch would count twice when an answer gets lost. So each logged-in browser sends its own running total, and the server remembers how much of it is already in. It also tells the browser, because Safari can empty a page's storage and keep its login. Without that, new catches didn't count until they passed the old total.
 - **A browser that was already logged in** has fireflies, flowers and more that the login never got. `me.all` is missing there, so they join on the next visit. This was checked by upgrading two logged-in browsers from the old page and server.
 - **A new page with an old server** is refused (400) until the service restarts. Changes wait in the browser. A logout in those seconds loses what wasn't sent, so restart right after the pull.
 - **Lost for good:** plants when both gardens are full, and a drawing when the login already had that page.
@@ -105,6 +105,8 @@ Later reviews found ways to lose or misplace progress, all fixed and in `test.js
 - Apple Passwords gives the same `prf` result on every device with the passkey, also for passkeys made before Thicket asked for it (Safari 18, iOS 18 and macOS 15 or later). That comes from Apple's documentation and Corbado's tests, not from a try on a real device here. iOS 18.0 to 18.3 gave wrong results when a phone was used to log in on another machine by QR code.
 - Anyone who can change the site's code could still have the page send the cards. The lock protects what is stored.
 - If the passkey is lost, so are the saved cards.
+- A removed card's name and date stay in the browser that knew it, unlocked, and in the locked list, so other devices remove it too. Logging out clears them.
+- Cards that can't be locked stay in the browser after a logout, and the owl says so. The next login there takes them in.
 - The server can see roughly how long the list is, and when it changed.
 - In tests, Chromium's pretend passkeys can't take their secret to a second device, so `test.js` copies it by hand.
 

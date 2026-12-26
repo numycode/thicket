@@ -103,6 +103,7 @@ with tempfile.TemporaryDirectory() as d:
         assert [counts(phone, 5), counts(phone, 5), counts(laptop, 3), counts(phone, 6), counts(phone, 2)] == [5, 5, 8, 9, 9]
         tablet = send(robin.use('login'))[2].split(';')[0]
         assert counts(tablet, 1) == 10, 'a new login starts counting again'
+        assert send({'do': 'save'}, tablet)[1]['counted'] == {'caught': 1}, 'a browser that forgot can go on from there'
         send({'do': 'leave', 'data': {'count': {'caught': 2}}}, tablet)
         assert save(phone, {})[1]['data']['tally'] == {'Musician': 8, 'Singer': 1, 'Copycat': 1, 'caught': 11}
         # Flowers join, the newest 24 stay, and one heart, thumb, picture or patch at a time can go.
@@ -116,7 +117,7 @@ with tempfile.TemporaryDirectory() as d:
         # Locked cards: a browser that hasn't seen the newest ones can't replace them.
         cards = lambda who, n, box: save(who, {'cards': {'n': n, 'box': box}})[1]['data']['cards']['box']
         assert [cards(phone, 1, 'a'), cards(laptop, 1, 'b'), cards(laptop, 2, 'c'), cards(phone, 2, 'd')] == ['a', 'a', 'c', 'c']
-        for bad in ({'stickers': 'Bluey'}, {'tally': {'a': 'b'}}, {'favs': ['Bluey']}, {'favs': {'Bluey': 1}}, {'wear': 3}, {'count': {'caught': -1}}, {'count': {'caught': True}}, {'votes': {'Bluey': 'sideways'}}, {'plots': {'0': {'k': 'tulip'}}}, {'paint': {'0': {'1': 'red'}}}, {'cards': {'n': 1}}, {'flowers': [1]}, {'more': []}, []):
+        for bad in ({'stickers': 'Bluey'}, {'tally': {'a': 'b'}}, {'favs': ['Bluey']}, {'favs': {'Bluey': 1}}, {'wear': 3}, {'count': {'caught': -1}}, {'count': {str(n): 1 for n in range(51)}}, {'count': {'x' * 31: 1}}, {'count': {'caught': True}}, {'votes': {'Bluey': 'sideways'}}, {'plots': {'0': {'k': 'tulip'}}}, {'paint': {'0': {'1': 'red'}}}, {'cards': {'n': 1}}, {'flowers': [1]}, {'more': []}, []):
             assert save(phone, bad)[0] == (400 if bad else 200), bad
         assert save(phone, {'stickers': ['x' * 30000]})[0] == 200
         assert save(phone, {'stickers': ['y' * 30000]})[0] == 413, 'one login keeps a limited amount'

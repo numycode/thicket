@@ -42,7 +42,7 @@ FITS = {  # what a login keeps, and what each part has to look like. False takes
     'plots': each(lambda p: p is False or isinstance(p, dict) and isinstance(p.get('k'), str) and number(p.get('s')) and number(p.get('at'))),
     'ontv': lambda n: n is None or number(n),
     'tally': each(number),  # from pages opened before "count" existed
-    'count': each(number),
+    'count': lambda v: each(number)(v) and len(v) <= 50 and all(len(k) <= 30 for k in v),  # each of a login's browsers has its own copy, so keep it small
     'cards': lambda c: isinstance(c, dict) and number(c.get('n')) and isinstance(c.get('box'), str),
     'wear': lambda v: v is None or isinstance(v, dict) and words(list(v.values()))}
 
@@ -190,11 +190,10 @@ def answer(path, asked, ask, host, token):
             raise No(400)
 
         name, data = db.execute('SELECT name, data FROM users WHERE id = ?', [user]).fetchone()
-        data = json.loads(data)
+        data, here = json.loads(data), scramble(fresh or token)
+        counted = json.loads((db.execute('SELECT data FROM counted WHERE token = ?', [here]).fetchone() or ['{}'])[0])
         if ask.get('data'):
             try:
-                here = scramble(fresh or token)
-                counted = json.loads((db.execute('SELECT data FROM counted WHERE token = ?', [here]).fetchone() or ['{}'])[0])
                 data = blend(data, ask['data'], counted)
                 text = json.dumps(data)
                 if len(text) > BIGGEST:
@@ -207,4 +206,4 @@ def answer(path, asked, ask, host, token):
         if do == 'leave':
             db.execute('DELETE FROM sessions WHERE token = ?', [scramble(token)])
             return {}, ''
-        return {'id': user, 'name': name, 'data': data}, fresh
+        return {'id': user, 'name': name, 'data': data, 'counted': counted}, fresh

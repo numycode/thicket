@@ -438,6 +438,11 @@ const account = route => new Promise((ok, no) => {
       await mum.evaluate('sync()'); await mum.unroute('**/account');
       await settle(ipad); await settle(mum); await settle(ipad);
       for (const p of [mum, ipad]) assert.deepEqual([(await has(p)).caught, await p.evaluate("stickers.includes('Acorn catcher')")], ['45 caught', true]);
+      // Safari empties a page's storage after a week away, but the login stays.
+      await ipad.evaluate(() => localStorage.clear()); await ipad.reload(); await ipad.waitForFunction('eps.length && me');
+      await ipad.evaluate("waiting.then(() => { add('caught'); add('caught'); })");
+      await settle(ipad); await settle(mum);
+      for (const p of [mum, ipad]) assert.equal((await has(p)).caught, '47 caught', 'new catches count after the storage was emptied');
       // Garden, forest, thumbs and pictures, changed on one device and taken back on the other.
       await mum.evaluate(() => { open('garden', true); $('plot').querySelector('[data-p="0"]').click(); delete thumbs.Kipper; keep('votes', thumbs, 'vote Kipper'); pageNo = 2; $('blank').click(); });
       await settle(mum); await settle(ipad);
@@ -456,6 +461,14 @@ const account = route => new Promise((ok, no) => {
       assert.ok(seen.some(s => s.includes('"cards"')) && !seen.some(s => /Badger|Fern|Wren|Otter/.test(s)), 'no name leaves the browser');
       for (const f of fs.readdirSync(folder)) assert.ok(!/Badger|Otter/.test(fs.readFileSync(path.join(folder, f), 'latin1')), 'nor reaches the server');
       assert.equal(await mum.evaluate("lockKey().then(k => k.extractable)"), false);
+      // A card made on a device whose clock is ahead can still be removed.
+      await mum.evaluate("recard({ ...cardTimes, [cardKey({ name: 'Newt', m: 1, d: 1 })]: Date.now() + 3e5 }); sync()"); await settle(ipad);
+      await ipad.evaluate("document.querySelector(`[data-gone=\"${bdays.findIndex(b => b.name === 'Newt')}\"]`).click()"); await settle(ipad); await settle(mum);
+      assert.equal((await has(mum)).cards, names);
+      // A key that can't open the saved cards is dropped, and the saved ones stay.
+      await ipad.evaluate(async () => { const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); await drawer('readwrite', s => s.put(key, me.id)); });
+      await settle(ipad); await ipad.waitForFunction("!$('unlock').hidden"); await settle(mum);
+      assert.equal((await has(mum)).cards, names);
       // A browser without the key shows its own cards, changes nothing on the server, and opens them with the passkey.
       await ipad.evaluate("drawer('readwrite', s => s.clear())"); await ipad.reload(); await ipad.waitForFunction('eps.length');
       await ipad.waitForFunction("!$('unlock').hidden && $('bsay').textContent.startsWith('Cards are kept only')");
@@ -469,7 +482,7 @@ const account = route => new Promise((ok, no) => {
       assert.deepEqual((({ name, text }) => ({ name, text }))(JSON.parse(fs.readFileSync(path.join(folder, 'feedback.jsonl'), 'utf8'))), { name: 'Mum', text: 'More Kipper!' });
       // Logging out takes it all along, and logging in brings it back once.
       const before = await has(mum);
-      await mum.evaluate("add('caught')"); before.caught = '46 caught';
+      await mum.evaluate("add('caught')"); before.caught = '48 caught';
       await mum.click('#leave'); await says(mum, 'See you soon! Everything is saved with your login.');
       const none = { caught: 'Catch one!', acorns: undefined, flowers: '', forest: 0, cards: '', plots: ',,,,', votes: {}, paint: {}, ontv: null, unsent: 0 };
       assert.deepEqual(await has(mum), none, 'the next person starts fresh');
@@ -482,7 +495,7 @@ const account = route => new Promise((ok, no) => {
       await plain.evaluate(() => { PublicKeyCredential.prototype.getClientExtensionResults = () => ({}); });
       await make(plain, 'Mole'); await plain.fill('#lname', 'Plain'); await plain.click('#lform .green'); await says(plain, "You're in!"); await settle(plain);
       await plain.click('#unlock'); await plain.waitForFunction("$('bsay').textContent.startsWith('This passkey can')");
-      await plain.click('#leave'); await says(plain, 'See you soon! Everything is saved with your login.');
+      await plain.click('#leave'); await says(plain, 'See you soon! Your birthday cards stay in this browser. Everything else is saved with your login.');
       assert.equal((await has(plain)).cards, 'Mole');
       for (const p of [mum, ipad, plain]) await p.context().close();
     }
