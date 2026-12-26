@@ -735,13 +735,14 @@ function save(k, v) { try { localStorage.setItem('thicket-' + k, JSON.stringify(
 const brought = location.hash.startsWith('#%5B') && location.hash.slice(1); if (brought) history.replaceState(null, '', location.pathname); // out of the address at once, so PostHog never sees it
 const OURS = /^(thicket-|ph_\w+_posthog$)/, both = (k, here, old) => here == null ? old // for someone who already played at the new address: nothing from either one is lost
   : k === 'thicket-plots' ? (old = old.filter(Boolean), here.map(p => p || old.shift() || null)) : /-(tally|owed)$/.test(k) ? plus(here, old)
-  : Array.isArray(here) ? [...new Set([...old, ...here].map(x => JSON.stringify(x)))].map(x => JSON.parse(x)) : typeof here === 'object' ? {...old, ...here} : here;
+  : Array.isArray(here) ? [...new Set([...old, ...here].map(x => JSON.stringify(x)))].map(x => JSON.parse(x)) : typeof here === 'object' ? {...old, ...here} : old; // the page has already saved its own language and game here
 const moving = fetch('moved.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).then(async m => {
   const wait = () => new Promise(() => {}); // the page is about to go, so nothing that waits for this should start
   if (m?.go && location.origin === m.old && !navigator.userActivation?.hasBeenActive) {
-    const was = !!me; if ((await PublicKeyCredential.getClientCapabilities()).relatedOrigins === false) return; // this browser couldn't log in there. One too old to say so fails here, and stays too
+    if ((await PublicKeyCredential.getClientCapabilities()).relatedOrigins === false) return; // this browser couldn't log in there. One too old to say so fails here, and stays too
     if (!(await fetch(`${m.origins[0]}/account`, {signal: AbortSignal.timeout(4000)})).ok) return; // a device that can't reach the new address, or its logins, stays here
     if (navigator.userActivation?.hasBeenActive) return; // someone may be typing by now
+    otherTab(); const was = !!me; // another tab may have logged in meanwhile
     if (was) { await sync(); if (me && unsent.size) return; await $('leave').onclick(); if (me) return; } // the login has everything then. If it couldn't be saved, the next visit tries again
     const kept = Object.entries(localStorage).filter(([k]) => OURS.test(k) && k !== 'thicket-moved' && !(was && k.startsWith('ph_')));
     location.replace(`${m.origins[0]}/#${encodeURIComponent(JSON.stringify([...kept, ['thicket-moved', String(was)]]))}`); return wait(); // what follows # is never sent to a server

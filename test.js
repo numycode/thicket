@@ -638,8 +638,8 @@ const account = route => new Promise((ok, no) => {
     // Moving to a new address, with and without a login.
     {
       const move = go => fs.writeFileSync(path.join(folder, 'moved.json'), JSON.stringify({ origins: [NEW], old: SITE, go }));
-      const all = p => p.evaluate("waiting.then(() => ({ name: me?.name, favs: Object.keys(favs), acorns: tally['Acorn catcher'], cards: bdays.map(b => b.name).join(), vol: load('vol', null) }))");
-      const play = p => p.evaluate(() => { favs = { Bluey: true }; keep('favs', favs, 'fav Bluey'); tick('Acorn catcher'); stampCard(cardKey({ name: 'Zoë #1', m: 3, d: 4 }), 1); save('vol', 33); });
+      const all = p => p.evaluate("waiting.then(() => ({ name: me?.name, favs: Object.keys(favs), acorns: tally['Acorn catcher'], cards: bdays.map(b => b.name).join(), vol: load('vol', null), game: load('game', null) === 'moved' }))");
+      const play = p => p.evaluate(() => { favs = { Bluey: true }; keep('favs', favs, 'fav Bluey'); tick('Acorn catcher'); stampCard(cardKey({ name: 'Zoë #1', m: 3, d: 4 }), 1); save('vol', 33); save('game', 'moved'); });
       const arrives = async p => { await p.goto(`${SITE}/index.html`); await p.waitForURL(u => u.href === `${NEW}/`); await p.waitForFunction("eps.length && performance.getEntriesByType('navigation')[0].type === 'reload'"); };
       const mine = { name: undefined, favs: ['Bluey'], acorns: 1, cards: 'Zoë #1', vol: 33 };
       const { p: guest } = await device(), { p: member } = await device();
