@@ -74,6 +74,8 @@ grep -n '/\* ----' index.html
 - `PHONE` is true for small touch screens, and drops extras such as falling snow.
 - `body[data-time]` is `day`, `dusk` or `night`. `body.xmas` is on all December.
 - The playroom has five games in `GAMES`: dress up, colouring, matching, garden, music. Stickers for playing are in `TOYS`, and a show's sticker comes after watching it for 3 minutes.
+- Garden: a seed can be watered right away, and after that every drink needs 3 minutes (`DRINK`). A sprout used to skip the wait, and the owner asked for one (26 December 2026).
+- A watered plant once vanished until it was clicked again (26 December 2026). It was never reproduced. The plant grew from size zero on each drink, and a browser that stops there would show nothing until the next click redraws it, so the plant now only squashes and never starts from nothing. A double click could also bloom a flower and pick it at once, so a new bloom can't be picked for a second.
 - Space pauses. Keys 1 to 8 play the mushrooms.
 - The thumbs are `#votes`, and show only while an episode is on or paused. The owl explains them on the loading screen (`#tip`).
 

@@ -208,6 +208,7 @@ The look mixes Sprout's 2007 and 2012 sites, leaning toward 2007.
 - **Bramble:** a simple hedgehog, not overly cute. Flips only when clicked and otherwise doesn't turn. The Santa hat must not be cut off.
 - **Mushrooms** have no faces.
 - **Background:** one tall picture that scrolls with the page, not a fixed one.
+- **Trees:** the kite, apple, acorn and honey hanging from the branches swing and play a few notes when clicked (`.hang`, `CHIMES`). Like the trees, they only show when the window is wide enough.
 - **Phones** get the same design, not a simplified one.
 - The page changes with day, dusk and night, and has a Christmas theme.
 - Keep it light on phone battery. Constant animations are turned off on touch screens, and `prefers-reduced-motion` is respected.

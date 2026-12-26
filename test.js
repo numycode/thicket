@@ -115,6 +115,15 @@ const account = route => new Promise((ok, no) => {
     assert.equal(await pressed(), 'false,false');
     assert.deepEqual(await page.evaluate("sent.splice(1).map(e => [e.event, e.properties.show === cur.ep.show, e.properties.vote, e.properties.was])"), [['vote', true, 'up', 'none'], ['vote', true, 'down', 'up'], ['vote', true, 'none', 'down']]);
 
+    // Every drink but a seed's first needs a wait, a plant never shrinks away when watered, and the click that makes it bloom can't pick it too.
+    const patch = () => page.evaluate("open('garden', true), $('plot').querySelector('[data-p=\"0\"]').click(), [plots[0]?.s ?? null, flowers.length, getComputedStyle($('plot').querySelector('.stalk') || $('plot')).animationName]");
+    const drinks = []; for (const wait of [0, 0, 0, 181e3, 181e3, 181e3, 0, 2000]) { await page.clock.fastForward(wait); drinks.push(await patch()); }
+    assert.deepEqual(drinks, [[0, 0, 'none'], [1, 0, 'squash'], [1, 0, 'wig'], [2, 0, 'squash'], [3, 0, 'squash'], [4, 0, 'squash'], [4, 0, 'lilt'], [null, 1, 'none']]);
+    // The things hanging from the trees swing when clicked, on both sides.
+    await page.setViewportSize({ width: 1440, height: 900 }); await page.waitForTimeout(200);
+    for (const side of ['first', 'last']) { const toy = page.locator('.hang')[side](); await toy.click(); assert.match(await toy.getAttribute('class'), /swing/); }
+    await page.setViewportSize({ width: 1100, height: 900 });
+
     // What is counted: the visit, the seconds watched and what went wrong.
     const before = await page.evaluate('seconds');
     await page.clock.runFor(20000);
