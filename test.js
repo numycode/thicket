@@ -260,6 +260,10 @@ const account = route => new Promise((ok, no) => {
         `the page is ${wide} wide on a ${width} screen`);
     }
 
+    // A round svg cuts off the corners of its icon unless its overflow is visible.
+    const cut = await page.evaluate(() => [...document.querySelectorAll('svg:not([viewBox])')].filter(s => getComputedStyle(s).borderRadius === '50%' && getComputedStyle(s).overflow !== 'visible').map(s => s.parentElement.outerHTML.slice(0, 80)));
+    assert.deepEqual(cut, [], 'icons cut off by their circle');
+
     // Phones have no volume slider, so the buttons under the TV are laid out differently there. Every label must fit its button.
     const phone = await browser.newPage({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
     await phone.route('**/*', serve);

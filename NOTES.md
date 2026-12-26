@@ -68,6 +68,7 @@ grep -n '/\* ----' index.html
 ```
 
 - Icons for shows and games are `i-...` symbols, button icons `u-...`, menu icons `n-...`.
+- A round `svg` cuts its icon to a circle that fits inside its padding, so the corners of wide icons went missing until 26 December 2026. The rule above `.shut` turns that off with `overflow:visible`. Add any new round icon spot to it; `test.js` names the ones that were missed. Every `i-` icon was measured and fits inside the circles.
 - Later CSS overrides earlier CSS in several places, mostly for phones. Search for every rule on a selector before changing one.
 - When a rule changes `#frame`'s sides or width, set `--wood` or `--w` with it. The shrinking is worked out from them.
 - A 16:9 Sid the Science Kid episode showed a black bar on the left only, on an iPhone in Big TV (26 December 2026). The video has no bars. YouTube's page had its picture 47 pixels too far right, which seems to have cut off its right side. On iPhones that page works out the picture's place from its own size, but only when the size changes, and it got offsets like that while the TV slid from one shape to another. So the TV now changes in one step, and `settle()` changes the size once more. With YouTube's real player and a pretend iPhone, that put a picture moved by 47 pixels back in place, and a `resize` event without a new size didn't. What made it stick on the real iPhone wasn't seen, and the fix wasn't tried on one.

@@ -217,6 +217,8 @@ body.xmas[data-time=day]{--sky:#7fb6dc;--sky2:#e4f1f8;--hill:#f4f9fd;--hill2:#cf
 <style>
 header{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 22px;padding:12px 8px 12px}
 .ic{stroke:#4a2c17;stroke-width:2.600;stroke-linejoin:round;stroke-linecap:round}.ic .s{stroke:#fff;stroke-width:3;fill:none;opacity:.75}.ui{stroke:#fff;fill:none;stroke-linejoin:round;stroke-linecap:round}
+/* a round svg cuts its icon to a circle inside the padding. Bramble in the login button has a viewBox and needs that cut */
+:is(#shows12,#blocks,#all,#lold,#book,#tabs) svg:not([viewBox]){overflow:visible}
 .shut{opacity:var(--shut,0)}.ey{opacity:var(--open,1)}
 .logo{display:block;text-decoration:none;margin-top:-34px}
 .logo svg{display:block;width:min(350px,calc(100vw - 72px));height:auto;overflow:visible}
