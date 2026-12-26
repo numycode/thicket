@@ -97,6 +97,8 @@ CodeQL reports `save()` as storing birthdays in plain text. That is known and wa
 
 Left as they are, on purpose: anyone on the private network can use up all 1,000 logins in seconds, a login lasts a year, and a lost passkey can't be recovered.
 
+The inbox uses the same login, so two risks accepted then now cover the notes too. PostHog's and YouTube's scripts run on the main page and could ask for the notes while the owner is logged in, and the other apps on that hostname get the login cookie.
+
 **Post-quantum,** as of December 2026:
 
 | Part | State |

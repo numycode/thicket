@@ -28,7 +28,7 @@ const $ = id => document.getElementById(id);
 
 // Notes are other people's words, so they only ever go in as text.
 function row([line, done]) {
-  let note; try { note = JSON.parse(line); } catch { note = {at: 'Damaged note', text: line}; }
+  let note; try { note = JSON.parse(line); note.text.trim(); } catch { note = {at: 'Damaged note', text: line}; }
   const li = document.createElement('li'), words = document.createElement('div'), when = document.createElement('small'), text = document.createElement('p'), b = document.createElement('button');
   when.textContent = [note.at, note.name].filter(Boolean).join(', from ');
   text.textContent = note.text;
