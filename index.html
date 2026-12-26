@@ -1080,6 +1080,7 @@ $('vol').onchange = e => save('vol', +e.target.value);
 $('vol').oninput = () => volume();
 $('file').onended = ended;
 $('file').onloadedmetadata = e => fit(e.target.videoWidth / e.target.videoHeight);
+$('file').onplay = () => ticked = performance.now(); // time before it started isn't watch time
 $('file').onplaying = () => fails = 0;
 $('file').onerror = () => { if (cur?.ep.file) { problem('video file did not play'); broken(); } };
 $('file').oncontextmenu = e => e.preventDefault();
@@ -1513,7 +1514,7 @@ function onYouTubeIframeAPIReady(again) {
     playerVars: {controls: 0, disablekb: 1, playsinline: 1, rel: 0, ...(lang === 'es' ? {hl: 'es', cc_lang_pref: 'es', cc_load_policy: 1} : {})},
     events: {
       onReady: () => { const late = demo; yt = p; demo = false; resolvePlayer(); if (again) again(); else if (late && cur) live(); },
-      onStateChange: ({data}) => { if (data === YT.PlayerState.PLAYING) { subtitles(); fails = 0; playing = true; glide(1); label(); } else if (data === YT.PlayerState.PAUSED && playing) { // the video itself was clicked: Thicket does the pausing
+      onStateChange: ({data}) => { if (data === YT.PlayerState.PLAYING) { subtitles(); fails = 0; if (!playing) ticked = performance.now(); playing = true; glide(1); label(); } else if (data === YT.PlayerState.PAUSED && playing) { // the video itself was clicked: Thicket does the pausing
         const v = onScreen; playing = false;
         setTimeout(() => { if (v !== onScreen || playing || yt.getPlayerState() !== 2) return; if (Date.now() - heardAt < 2000) startMuted(); else pause(!document.hidden && !away); }, 250);
       } else if (data !== 3) playing = false; if (data === YT.PlayerState.ENDED) { if (mode === 'ads') clip(); else if (mode === 'show' && !cur.ep.file && !nextPart()) ended(); } },

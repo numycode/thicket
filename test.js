@@ -139,6 +139,11 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
     const counted = await page.evaluate('seconds');
     await page.clock.fastForward(20000);
     assert.ok(Math.abs(await page.evaluate('seconds') - counted - 20) <= 2, 'time between turns is counted'); // the clock also runs on by itself
+    // Only while something plays: a video that starts long after the last turn counts from its start, and one that was only loading keeps its time.
+    const adds = states => page.evaluate(states => { const s = seconds; ticked = performance.now() - 20000; states.forEach(x => set(x)); return s; }, states).then(async s => (await page.clock.runFor(1000), await page.evaluate('seconds') - s));
+    assert.ok(await adds([2, 1]) < 5, 'paused time is not watch time');
+    assert.ok(await adds([3, 1]) > 15, 'time before loading still counts');
+    assert.ok(await page.evaluate("ticked -= 20000, $('file').onplay(), performance.now() - ticked") < 1000, 'the same for your own videos');
 
     // Four minutes into a show, Live joins it there instead of starting it again.
     const late = await page.evaluate(() => { let t = Date.now(); while (Math.floor(onAt(new Date(t)).offset) !== 240) t += 100; return t; }); // small steps land early in that second, so the running clock doesn't leave it
