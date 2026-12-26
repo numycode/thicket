@@ -107,6 +107,7 @@ Later reviews found ways to lose or misplace progress, all fixed and in `test.js
 - If the passkey is lost, so are the saved cards.
 - A removed card's name and date stay in the browser that knew it, unlocked, and in the locked list, so other devices remove it too. Logging out clears them.
 - Cards that can't be locked stay in the browser after a logout, and the owl says so. The next login there takes them in.
+- **Known and left alone:** if the server refuses the cards because the login is full (50,000 characters, far above normal use), logging out right after removing a card fails until a reload. And if the server itself ends a login, PostHog can count one like too few when that person logs in again there.
 - The server can see roughly how long the list is, and when it changed.
 - In tests, Chromium's pretend passkeys can't take their secret to a second device, so `test.js` copies it by hand.
 
