@@ -14,7 +14,7 @@ const MOCK = `window.YT = {PlayerState: {ENDED: 0, PLAYING: 1, PAUSED: 2}, Playe
   let st = -1, v = {}; window.fail = data => { const id = window.last; o.events.onError({data}); return id; }; window.set = s => { st = s; o.events.onStateChange({data: s}); };
   Object.assign(this, {loadVideoById: x => { v = x; window.last = x.videoId; setTimeout(() => set(1), 10); }, cueVideoById: x => v = x,
     playVideo: () => set(1), pauseVideo: () => set(2), stopVideo: () => st = 5, getPlayerState: () => st, getCurrentTime: () => 100, getDuration: () => 1500,
-    mute() {}, unMute() {}, setVolume() {}, getOption: () => [], setOption() {}, destroy() {}});
+    mute() {}, unMute() {}, setVolume() {}, getOption: () => [], loadModule: m => window.track = m, setOption: (m, k, t) => window.track = t, destroy() {}});
   setTimeout(() => o.events.onReady({}), 10); }}; onYouTubeIframeAPIReady();`;
 // For check.html. Each video answers in its own way: a length in seconds, an error number, or nothing at all.
 const FINDER_MOCK = `window.YT = {Player: function (id, o) {
@@ -108,6 +108,32 @@ const account = route => new Promise((ok, no) => {
       await page.clock.runFor(500);
       assert.deepEqual(await page.evaluate('widths.slice(-2)'), ['calc(100% - 1px)', ''], `YouTube is made to place the picture again after ${cause}`);
     }
+
+    // A video stays in the dark until it really plays, also between the pieces of one show.
+    const dark = () => page.evaluate("$('screen').className.includes('dip')");
+    await page.evaluate("window.quick = yt.loadVideoById; yt.loadVideoById = x => window.last = x.videoId; window.whole = cur.ep; cur.ep = { show: 'Pieces', title: 'Two', parts: [{ id: 'one', seconds: 60 }, { id: 'two', seconds: 60 }] }; show(cur.ep.parts[0], 0)");
+    assert.equal(await dark(), true, 'a video that is still loading is hidden');
+    await page.evaluate('set(1)');
+    assert.equal(await dark(), false, 'and comes on when it plays');
+    await page.evaluate('fadeOut(), set(0)');
+    assert.deepEqual([await page.evaluate('last'), await dark()], ['two', true], 'the next piece loads in the dark');
+    await page.evaluate('window.start = yt.playVideo; yt.playVideo = () => {}; startMuted()');
+    assert.equal(await dark(), true, 'starting again without sound also happens in the dark');
+    await page.clock.runFor(6100);
+    assert.equal(await dark(), false, "a video that won't start is shown, so its play button can be pressed");
+    await page.evaluate('yt.loadVideoById = quick; yt.playVideo = start; cur.ep = whole; show(whole, 0)');
+
+    // YouTube is told to keep subtitles off until someone asks for them, and the choice is remembered.
+    const subs = async () => { await page.clock.runFor(3100); return page.evaluate("[$('cc').getAttribute('aria-pressed'), track, load('cc', null)]"); };
+    assert.deepEqual(await subs(), ['false', {}, null]);
+    await page.click('#cc');
+    assert.deepEqual(await subs(), ['true', { languageCode: 'en' }, true]);
+    await page.evaluate("yt.getOption = () => [{ languageCode: 'fr' }]; subbed = null; subtitles()");
+    assert.equal((await subs())[1].languageCode, 'en', 'another language is not used instead of English');
+    await page.evaluate("yt.getOption = () => [{ languageCode: 'fr' }, { languageCode: 'en', name: 'by a person' }]; subbed = null; subtitles()");
+    assert.equal((await subs())[1].name, 'by a person', 'subtitles written by a person come first');
+    await page.click('#cc');
+    assert.deepEqual(await subs(), ['false', {}, false]);
 
     // A thumb is sent and remembered, the other one replaces it, and pressing it again takes it back.
     const pressed = () => page.evaluate("[...document.querySelectorAll('[data-vote]')].map(b => b.getAttribute('aria-pressed')).join()");
@@ -638,10 +664,10 @@ const account = route => new Promise((ok, no) => {
     // Moving to a new address, with and without a login.
     {
       const move = go => fs.writeFileSync(path.join(folder, 'moved.json'), JSON.stringify({ origins: [NEW], old: SITE, go }));
-      const all = p => p.evaluate("waiting.then(() => ({ name: me?.name, favs: Object.keys(favs), acorns: tally['Acorn catcher'], cards: bdays.map(b => b.name).join(), vol: load('vol', null), game: load('game', null) === 'moved' }))");
-      const play = p => p.evaluate(() => { favs = { Bluey: true }; keep('favs', favs, 'fav Bluey'); tick('Acorn catcher'); stampCard(cardKey({ name: 'Zoë #1', m: 3, d: 4 }), 1); save('vol', 33); save('game', 'moved'); });
+      const all = p => p.evaluate("waiting.then(() => ({ name: me?.name, favs: Object.keys(favs), acorns: tally['Acorn catcher'], cards: bdays.map(b => b.name).join(), vol: load('vol', null), game: load('game', null) }))");
+      const play = p => p.evaluate(() => { favs = { Bluey: true }; keep('favs', favs, 'fav Bluey'); tick('Acorn catcher'); stampCard(cardKey({ name: 'Zoë #1', m: 3, d: 4 }), 1); save('vol', 33); save('game', 'color'); });
       const arrives = async p => { await p.goto(`${SITE}/index.html`); await p.waitForURL(u => u.href === `${NEW}/`); await p.waitForFunction("eps.length && performance.getEntriesByType('navigation')[0].type === 'reload'"); };
-      const mine = { name: undefined, favs: ['Bluey'], acorns: 1, cards: 'Zoë #1', vol: 33 };
+      const mine = { name: undefined, favs: ['Bluey'], acorns: 1, cards: 'Zoë #1', vol: 33, game: 'color' };
       const { p: guest } = await device(), { p: member } = await device();
       await play(guest); await play(member);
       await member.fill('#lname', 'Mover'); await member.click('#lform .green'); await says(member, "You're in!"); await member.evaluate('sync()');
@@ -669,7 +695,7 @@ const account = route => new Promise((ok, no) => {
       await twice.goto(`${NEW}/`); await twice.waitForFunction('eps.length');
       await twice.evaluate(() => { favs = { Kipper: true }; keep('favs', favs); tick('Acorn catcher'); award('Kipper'); stampCard(cardKey({ name: 'Newt', m: 1, d: 1 }), 1); plots[0] = { k: 'tulip', s: 2, at: 2 }; keep('plots', plots); });
       move(true); await arrives(twice);
-      assert.deepEqual(await all(twice), { name: undefined, favs: ['Bluey', 'Kipper'], acorns: 2, cards: 'Zoë #1,Newt', vol: 33 });
+      assert.deepEqual(await all(twice), { name: undefined, favs: ['Bluey', 'Kipper'], acorns: 2, cards: 'Zoë #1,Newt', vol: 33, game: 'color' });
       assert.deepEqual(await twice.evaluate('[stickers, plots.map(p => p && p.k), owed["Acorn catcher"]]'), [['Bluey', 'Kipper'], ['tulip', 'sunflower', null, null, null], 2]);
       await twice.context().close();
       const down = route => route.request().method() === 'POST' ? route.fulfill({ status: 502 }) : route.fallback();
@@ -687,7 +713,13 @@ const account = route => new Promise((ok, no) => {
       assert.deepEqual(await all(member), { ...mine, favs: [], acorns: undefined, cards: '' }, 'a login keeps its things on the server');
       await member.click('#lin'); await says(member, "You're in!"); await member.evaluate('sync()');
       assert.deepEqual(await all(member), { ...mine, name: 'Mover' }, 'the old passkey opens the login and its cards');
-      const { p: fresh } = await device();
+      // Another tab logs in while the page checks the new address: what is there now belongs to that login, so the page must notice.
+      move(false); const { p: late } = await device(), tab = await late.context().newPage();
+      await tab.route('**/*', route => route.fulfill({ body: '' })); await tab.goto(SITE); move(true);
+      await late.route(`${NEW}/account`, async route => { if (route.request().method() === 'GET') { await tab.evaluate("localStorage.setItem('thicket-me', '{\"id\":\"x\",\"name\":\"Late\"}')"); await new Promise(ok => setTimeout(ok, 300)); } return route.fallback(); });
+      await arrives(late); assert.equal(await late.evaluate("load('moved', null)"), true, 'a login from another tab is not taken for nobody');
+      await late.context().close();
+      move(false); const { p: fresh } = await device();
       await fresh.goto(`${NEW}/index.html#${encodeURIComponent('[["thicket-vol","1"]]')}`, { referer: 'https://evil.example/' }); await fresh.waitForFunction('eps.length'); await fresh.evaluate('moving');
       assert.deepEqual([(await all(fresh)).vol, fresh.url()], [null, `${NEW}/index.html`], 'only the old address may bring things, and nothing stays in the address');
       fs.rmSync(path.join(folder, 'moved.json'));

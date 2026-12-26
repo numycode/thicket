@@ -206,6 +206,8 @@ Keep these behaviours. Each one was asked for or fixes a real bug:
 - Autoplay works. If the browser blocks sound, the video starts muted and the next click or key turns sound on.
 - The TV shrinks to the picture, in Big TV and the normal size, so older shows have no black bars. Only its width changes, in one step without a slide, and the buttons under it keep theirs. Bars that are part of the video itself stay.
 - After the TV changes size and when a video starts, `settle()` makes the player 1 pixel narrower for a moment. Without it, iPhones can show the picture off to one side.
+- Every change on the screen fades to dark and back: shows, ads, and the pieces of a show with `parts`. A YouTube video stays dark until it really plays. After 6 seconds it is shown anyway, because it may need a click on YouTube's own button.
+- The CC button turns subtitles on and off, and that browser remembers it (`cc`). Until someone presses it they are off in English and on in Spanish. `subtitles()` has to say on or off for every video, because YouTube turns its own on without being asked.
 - Thicket does the pausing, not YouTube. The paused card hides YouTube's own pause screen.
 - No arrow-key skipping and no hold for 2x speed (`controls: 0`, `disablekb: 1`).
 - Picking a show stays on that show, even if a video fails or the phone was locked. It must not jump to another show.
@@ -238,7 +240,7 @@ The page is written in English, and `speak()` swaps the text. Episodes don't cha
 - **New fixed text:** add it to `ES`.
 - **New text with a name or number in it:** add a pattern to `SAY_ES`.
 - Show and episode titles stay in English.
-- Spanish captions use a YouTube option that isn't documented (`setOption('captions', 'track', ...)`). If it breaks, captions fall back to English.
+- Subtitles use a YouTube option that isn't documented (`setOption('captions', 'track', ...)`). If it breaks, Spanish ones fall back to English.
 
 ## Saved data
 
@@ -424,11 +426,13 @@ The site can get a second address, a [Tailscale Service](https://tailscale.com/k
 
 - **Wanted, with no official full episodes found:** Oobi, Blue's Clues with Steve (the original, not the newer series), Noodle and Doodle, Fetch! with Ruff Ruffman, Rugrats, Wonder Pets (the original, not In the City).
 - **Doc McStuffins:** Disney's two full episodes have a Disney+ ad burned into the corner, so the site uses compilations and clips instead.
-- **Bill Nye the Science Guy:** the most wanted show. No full episode is free in the US, so the site joins the 26 two-minute pieces from Bill Nye's own channel and one official song into five episodes. Only the first piece of each episode keeps its intro. Full ones need discs. Don't use the many fan uploads.
+- **Bill Nye the Science Guy:** the most wanted show. No full episode is free in the US, so the site joins the 26 two-minute pieces from Bill Nye's own channel and one official song into three episodes. Each runs like a real one: titles, experiments, then a song. Only the first piece keeps its intro. Two of the three end with the closing title; Energy and forces ends with a song that has none. Full ones need discs. Don't use the many fan uploads.
 - **The Eyes of Nye** (Bill Nye's 2005 show) isn't what people mean by Bill Nye. The owner turned it down in December 2026, so don't add it unless asked.
 - **Kratts' Creatures:** three episodes joined from clips on the Kratt brothers' own channel. No full episode is official.
 - **Rocky Mountain Holiday** (John Denver and the Muppets, 1983): two songs from John Denver's official channel, under The Muppets. The whole special is only on disc.
 - **Lilo & Stitch: The Series:** 12 full episodes. All but Richter have a Disney+ ad in the corner.
+- **Star Wars:** The Clone Wars, Rebels and LEGO Star Wars, from the official Star Wars Kids channel, which keeps adding episodes. Nearly all have a small logo and Disney+ line in the corner.
+- **Bluey:** keep each episode to two or three real ones. Split longer compilations.
 - **Bear in the Big Blue House:** only two official full episodes found.
 - **LeapFrog:** wanted as TV shows, not the movies.
 - **Discs:** these may fill the gaps. Put the MP4s in `videos/` and use `file`. Oobi clips are bonus features on some 2003 and 2004 Nick Jr. DVDs.
