@@ -187,6 +187,8 @@ A passkey is a signature, so nobody can collect one today and break it later. Th
 - Events take 2 to 4 minutes to show up, and not in order. An empty list right after a visit doesn't mean it is broken.
 - Its SQL reads a date without a time zone in the project's own time zone, not UTC. `now() - INTERVAL 1 HOUR` avoids the question.
 - Every scout run costs money, even when it finds nothing: about $0.08 to $0.13 each in December 2026. The Viewing depth and Visit to watch scouts need 30 and 50 viewers a week by their own rules, so a pre-check keeps them from starting until there are that many.
+- A person's `name` is on an event only if they were already logged in when it was sent, even though PostHog later joins the older events to them. So filtering by the person property `name` misses what they did before logging in, and so does `viewer`. To see all of it, open the person under People.
+- The dropdowns on a dashboard (quick filters) only take event properties, not person properties. That is why `viewer` exists (December 2026). Events from before it don't have it. PostHog's connector for Claude can't create a quick filter, so the owner has to.
 - Until pull request 16 (25 December 2026) each visit counted as a new browser, so older visits can't be joined.
 
 ## What was found for each show
