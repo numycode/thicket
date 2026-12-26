@@ -97,11 +97,42 @@ with tempfile.TemporaryDirectory() as d:
         assert save(f'theme=dark mode; {phone}; a="', {})[1].get('id') == me['id'], "another app's cookies"
         assert save(phone, {})[1]['data'] == got
         assert send(wren.use('login'))[1]['data'] == {}, "nobody else's"
-        for bad in ({'stickers': 'Bluey'}, {'tally': {'a': 'b'}}, {'favs': ['Bluey']}, {'favs': {'Bluey': 1}}, {'wear': 3}, {'more': []}, []):
+
+        # Counts add up: each browser sends everything it counted since it logged in, as often as it likes.
+        counts = lambda who, n: save(who, {'count': {'caught': n}})[1]['data']['tally']['caught']
+        assert [counts(phone, 5), counts(phone, 5), counts(laptop, 3), counts(phone, 6), counts(phone, 2)] == [5, 5, 8, 9, 9]
+        tablet = send(robin.use('login'))[2].split(';')[0]
+        assert counts(tablet, 1) == 10, 'a new login starts counting again'
+        assert send({'do': 'save'}, tablet)[1]['counted'] == {'caught': 1}, 'a browser that forgot can go on from there'
+        send({'do': 'leave', 'data': {'count': {'caught': 2}}}, tablet)
+        assert save(phone, {})[1]['data']['tally'] == {'Musician': 8, 'Singer': 1, 'Copycat': 1, 'caught': 11}
+        assert [save(phone, {'count': {str(n): 0 for n in range(a, a + 30)}})[0] for a in (0, 30)] == [200, 400], 'a browser counts 50 things at most'
+        assert save(phone, {})[1]['counted'].keys() == {'caught', *map(str, range(30))}
+        # Flowers join, the newest 24 stay, and one heart, thumb, picture or patch at a time can go.
+        save(phone, {'flowers': ['11 tulip', '13 daisy']})
+        assert save(laptop, {'flowers': ['12 berry', '11 tulip']})[1]['data']['flowers'] == ['11 tulip', '12 berry', '13 daisy']
+        assert save(phone, {'flowers': [f'{n} tulip' for n in range(20, 60)]})[1]['data']['flowers'][0] == '36 tulip'
+        mine = save(phone, {'votes': {'Bluey': 'up', 'Kipper': 'down'}, 'paint': {'1': {'0': 3}}, 'plots': {'0': {'k': 'tulip', 's': 1, 'at': 5}}, 'ontv': 1})[1]['data']
+        assert (mine['votes'], mine['paint'], mine['plots'], mine['ontv']) == ({'Bluey': 'up', 'Kipper': 'down'}, {'1': {'0': 3}}, {'0': {'k': 'tulip', 's': 1, 'at': 5}}, 1)
+        mine = save(laptop, {'votes': {'Kipper': False}, 'paint': {'1': False}, 'plots': {'0': False}})[1]['data']
+        assert (mine['votes'], mine['paint'], mine['plots']) == ({'Bluey': 'up'}, {}, {})
+        # Locked cards: a browser that hasn't seen the newest ones can't replace them.
+        cards = lambda who, n, box: save(who, {'cards': {'n': n, 'box': box}})[1]['data']['cards']['box']
+        assert [cards(phone, 1, 'a'), cards(laptop, 1, 'b'), cards(laptop, 2, 'c'), cards(phone, 2, 'd')] == ['a', 'a', 'c', 'c']
+        for bad in ({'stickers': 'Bluey'}, {'tally': {'a': 'b'}}, {'favs': ['Bluey']}, {'favs': {'Bluey': 1}}, {'wear': 3}, {'count': {'caught': -1}}, {'count': {str(n): 1 for n in range(51)}}, {'count': {'x' * 31: 1}}, {'count': {'caught': True}}, {'votes': {'Bluey': 'sideways'}}, {'plots': {'0': {'k': 'tulip'}}}, {'paint': {'0': {'1': 'red'}}}, {'cards': {'n': 1}}, {'flowers': [1]}, {'more': []}, []):
             assert save(phone, bad)[0] == (400 if bad else 200), bad
-        assert save(phone, {'stickers': ['x' * 15000]})[0] == 200
-        assert save(phone, {'stickers': ['y' * 15000]})[0] == 413, 'one login keeps a limited amount'
-        assert save(phone, {'stickers': ['x' * 30000]})[0] == 413
+        assert save(phone, {'stickers': ['x' * 30000]})[0] == 200
+        assert save(phone, {'stickers': ['y' * 30000]})[0] == 413, 'one login keeps a limited amount'
+        assert save(phone, {'stickers': ['x' * 60000]})[0] == 413
+
+        # A note carries the login of the cookie, whatever it says itself.
+        def write(cookie, **more):
+            c = http.client.HTTPConnection('127.0.0.1', PORT, timeout=5)
+            c.request('POST', '/feedback', json.dumps({'text': 'hi', **more}), {'Content-Type': 'application/json', 'Cookie': cookie, 'Tailscale-User-Login': 'someone'})
+            assert c.getresponse().status == 204
+            note = json.loads(Path(d, 'feedback.jsonl').read_text().splitlines()[-1]); note.pop('at'); return note
+        assert write(phone, name='Wren', id='x') == {'name': 'Robin', 'id': me['id'], 'text': 'hi'}
+        assert write('', name='Wren') == write('__Host-thicket=nonsense') == {'text': 'hi'}
 
         # Logged out here, still logged in there.
         assert send({'do': 'leave', 'data': {'favs': {'Oobi': True}}}, phone)[1:] == ({}, '__Host-thicket=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict')
@@ -114,6 +145,7 @@ with tempfile.TemporaryDirectory() as d:
         # The owner's inbox. Being called Robin isn't enough: only the server's own list counts.
         inbox = lambda who, **more: send({'do': 'notes', **more}, who)
         box = Path(d, 'feedback.jsonl')
+        box.unlink()  # the notes from above
         assert inbox('')[:2] == inbox(phone)[:2] == (200, {}), 'logged out'
         assert inbox(laptop)[0] == inbox(laptop, note='x', done=True)[0] == 403
         with sqlite3.connect(Path(d, 'accounts.db')) as c:  # how the owner gets in, from CLAUDE.md

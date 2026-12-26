@@ -34,16 +34,20 @@ class Box(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def logins(self): return Path(self.server.path).with_name('accounts.db')
+
+    def token(self):  # other apps on this machine share the cookies, and Python's own reader gives up at one it doesn't like
+        cookie = re.search(r'(?:^|; *)__Host-thicket=([\w-]+)', self.headers['Cookie'] or '')
+        return cookie[1] if cookie else ''
+
     def account(self):
         try:
             size = int(self.headers['Content-Length'])
             if not 0 < size <= accounts.BIGGEST + 5000:
                 return 413, b''
             ask = json.loads(self.rfile.read(size))
-            # Other apps on this machine share the cookies, and Python's own reader gives up at one it doesn't like.
-            cookie = re.search(r'(?:^|; *)__Host-thicket=([\w-]+)', self.headers['Cookie'] or '')
             with self.turn:
-                reply, self.cookie = accounts.answer(Path(self.server.path).with_name('accounts.db'), self.server.asked, ask, self.headers['Host'], cookie[1] if cookie else '')
+                reply, self.cookie = accounts.answer(self.logins(), self.server.asked, ask, self.headers['Host'], self.token())
                 if 'done' in reply:  # someone who may read the notes, for inbox.html
                     done, file = set(reply['done']), Path(self.server.path)
                     lines = file.read_text('utf-8', 'replace').split('\n') if file.exists() else []
@@ -67,8 +71,14 @@ class Box(BaseHTTPRequestHandler):
             return 400
         if not 0 < len(text) <= LONGEST:
             return 400
-        # Only the words and the time. Who sent it is never written down.
-        line = json.dumps({'at': datetime.now().isoformat(' ', 'minutes'), 'text': text}, ensure_ascii=False)
+        try:
+            with self.turn:
+                who = accounts.signature(self.logins(), self.token())
+        except Exception as e:  # the note matters more than who wrote it
+            print('could not look up a login:', repr(e), file=sys.stderr)
+            who = {}
+        # Only the words, the time and the Thicket login, if there is one. Who Tailscale says sent it is never written down.
+        line = json.dumps({'at': datetime.now().isoformat(' ', 'minutes'), **who, 'text': text}, ensure_ascii=False)
         try:
             line = (line + '\n').encode()
         except UnicodeEncodeError:  # half an emoji

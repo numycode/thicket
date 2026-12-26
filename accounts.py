@@ -2,7 +2,7 @@
 import base64, functools, hashlib, json, secrets, sqlite3, time
 from contextlib import closing
 
-BIGGEST = 20_000     # characters of JSON one login can keep; the site needs about 3,000
+BIGGEST = 50_000     # characters of JSON one login can keep; the site needs about 8,000, and a few more for each birthday
 YEAR = 365 * 86400   # seconds a browser stays logged in
 SESSIONS = 20        # browsers one login stays logged in on; the oldest goes first
 ASKED = 50_000       # shortcut: passkey questions remembered at once; more than this in 10 minutes pushes out people who are logging in
@@ -14,9 +14,10 @@ TABLES = """
 CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, data TEXT NOT NULL DEFAULT '{}');
 CREATE TABLE IF NOT EXISTS passkeys (id TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users ON DELETE CASCADE, site TEXT NOT NULL, key BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users ON DELETE CASCADE, until REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS counted (token TEXT PRIMARY KEY REFERENCES sessions ON DELETE CASCADE, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS readers (user TEXT PRIMARY KEY REFERENCES users ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS done (note TEXT PRIMARY KEY);
-"""
+"""  # counted: how much each logged-in browser has added to the counts so far
 
 
 class No(Exception):
@@ -29,25 +30,47 @@ def scramble(token): return hashlib.sha256(token.encode()).hexdigest()  # a stol
 def words(v): return isinstance(v, list) and all(isinstance(s, str) for s in v)
 
 
-FITS = {  # what a login keeps, and what each part has to look like
+def each(fits): return lambda v: isinstance(v, dict) and all(fits(x) for x in v.values())
+
+
+def number(n): return type(n) is int and 0 <= n < 2 ** 53  # what the page can count to
+
+
+FITS = {  # what a login keeps, and what each part has to look like. False takes one thing away.
     'stickers': words,
-    'favs': lambda v: isinstance(v, dict) and all(type(on) is bool for on in v.values()),
-    'tally': lambda v: isinstance(v, dict) and all(type(n) is int for n in v.values()),
+    'flowers': words,
+    'favs': each(lambda on: type(on) is bool),
+    'votes': each(lambda v: v is False or v in ('up', 'down')),
+    'paint': each(lambda page: page is False or each(number)(page)),
+    'plots': each(lambda p: p is False or isinstance(p, dict) and isinstance(p.get('k'), str) and number(p.get('s')) and number(p.get('at'))),
+    'ontv': lambda n: n is None or number(n),
+    'tally': each(number),  # from pages opened before "count" existed
+    'count': lambda v: each(number)(v) and all(len(k) <= 30 for k in v),
+    'cards': lambda c: isinstance(c, dict) and number(c.get('n')) and isinstance(c.get('box'), str),
     'wear': lambda v: v is None or isinstance(v, dict) and words(list(v.values()))}
 
 
-def blend(old, new):
-    """Two devices can save at different times. Stickers are never lost, each heart is its own change, and the newest outfit wins."""
+def blend(old, new, counted):
+    """Two devices can save at different times. Stickers and flowers are never lost, counts add up, each heart, vote, picture and garden patch is its own change, and the newest outfit wins."""
     if not isinstance(new, dict) or not all(k in FITS and FITS[k](v) for k, v in new.items()):
         raise No(400)
-    out = {**old, **new}
+    out = {**old, **{k: v for k, v in new.items() if k != 'count'}}
     if 'stickers' in new:
         out['stickers'] = list(dict.fromkeys(old.get('stickers', []) + new['stickers']))
-    if 'favs' in new:
-        out['favs'] = {show: on for show, on in {**old.get('favs', {}), **new['favs']}.items() if on}
+    if 'flowers' in new:  # each starts with the time it was picked, and the forest has room for 24
+        out['flowers'] = sorted({*old.get('flowers', []), *new['flowers']})[-24:]
+    for k in {'favs', 'votes', 'paint', 'plots'} & new.keys():
+        out[k] = {x: v for x, v in {**old.get(k, {}), **new[k]}.items() if v}
+    if 'cards' in new and new['cards']['n'] <= old.get('cards', {'n': 0})['n']:  # locked, so only a browser can join two lists: it has to have seen the last one
+        out['cards'] = old['cards']
     if 'tally' in new:
         was = old.get('tally', {})
         out['tally'] = {**was, **{k: max(n, was.get(k, 0)) for k, n in new['tally'].items()}}
+    for k, n in new.get('count', {}).items():  # a browser sends all it counted since it logged in, so sending it twice adds nothing
+        out['tally'] = {**out.get('tally', {}), k: out.get('tally', {}).get(k, 0) + max(0, n - counted.get(k, 0))}
+        counted[k] = max(n, counted.get(k, 0))
+    if len(counted) > 50:  # each of a login's browsers has its own copy, so keep it small
+        raise No(400)
     return out
 
 
@@ -112,6 +135,19 @@ def usable(key, auth):
     return key
 
 
+def owner(db, token):
+    return (db.execute('SELECT user FROM sessions WHERE token = ? AND until > ?', [scramble(token), time.time()]).fetchone() or [None])[0]
+
+
+def signature(path, token):
+    """Which login a note came from, going only by the cookie."""
+    if not token:
+        return {}
+    with closing(sqlite3.connect(path)) as db:
+        db.executescript(TABLES)
+        return dict(zip(('name', 'id'), db.execute('SELECT name, id FROM users WHERE id = ?', [owner(db, token)]).fetchone() or ()))
+
+
 def answer(path, asked, ask, host, token):
     """Returns what to send back, and the browser's new token: None leaves it alone, '' takes it away."""
     with closing(sqlite3.connect(path)) as db, db:
@@ -152,7 +188,7 @@ def answer(path, asked, ask, host, token):
             db.execute('INSERT INTO sessions VALUES (?, ?, ?)', [scramble(fresh), user, time.time() + YEAR])
             db.execute('DELETE FROM sessions WHERE user = ? AND token NOT IN (SELECT token FROM sessions WHERE user = ? ORDER BY until DESC LIMIT ?)', [user, user, SESSIONS])
         elif do in ('save', 'leave', 'notes'):
-            user, = db.execute('SELECT user FROM sessions WHERE token = ? AND until > ?', [scramble(token), time.time()]).fetchone() or [None]
+            user = owner(db, token)
             if not user:
                 return {}, None
         else:
@@ -166,18 +202,20 @@ def answer(path, asked, ask, host, token):
             return {'done': [note for note, in db.execute('SELECT note FROM done')]}, None
 
         name, data = db.execute('SELECT name, data FROM users WHERE id = ?', [user]).fetchone()
-        data = json.loads(data)
+        data, here = json.loads(data), scramble(fresh or token)
+        counted = json.loads((db.execute('SELECT data FROM counted WHERE token = ?', [here]).fetchone() or ['{}'])[0])
         if ask.get('data'):
             try:
-                data = blend(data, ask['data'])
+                data = blend(data, ask['data'], counted)
                 text = json.dumps(data)
                 if len(text) > BIGGEST:
                     raise No(413)
                 db.execute('UPDATE users SET data = ? WHERE id = ?', [text, user])
+                db.execute('INSERT OR REPLACE INTO counted VALUES (?, ?)', [here, json.dumps(counted)])
             except No:
                 if do != 'leave':  # logging out always works, even when the last changes can't be kept
                     raise
         if do == 'leave':
             db.execute('DELETE FROM sessions WHERE token = ?', [scramble(token)])
             return {}, ''
-        return {'id': user, 'name': name, 'data': data}, fresh
+        return {'id': user, 'name': name, 'data': data, 'counted': counted}, fresh
