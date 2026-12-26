@@ -165,6 +165,7 @@ A passkey is a signature, so nobody can collect one today and break it later. Th
 - Wrong subtitles are YouTube's automatic ones. Of the 872 episode videos on that day, YouTube's Data API listed subtitles written by people for 196. The site takes those first. Thicket can't correct the automatic ones.
 - The player's `tracklist` holds only subtitles written by people. Asking for a plain `{languageCode: 'en'}` gets the automatic ones too. After they were off, a new video ignores that until `loadModule('captions')`.
 - Pieces of a joined show used to flash YouTube's loading screen between them, because the player faded in before the video had loaded.
+- YouTube reports buffering, and `playing` stays true through it. A phone that came back to a picked show at that moment got sound with a black picture, because only a change of `playing` ends the dark. So `toYt()` clears it first.
 - Changing language rebuilds the player at the same spot, because caption language is set when a player is made.
 
 **Data**

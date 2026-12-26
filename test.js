@@ -120,6 +120,11 @@ const account = route => new Promise((ok, no) => {
     assert.equal(await dark(), false, "a video that won't start is shown, so its play button can be pressed");
     await page.evaluate('yt.loadVideoById = quick; yt.playVideo = start; cur.ep = whole; show(whole, 0)');
 
+    await page.clock.runFor(100);
+    await page.evaluate('window.picked = cur.show; cur.show = cur.ep.show; set(3); away = Date.now() - 2 * 60e3; back()');
+    assert.deepEqual([await page.evaluate('mode'), await dark()], ['show', false], 'a picked show that was loading when the phone was locked comes back with its picture');
+    await page.evaluate('cur.show = picked');
+
     // YouTube is told to keep subtitles off until someone asks for them, and the choice is remembered.
     const subs = async () => { await page.clock.runFor(3100); return page.evaluate("[$('cc').getAttribute('aria-pressed'), track, load('cc', null)]"); };
     assert.deepEqual(await subs(), ['false', {}, null]);

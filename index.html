@@ -975,13 +975,13 @@ async function measure(v) { // YouTube's player doesn't tell a video's shape, bu
 }
 let began = 0; // where the video was told to start
 function show(v, from) { // a YouTube video on the screen
-  onScreen = v; began = from; playing = false; clearInterval(gliding); volume(0);
+  onScreen = v; began = from; clearInterval(gliding); volume(0);
   yt.loadVideoById({videoId: v.id, startSeconds: Math.floor((v.start || 0) + from)});
   measure(v); toYt(); label();
 }
 function toYt() { // show the player, and make sure the video really starts
   const v = onScreen;
-  put('yt');
+  put('yt'); playing = false; // still true if YouTube was only loading, and then nothing would end the dark
   const check = next => { clearTimeout(stuck); stuck = setTimeout(() => { if (onScreen === v && mode !== 'break' && !playing) next(); }, 6000); };
   check(() => { startMuted(); $('screen').className = ''; /* it may need a click on YouTube's own button */ check(function wait() { if (away) check(wait); else nudge(); }); }); // browsers hold videos back while the page is hidden, which is not a problem
 }
