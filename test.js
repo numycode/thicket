@@ -24,7 +24,7 @@ const FINDER_MOCK = `window.YT = {Player: function (id, o) {
 
 // PostHog's script, replaced by a list of what it would be given.
 const POSTHOG = `window.sent = [];
-window.posthog = { init(token, config) { window.setup = { token, ...config }; }, identify(id, set) { sent.push({ event: 'identify', id, ...set }); }, reset() { sent.push({ event: 'reset' }); }, capture(event, properties) { sent.push({ event, properties }); } };`;
+window.posthog = { init(token, config) { window.setup = { token, ...config }; }, identify(id, set) { sent.push({ event: 'identify', id, ...set }); }, register(more) { sent.push({ event: 'register', ...more }); }, reset() { sent.push({ event: 'reset' }); }, capture(event, properties) { sent.push({ event, properties }); } };`;
 
 // Hands a login request to the real service, as Tailscale does on the server.
 const account = route => new Promise((ok, no) => {
@@ -319,6 +319,7 @@ const account = route => new Promise((ok, no) => {
     assert.ok(await one.isVisible('#g-dress'), 'the card opens the dress-up game');
     const known = await one.evaluate("sent.find(e => e.event === 'identify')");
     assert.deepEqual([known.name, known.id], ['Robin', await one.evaluate('me.id')], 'PostHog gets the name');
+    assert.equal(await one.evaluate("sent.find(e => e.event === 'register')?.viewer"), 'Robin', 'and puts it on every event');
     await two.fill('#lname', 'robin');
     await two.click('#lform .green');
     await says(two, 'Someone already has that name. Try another one.');
