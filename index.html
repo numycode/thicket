@@ -1272,7 +1272,7 @@ function otherTab() { // another tab logged out or in: be who it says, with what
 addEventListener('storage', e => { // or it changed something of the same login
   otherTab(); if (stored && [...Object.keys(blank()), 'cards', 'unsent'].some(k => e.key === 'thicket-' + k)) { reread(); belongings(); }
 });
-const meet = () => counter.then(c => { if (!me) return c?.reset(); c?.identify(me.id, {name: me.name}); c?.register({viewer: me.name}); }); // PostHog joins a login's browsers into one person, and the next person here is someone else. Its dashboard dropdowns can only filter by what is on each event, so the name goes there too
+const meet = () => counter.then(c => { if (!me) return c?.reset(); c?.identify(me.id, {name: me.name}); c?.register({viewer: me.name}); }); // PostHog joins a login's browsers into one person, and the next person here is someone else. The name goes on each event too, to read there
 function arrived({id, name, data, counted, wrapped}) {
   if (!id) { if (me) { me = null; pass(); meet(); } return; } // logged out by the server: everything stays in this browser
   if (id) wraps[id] = wrapped;
