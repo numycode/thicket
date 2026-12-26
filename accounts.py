@@ -42,7 +42,7 @@ FITS = {  # what a login keeps, and what each part has to look like. False takes
     'plots': each(lambda p: p is False or isinstance(p, dict) and isinstance(p.get('k'), str) and number(p.get('s')) and number(p.get('at'))),
     'ontv': lambda n: n is None or number(n),
     'tally': each(number),  # from pages opened before "count" existed
-    'count': lambda v: each(number)(v) and len(v) <= 50 and all(len(k) <= 30 for k in v),  # each of a login's browsers has its own copy, so keep it small
+    'count': lambda v: each(number)(v) and all(len(k) <= 30 for k in v),
     'cards': lambda c: isinstance(c, dict) and number(c.get('n')) and isinstance(c.get('box'), str),
     'wear': lambda v: v is None or isinstance(v, dict) and words(list(v.values()))}
 
@@ -66,6 +66,8 @@ def blend(old, new, counted):
     for k, n in new.get('count', {}).items():  # a browser sends all it counted since it logged in, so sending it twice adds nothing
         out['tally'] = {**out.get('tally', {}), k: out.get('tally', {}).get(k, 0) + max(0, n - counted.get(k, 0))}
         counted[k] = max(n, counted.get(k, 0))
+    if len(counted) > 50:  # each of a login's browsers has its own copy, so keep it small
+        raise No(400)
     return out
 
 

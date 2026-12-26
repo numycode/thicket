@@ -106,6 +106,8 @@ with tempfile.TemporaryDirectory() as d:
         assert send({'do': 'save'}, tablet)[1]['counted'] == {'caught': 1}, 'a browser that forgot can go on from there'
         send({'do': 'leave', 'data': {'count': {'caught': 2}}}, tablet)
         assert save(phone, {})[1]['data']['tally'] == {'Musician': 8, 'Singer': 1, 'Copycat': 1, 'caught': 11}
+        assert [save(phone, {'count': {str(n): 0 for n in range(a, a + 30)}})[0] for a in (0, 30)] == [200, 400], 'a browser counts 50 things at most'
+        assert save(phone, {})[1]['counted'].keys() == {'caught', *map(str, range(30))}
         # Flowers join, the newest 24 stay, and one heart, thumb, picture or patch at a time can go.
         save(phone, {'flowers': ['11 tulip', '13 daisy']})
         assert save(laptop, {'flowers': ['12 berry', '11 tulip']})[1]['data']['flowers'] == ['11 tulip', '12 berry', '13 daisy']
