@@ -86,7 +86,7 @@ const account = route => new Promise((ok, no) => {
 
     // The TV shrinks to a 4:3 picture in both sizes, at the same height, and the buttons keep their room.
     const size = () => page.evaluate("['screen', 'log'].flatMap(id => [$(id).offsetWidth, $(id).offsetHeight])");
-    const play = async s => { shape = s; await page.evaluate("$('frame').style.transition = 'none', show(cur.ep, 0)"); await page.waitForTimeout(200); return size(); };
+    const play = async s => { shape = s; await page.evaluate('show(cur.ep, 0)'); await page.waitForTimeout(200); return size(); };
     for (const big of [false, true]) {
       if (big) await page.evaluate('fill()');
       const wide = await play({ width: 1600, height: 900 }), old = await play({ width: 1200, height: 900 });
@@ -96,6 +96,13 @@ const account = route => new Promise((ok, no) => {
     await page.evaluate('fill()');
     await play({ width: 1600, height: 900 });
     await page.clock.runFor(500);
+    // Soon after its size changed, or a video started, the player gets a tiny second change, or iPhones can leave the picture off to one side.
+    await page.evaluate("window.widths = []; new MutationObserver(() => widths.push($('yt').style.width)).observe($('yt'), { attributeFilter: ['style'] })");
+    for (const cause of ['fit(4 / 3)', 'set(2), set(1)', 'fit(16 / 9)']) {
+      await page.evaluate(`widths.length = 0; ${cause}`); await page.waitForTimeout(100);
+      await page.clock.runFor(500);
+      assert.deepEqual(await page.evaluate('widths.slice(-2)'), ['calc(100% - 1px)', ''], `YouTube is made to place the picture again after ${cause}`);
+    }
 
     // A thumb is sent and remembered, the other one replaces it, and pressing it again takes it back.
     const pressed = () => page.evaluate("[...document.querySelectorAll('[data-vote]')].map(b => b.getAttribute('aria-pressed')).join()");

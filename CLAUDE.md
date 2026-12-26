@@ -176,6 +176,7 @@ Set in `BLOCKS`. Times are the viewer's local time.
 | `air()` | Bumper, then the show |
 | `roll()` / `show()` | Start the episode / load a YouTube video |
 | `measure()` / `fit()` | Ask YouTube for a video's shape / shrink the TV to it |
+| `settle()` | Make YouTube put its picture back in the middle |
 | `commercials()` / `clip()` | Run a station break |
 | `ended()` | Break, then back to the schedule |
 | `broken()` / `another()` | Skip a video that won't play |
@@ -186,7 +187,8 @@ Set in `BLOCKS`. Times are the viewer's local time.
 Keep these behaviours. Each one was asked for or fixes a real bug:
 
 - Autoplay works. If the browser blocks sound, the video starts muted and the next click or key turns sound on.
-- The TV shrinks to the picture, in Big TV and the normal size, so older shows have no black bars. Only its width changes, and the buttons under it keep theirs. Bars that are part of the video itself stay.
+- The TV shrinks to the picture, in Big TV and the normal size, so older shows have no black bars. Only its width changes, in one step without a slide, and the buttons under it keep theirs. Bars that are part of the video itself stay.
+- After the TV changes size and when a video starts, `settle()` makes the player 1 pixel narrower for a moment. Without it, iPhones can show the picture off to one side.
 - Thicket does the pausing, not YouTube. The paused card hides YouTube's own pause screen.
 - No arrow-key skipping and no hold for 2x speed (`controls: 0`, `disablekb: 1`).
 - Picking a show stays on that show, even if a video fails or the phone was locked. It must not jump to another show.
