@@ -500,6 +500,20 @@ const account = route => new Promise((ok, no) => {
       await mum.route('**/account', route => route.request().postData().includes('"cards"') ? route.abort() : route.fallback());
       await make(mum, 'Vole'); await mum.click('#leave'); await says(mum, 'See you soon! Your birthday cards stay in this browser. Everything else is saved with your login.');
       assert.equal((await has(mum)).cards, 'Vole');
+      // A removal that can't be saved keeps the login open, or the card would come back.
+      await ipad.route('**/account', route => route.request().postData().includes('"cards"') ? route.abort() : route.fallback());
+      const count = await ipad.evaluate('bdays.length'); await ipad.evaluate("document.querySelector('[data-gone]').click()");
+      await ipad.click('#leave'); await says(ipad, "That didn't work, so you're still logged in. Try again later.");
+      await ipad.unroute('**/account'); await ipad.click('#leave'); await says(ipad, 'See you soon! Everything is saved with your login.');
+      await ipad.evaluate(() => { thumbs.Bluey = 'down'; keep('votes', thumbs, 'vote Bluey'); sent = []; });
+      await ipad.click('#lin'); await says(ipad, "You're in!"); await settle(ipad);
+      assert.equal(await ipad.evaluate('bdays.length'), count - 1, 'a removed card stays removed');
+      assert.deepEqual(await ipad.evaluate("sent.filter(e => e.event === 'vote').map(e => [e.properties.show, e.properties.vote, e.properties.was])"), [['Bluey', 'none', 'down']], 'a thumb that gives way to the login\'s is taken back');
+      // A passkey opened for one login never makes a key for the next one.
+      await ipad.evaluate("drawer('readwrite', s => s.clear())"); await ipad.reload(); await ipad.waitForFunction("eps.length && !$('unlock').hidden");
+      await ipad.evaluate(() => { const get = navigator.credentials.get.bind(navigator.credentials); navigator.credentials.get = async o => { const c = await get(o); me = { ...me, id: 'someone else' }; stored = me.id; save('me', me); return c; }; $('unlock').click(); });
+      await ipad.waitForFunction("$('bsay').textContent.startsWith('That passkey is for another')");
+      assert.equal(await ipad.evaluate("drawer('readonly', s => s.count())"), 0);
       // A passkey that can't lock cards leaves them in the browser, also after logging out.
       const { p: plain } = await device();
       await plain.evaluate(() => { PublicKeyCredential.prototype.getClientExtensionResults = () => ({}); });

@@ -1196,6 +1196,7 @@ function arrived({id, name, data, counted}) {
     const join = ['flowers', 'tally', ...(ontv !== null && data.ontv == null ? ['ontv'] : []), ...mine.map((_, i) => 'plot ' + free[i]),
       ...Object.keys(thumbs).filter(s => thumbs[s] && lacks(s, 'votes')).map(s => 'vote ' + s), ...Object.keys(paintbox).filter(n => paintbox[n] && lacks(n, 'paint')).map(n => 'page ' + n),
       ...(first ? ['stickers', ...(wear && !data.wear ? ['wear'] : []), ...Object.keys(favs).filter(s => favs[s]).map(s => 'fav ' + s)] : [])];
+    for (const s in thumbs) if (thumbs[s] && !lacks(s, 'votes')) tell('vote', {show: s, vote: 'none', was: thumbs[s]}); // one person's thumb counts once
     join.forEach(k => unsent.add(k)); owe(); sync(); // written down before pass() stores the login
   }
   if (more && !first) for (const [k, n] of Object.entries(plus(tally, owed, -1))) { const missed = n - (data.tally?.[k] || 0); if (missed > 0) owed[k] = (owed[k] || 0) + missed; } // the old page hadn't sent these yet
@@ -1250,9 +1251,12 @@ $('unlock').onclick = async () => { // logged in from before cards could be lock
   const id = me?.id; let say;
   try {
     const c = await navigator.credentials.get({publicKey: {challenge: crypto.getRandomValues(new Uint8Array(32)), userVerification: 'required', extensions: LOCK}});
-    if (me?.id !== id || new TextDecoder().decode(c.response.userHandle) !== id) say = 'That passkey is for another login, so nothing changed.';
-    else if (!await cutKey(c)) say = "This passkey can't lock your cards, so they stay in this browser.";
-    else sync();
+    await inTurn(async () => { // another tab may have logged out or in while the passkey prompt was open
+      otherTab();
+      if (me?.id !== id || new TextDecoder().decode(c.response.userHandle) !== id) say = 'That passkey is for another login, so nothing changed.';
+      else if (!await cutKey(c)) say = "This passkey can't lock your cards, so they stay in this browser.";
+      else sync();
+    });
   } catch { return; } // nobody used a passkey
   await locks(); if (say) $('bsay').textContent = say;
 };
@@ -1277,10 +1281,12 @@ $('lform').onsubmit = e => { e.preventDefault(); const name = $('lname').value.t
 $('lin').onclick = () => passkey();
 $('leave').onclick = async () => { await sync(); inTurn(async () => { // what is saved leaves this browser, so the next person starts fresh
   otherTab(); if (!me) return;
+  const no = () => { $('leave').focus({preventScroll: true}); owlSays("That didn't work, so you're still logged in. Try again later."); };
+  if (Object.keys(shared).some(k => shared[k] > 0 && cardTimes[k] < -shared[k])) return no(); // a card was removed here and that isn't saved yet: it would come back
   const was = watched; watched = 0; document.body.inert = true; // nothing can change after it is sent, not even by earning a sticker
   const left = await account({do: 'leave', data: parcel(['stickers', 'flowers', 'tally', ...unsent])}).catch(() => {});
   document.body.inert = false;
-  if (!left) { watched = was; $('leave').focus({preventScroll: true}); return owlSays("That didn't work, so you're still logged in. Try again later."); }
+  if (!left) { watched = was; return no(); }
   clearTimeout(soon); unsent.clear(); save('unsent', []); recard(Object.fromEntries(Object.entries(cardTimes).filter(([k, t]) => t > Math.abs(shared[k] || 0)))); // only cards the login doesn't have stay here
   drawer('readwrite', s => s.clear()).catch(() => {}); shared = {}; me = null; refill({}); watched = 0;
   pass(); meet(); owlSays(bdays.length ? 'See you soon! Your birthday cards stay in this browser. Everything else is saved with your login.' : 'See you soon! Everything is saved with your login.'); again($('pass'), 'flip'); $('lin').focus({preventScroll: true});
