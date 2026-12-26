@@ -85,7 +85,7 @@ The page joins short videos, splits long ones, tidies titles, skips anything alr
 
 To give the show its own icon, add it to `ICONS` in `index.html` with a matching `<symbol id="i-name" viewBox="0 0 48 48"><g class="ic">...</g></symbol>`. Shows that are on drop out of "Coming soon" (`SOON`) by themselves.
 
-Icons are simple objects, not characters from the show: thick brown outline, flat bright fills, one white shine line (`class="s"`). Match the existing ones.
+Icons are simple objects, not characters from the show: thick brown outline, flat bright fills, one white shine line (`class="s"`). Match the existing ones. The page shows them in white circles, so keep shapes out of the far corners.
 
 ### Remove or restore a show
 
