@@ -975,11 +975,11 @@ function toYt() { // show the player, and make sure the video really starts
   const v = onScreen;
   put('yt');
   const check = next => { clearTimeout(stuck); stuck = setTimeout(() => { if (onScreen === v && mode !== 'break' && !playing) next(); }, 6000); };
-  check(() => { startMuted(); check(function wait() { if (away) check(wait); else nudge(); }); }); // browsers hold videos back while the page is hidden, which is not a problem
+  check(() => { startMuted(); $('screen').className = ''; /* it may need a click on YouTube's own button */ check(function wait() { if (away) check(wait); else nudge(); }); }); // browsers hold videos back while the page is hidden, which is not a problem
 }
 function startMuted() { // browsers may refuse a video that starts with sound, but allow a silent one
   if (mode !== 'show' && mode !== 'ads') return;
-  silent = true; $('screen').className = ''; // it may need a click on YouTube's own button
+  silent = true;
   if (onFile()) { $('file').muted = true; $('file').play().catch(() => {}); } else { yt.mute(); yt.playVideo(); }
   label();
 }
@@ -1725,7 +1725,7 @@ function subtitles() { // YouTube turns its own on without being asked and remem
     if (onScreen !== v || subbed !== v || !yt?.setOption) return; // changing the language starts a new player
     if (!ccOn()) return yt.setOption('captions', 'track', {});
     // the list holds only subtitles written by people. A plain 'en' takes those first, and YouTube's automatic ones if there are none
-    const l = yt.getOption('captions', 'tracklist') || [], find = to => l.find(c => c.languageCode.startsWith(to)), en = find('en') || l[0] || {languageCode: 'en'};
+    const l = yt.getOption('captions', 'tracklist') || [], find = to => l.find(c => c.languageCode.startsWith(to)), en = find('en') || {languageCode: 'en'};
     // shortcut: YouTube doesn't document 'track', so if it stops working Spanish subtitles fall back to English
     yt.setOption('captions', 'track', lang === 'es' ? find('es') || {...en, translationLanguage: {languageCode: 'es', languageName: 'Español'}} : en);
   }, t));

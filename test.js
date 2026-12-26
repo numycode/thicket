@@ -112,15 +112,19 @@ const account = route => new Promise((ok, no) => {
     assert.equal(await dark(), false, 'and comes on when it plays');
     await page.evaluate('fadeOut(), set(0)');
     assert.deepEqual([await page.evaluate('last'), await dark()], ['two', true], 'the next piece loads in the dark');
+    await page.evaluate('window.start = yt.playVideo; yt.playVideo = () => {}; startMuted()');
+    assert.equal(await dark(), true, 'starting again without sound also happens in the dark');
     await page.clock.runFor(6100);
     assert.equal(await dark(), false, "a video that won't start is shown, so its play button can be pressed");
-    await page.evaluate('yt.loadVideoById = quick; cur.ep = whole; show(whole, 0)');
+    await page.evaluate('yt.loadVideoById = quick; yt.playVideo = start; cur.ep = whole; show(whole, 0)');
 
     // YouTube is told to keep subtitles off until someone asks for them, and the choice is remembered.
     const subs = async () => { await page.clock.runFor(3100); return page.evaluate("[$('cc').getAttribute('aria-pressed'), track, load('cc', null)]"); };
     assert.deepEqual(await subs(), ['false', {}, null]);
     await page.click('#cc');
     assert.deepEqual(await subs(), ['true', { languageCode: 'en' }, true]);
+    await page.evaluate("yt.getOption = () => [{ languageCode: 'fr' }]; subbed = null; subtitles()");
+    assert.equal((await subs())[1].languageCode, 'en', 'another language is not used instead of English');
     await page.evaluate("yt.getOption = () => [{ languageCode: 'fr' }, { languageCode: 'en', name: 'by a person' }]; subbed = null; subtitles()");
     assert.equal((await subs())[1].name, 'by a person', 'subtitles written by a person come first');
     await page.click('#cc');
