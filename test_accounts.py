@@ -1,5 +1,5 @@
 """Checks logging in, with a pretend passkey. Needs cryptography 48 or later (pip install cryptography). Run: python3 test_accounts.py"""
-import base64, hashlib, http.client, json, secrets, socket, sqlite3, subprocess, sys, tempfile, time
+import base64, hashlib, http.client, json, secrets, shutil, socket, sqlite3, subprocess, sys, tempfile, time
 from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric import ec, mldsa, padding, rsa
 from cryptography.hazmat.primitives.hashes import SHA256
@@ -35,7 +35,8 @@ class Passkey:
 
 
 with tempfile.TemporaryDirectory() as d:
-    server = subprocess.Popen([sys.executable, 'feedback.py', str(Path(d, 'feedback.jsonl')), str(PORT)], stderr=subprocess.DEVNULL)
+    for file in 'feedback.py', 'accounts.py': shutil.copy(file, d)  # moved.json goes next to them
+    server = subprocess.Popen([sys.executable, str(Path(d, 'feedback.py')), str(Path(d, 'feedback.jsonl')), str(PORT)], stderr=subprocess.DEVNULL)
     try:
         for _ in range(50):
             try: http.client.HTTPConnection('127.0.0.1', PORT).connect(); break
@@ -70,6 +71,19 @@ with tempfile.TemporaryDirectory() as d:
         assert send(robin.use('login', origin='https://thicket.example'), host='thicket.example')[0] == 404, 'another app on the same machine'
         assert send({**Passkey().use('join', 'Mal'), 'id': robin.id})[0] == 400, "someone else's passkey"
         assert send(Passkey(ec.generate_private_key(ec.SECP256K1())).use('join', 'Mal'))[0] == 400, 'a kind of key the page never asks for'
+
+        # Moving to a new address: the old passkeys work there too, and new ones belong to the old address.
+        new, get = 'nicer.example', lambda: (c := http.client.HTTPConnection('127.0.0.1', PORT, timeout=5), c.request('GET', '/.well-known/webauthn'), c.getresponse())[2]
+        there = lambda who, do, name=None, host=new, **more: send(who.use(do, name, **{'origin': f'https://{host}', **more}), host=host)[0]
+        assert get().status == 404 and there(robin, 'login') == 401, 'not moved yet'
+        moved = {'origins': [f'https://{new}'], 'old': f'https://{HOST}'}
+        Path(d, 'moved.json').write_text(json.dumps(moved))
+        r = get(); assert r.getheader('Content-Type') == 'application/json' and r.getheader('Access-Control-Allow-Origin') == moved['old'] and json.loads(r.read()) == moved, 'browsers ask for this'
+        assert send({'do': 'ask'}, host=new)[1]['rp'] == send({'do': 'ask'})[1]['rp'] == 'thicket.example'
+        lark = Passkey()
+        assert there(robin, 'login') == there(lark, 'join', 'Lark') == send(lark.use('login'))[0] == send(robin.use('login'))[0] == 200, 'one login, both addresses'
+        assert there(robin, 'login', site=new) == 401, 'a passkey for the new name alone'
+        assert there(robin, 'login', origin=f'https://{HOST}') == there(robin, 'login', host='evil.example') == there(robin, 'login', host=new + ':444') == 401, 'any other address'
 
         # Post-quantum, also when the browser can't hand over the key (Safari).
         assert send({'do': 'ask'})[1]['algs'][0] == -49

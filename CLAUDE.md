@@ -248,7 +248,7 @@ The page is written in English, and `speak()` swaps the text. Episodes don't cha
 
 A login also keeps what belongs to a person on the server (see "Logging in"). Settings of one device stay in the browser: volume, language, captions, the last game, the mushrooms' instrument, and which ads came last. So does everything for someone who isn't logged in.
 
-All of it is in `localStorage` under keys starting with `thicket-`. They belong to one browser at one address, so changing the site's address or port resets them for everyone. Don't rename the keys. `caught` and `picked` are only read once, to move old progress into `tally.caught` and `flowers`.
+All of it is in `localStorage` under keys starting with `thicket-`. They belong to one browser at one address, so changing the site's address or port resets them for everyone, unless it is done as in "Moving to a new address". Don't rename the keys. `caught` and `picked` are only read once, to move old progress into `tally.caught` and `flowers`.
 
 ## Before you finish a change
 
@@ -328,7 +328,7 @@ When a browser logs in, what it already had joins the login. If both have a page
 - Changes that haven't reached the server yet are listed in `thicket-unsent` and go with the next change or visit. Other open tabs of the same login read it too.
 - Logging out clears those values and the key from the browser, once the server has them, so the next person starts fresh. Only cards that the login does not have yet stay. Other open tabs follow through the `storage` event.
 - The browser stays logged in for a year with a cookie that the page can't read. Its name starts with `__Host-`, so no other machine can plant one. The server keeps a scrambled copy. A login stays open in 20 browsers at most.
-- **Passkeys belong to the site's address, with the port.** If it changes, nobody can log in with the old ones.
+- **Passkeys belong to the site's address, with the port.** If it changes, nobody can log in with the old ones, unless it is done as in "Moving to a new address". The server tells the page which name to ask passkeys for (`rp`).
 - **Post-quantum:** the page asks for an ML-DSA-65 passkey (`-49`) first and takes today's kinds (`-7`, `-257`) from devices that can't make one. `algorithms()` leaves out `-49` if the server's `cryptography` can't check it. Keep the older kinds until every device can do without them.
 - A passkey always needs a face, finger or PIN (`userVerification: 'required'`). Don't loosen the checks in `check()`: `NOTES.md` says what each one stops.
 - Names are unique. Like feedback, never save or log who Tailscale says sent a request.
@@ -359,7 +359,7 @@ The live site uses PostHog, so the owner can see visits, watch time, votes, prob
 
 These four also have `device` (`computer`, `tablet` or `phone`). For someone who is logged in, every event, PostHog's own too, has `viewer`: the name of their login.
 
-- **Turn it on:** put the project token in `/srv/thicket/posthog.txt` on the server. Git ignores that file. Without it PostHog's script isn't loaded and nothing is sent, so copies on other computers don't count. Recordings also need "Record user sessions" on in the PostHog project. The missing file shows as a 404 in the console, which is expected.
+- **Turn it on:** put the project token in `/srv/thicket/posthog.txt` on the server. Git ignores that file. Without it PostHog's script isn't loaded and nothing is sent, so copies on other computers don't count. Recordings also need "Record user sessions" on in the PostHog project. The missing file shows as a 404 in the console, which is expected. So does a missing `moved.json`.
 - **Turn it off:** delete that file. Pages that are already open keep counting and recording until they are reloaded.
 - When someone logs in, the page tells PostHog their name with `identify()`, using the login's random ID, so all their devices are one person there. `register()` puts the same name on each event as `viewer`, until `reset()`. It never sends birthdays, notes or anything else that says who is watching. Put `class="ph-no-capture"` on anything that shows them: it keeps the element out of recordings and click tracking. PostHog hides typed text by itself. The About section promises this, so change its words, in both languages, if what is sent changes.
 - A changed or withdrawn vote is another event. So is one that gives way to the login's when someone logs in (`vote` is `none`), so one person's thumb counts once. Likes for a show are its events with `vote` up minus those with `was` up, and the same for down. Votes don't change the schedule. The owner wants to collect some first, then decide.
@@ -401,7 +401,7 @@ It shows only when both of these are true, so it stays hidden if PostHog is bloc
 Live since 24 December 2026 on an always-on Linux server that only the owner's private network can reach. Its name and address are left out because this repo is public. Ask the owner if you need them.
 
 - The server has a clone of this repo in `/srv/thicket`. Its git data is in `/srv/thicket.git`, so the history isn't served with the site.
-- Tailscale serves the folder directly: `tailscale serve --bg --https=8443 /srv/thicket`. There is no web server to manage. Port 443 on that machine belongs to something else, so leave it alone.
+- Tailscale serves the folder directly: `tailscale serve --bg --https=8443 /srv/thicket`. There is no web server to manage. Port 443 on that machine belongs to something else, so leave it alone. The one path that "Moving to a new address" adds there is the exception.
 - **To update the site:** commit, push, then run `git -C /srv/thicket pull --ff-only` on the server. Pushing alone changes nothing for viewers.
 - **To undo a bad update:** revert the commit, push, and pull again.
 - **To take it down:** `tailscale serve --https=8443 off`. With the feedback box set up, it asks first, because this removes both paths.
@@ -410,6 +410,41 @@ Live since 24 December 2026 on an always-on Linux server that only the owner's p
 - `videos/` isn't in git, so disc rips have to be copied to the server separately. Check the free space first.
 
 Disc rips must never go on a public host.
+
+## Moving to a new address
+
+The site can get a second address, a [Tailscale Service](https://tailscale.com/kb/1552/tailscale-services) such as `https://thicket.TAILNET.ts.net`, and send everyone there. The server needs Tailscale 1.86 or later and a tag. Only the owner does these steps.
+
+`moved.json` on the server turns it on. Git ignores it, because it holds addresses:
+
+```json
+{"origins": ["https://thicket.TAILNET.ts.net"], "old": "https://SERVER.TAILNET.ts.net:8443", "go": false}
+```
+
+- **The old passkeys keep working, and new ones are still made for the old name.** So the server and the tailnet can never be renamed, and the old address has to stay on. Browsers allow this only if `https://SERVER.TAILNET.ts.net/.well-known/webauthn`, on port 443, answers with that file as JSON. `feedback.py` does that.
+- `old` must be exactly what is in the `site` column of `passkeys`.
+- With `"go": true` the old address sends each browser to the new one, with what it kept. A login is logged out there first, so that everything reaches the server, and its owner logs in once at the new address. What isn't in a login goes along behind the `#` of the link, which no server sees, and PostHog starts only after it is gone.
+- A device that can't open the new address, or a browser that couldn't log in there, stays at the old one. So does a login with something that couldn't be saved.
+- The new address takes what was sent along only once, only from the old address, and never into a browser that is logged in there.
+
+1. In the Tailscale admin console, under Services, define a service named `thicket` with the endpoint `tcp:443`. If the access rules don't allow everything, let the viewers reach `svc:thicket` on port 443.
+2. On the server, after pulling:
+
+   ```
+   sudo systemctl restart thicket-feedback
+   sudo tailscale serve --service=svc:thicket --https=443 /srv/thicket
+   sudo tailscale serve --service=svc:thicket --https=443 --set-path=/feedback http://127.0.0.1:8090
+   sudo tailscale serve --service=svc:thicket --https=443 --set-path=/account http://127.0.0.1:8090/account
+   ```
+3. Approve the server on the service's page in the admin console.
+4. Look at port 443 in `sudo tailscale serve status`. **Only if it lists `https://SERVER.TAILNET.ts.net` with paths under it,** add one more path: `sudo tailscale serve --bg --https=443 --set-path=/.well-known/webauthn http://127.0.0.1:8090/.well-known/webauthn`. If something else answers there, add the path to that program instead: turning on Tailscale's own port 443 would hide it.
+5. Write `moved.json` with `"go": false`, then check that `curl -i https://SERVER.TAILNET.ts.net/.well-known/webauthn` shows it with `application/json`.
+6. Log in at the new address with an old passkey on an iPhone and a Mac, and see that the birthday cards are there.
+7. Change `"go"` to `true`.
+
+- **Stop sending people on:** `"go": false`. Both addresses keep working, and whoever moved stays logged in at the new one.
+- **Undo all of it:** remove `moved.json`, then `sudo tailscale serve --https=443 --set-path=/.well-known/webauthn off` and `sudo tailscale serve --service=svc:thicket --https=443 off`. Logins made at the new address work at the old one too.
+- Anyone who has Thicket on their Home Screen has to add it again from the new address.
 
 ## Shows people asked for
 

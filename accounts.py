@@ -1,6 +1,10 @@
 """Logins for the site: passkeys, and what each login keeps. feedback.py runs it, and setup is in CLAUDE.md, "Logging in"."""
 import base64, functools, hashlib, json, secrets, sqlite3, time
 from contextlib import closing
+from pathlib import Path
+from urllib.parse import urlsplit
+
+MOVED = Path(__file__).with_name('moved.json')  # only on the server, once Thicket has a second address: see CLAUDE.md, "Moving to a new address"
 
 BIGGEST = 50_000     # characters of JSON one login can keep; the site needs about 8,000, and a few more for each birthday
 YEAR = 365 * 86400   # seconds a browser stays logged in
@@ -83,19 +87,25 @@ def tidy(name):
     return name
 
 
+def addresses(host):
+    """This address, and the one its passkeys belong to: the old one, if Thicket moved here from there."""
+    site = ('http://' if host.split(':')[0] == 'localhost' else 'https://') + host
+    moved = json.loads(MOVED.read_text()) if MOVED.exists() else {'origins': []}
+    return site, moved['old'] if site in moved['origins'] else site
+
+
 def check(ask, asked, host, kind):
-    """Did this site just ask for this passkey? Returns the bytes that a login signs, the challenge, and the address."""
+    """Did this site just ask for this passkey? Returns the bytes that a login signs, the challenge, and the address the passkey belongs to."""
     client, auth = base64.b64decode(ask['client']), base64.b64decode(ask['auth'])
     said = json.loads(client)
     challenge = base64.urlsafe_b64decode(said['challenge'] + '==').decode()
     if asked.pop(challenge, 0) < time.time():  # each one works once
         raise No(401)
-    name = host.split(':')[0]
-    site = ('http://' if name == 'localhost' else 'https://') + host
-    here = hashlib.sha256(name.encode()).digest()
+    site, home = addresses(host)
+    here = hashlib.sha256(urlsplit(home).hostname.encode()).digest()
     if said['type'] != kind or said['origin'] != site or auth[:32] != here or auth[32] & 5 != 5 or said.get('crossOrigin'):  # 1: someone was there, 4: and proved who they are
         raise No(401)
-    return auth + hashlib.sha256(client).digest(), challenge, site
+    return auth + hashlib.sha256(client).digest(), challenge, home
 
 
 @functools.cache
@@ -164,7 +174,7 @@ def answer(path, asked, ask, host, token):
                 asked.pop(old, None)
             challenge = secrets.token_urlsafe(32)
             asked[challenge] = time.time() + 600
-            return {'challenge': challenge, 'algs': algorithms()}, None
+            return {'challenge': challenge, 'algs': algorithms(), 'rp': urlsplit(addresses(host)[1]).hostname}, None
 
         if do in ('join', 'login'):
             if do == 'join':
