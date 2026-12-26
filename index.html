@@ -729,7 +729,7 @@ function save(k, v) { try { localStorage.setItem('thicket-' + k, JSON.stringify(
 /* ---- moving: once the server has moved.json (see CLAUDE.md), the old address sends everyone to the new one, with what this browser kept ---- */
 const brought = location.hash.startsWith('#%5B') && location.hash.slice(1); if (brought) history.replaceState(null, '', location.pathname); // out of the address at once, so PostHog never sees it
 const OURS = /^(thicket-|ph_\w+_posthog$)/, both = (k, here, old) => here == null ? old // for someone who already played at the new address: nothing from either one is lost
-  : k === 'thicket-plots' ? old.map((p, i) => here[i] || p) : /-(tally|owed)$/.test(k) ? plus(here, old)
+  : k === 'thicket-plots' ? (old = old.filter(Boolean), here.map(p => p || old.shift() || null)) : /-(tally|owed)$/.test(k) ? plus(here, old)
   : Array.isArray(here) ? [...new Set([...old, ...here].map(x => JSON.stringify(x)))].map(x => JSON.parse(x)) : typeof here === 'object' ? {...old, ...here} : here;
 const moving = fetch('moved.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).then(async m => {
   const wait = () => new Promise(() => {}); // the page is about to go, so nothing that waits for this should start
@@ -741,7 +741,7 @@ const moving = fetch('moved.json', {cache: 'no-cache'}).then(r => r.ok ? r.json(
     const kept = Object.entries(localStorage).filter(([k]) => OURS.test(k) && k !== 'thicket-moved' && !(was && k.startsWith('ph_')));
     location.replace(`${m.origins[0]}/#${encodeURIComponent(JSON.stringify([...kept, ['thicket-moved', String(was)]]))}`); return wait(); // what follows # is never sent to a server
   }
-  if (brought) await waiting.catch(() => {}); // Safari can forget the login but keep its cookie, so ask the server first
+  if (brought && (await account({do: 'save', data: {}})).id) return; // Safari can forget the login but keep its cookie, so ask the server first. If it doesn't answer, the old address sends everything again next time
   if (!m || !brought || !document.referrer || new URL(document.referrer).origin !== m.old || me || load('moved', null) !== null) return; // only the first time, or an old bookmark would undo what happened here since
   JSON.parse(decodeURIComponent(brought)).forEach(([k, v]) => OURS.test(k) && localStorage.setItem(k, JSON.stringify(both(k, JSON.parse(localStorage.getItem(k)), JSON.parse(v))))); location.reload(); return wait();
 }).catch(() => {});

@@ -634,11 +634,15 @@ const account = route => new Promise((ok, no) => {
       move(false); const { p: twice } = await device();
       await play(twice); await twice.evaluate("plots[0] = { k: 'sunflower', s: 1, at: 1 }, keep('plots', plots), award('Bluey')");
       await twice.goto(`${NEW}/`); await twice.waitForFunction('eps.length');
-      await twice.evaluate(() => { favs = { Kipper: true }; keep('favs', favs); tick('Acorn catcher'); award('Kipper'); stampCard(cardKey({ name: 'Newt', m: 1, d: 1 }), 1); plots[1] = { k: 'tulip', s: 2, at: 2 }; keep('plots', plots); });
+      await twice.evaluate(() => { favs = { Kipper: true }; keep('favs', favs); tick('Acorn catcher'); award('Kipper'); stampCard(cardKey({ name: 'Newt', m: 1, d: 1 }), 1); plots[0] = { k: 'tulip', s: 2, at: 2 }; keep('plots', plots); });
       move(true); await arrives(twice);
       assert.deepEqual(await all(twice), { name: undefined, favs: ['Bluey', 'Kipper'], acorns: 2, cards: 'Zoë #1,Newt', vol: 33 });
-      assert.deepEqual(await twice.evaluate('[stickers, plots.map(p => p && p.k), owed["Acorn catcher"]]'), [['Bluey', 'Kipper'], ['sunflower', 'tulip', null, null, null], 2]);
+      assert.deepEqual(await twice.evaluate('[stickers, plots.map(p => p && p.k), owed["Acorn catcher"]]'), [['Bluey', 'Kipper'], ['tulip', 'sunflower', null, null, null], 2]);
       await twice.context().close();
+      const down = route => route.request().method() === 'POST' ? route.fulfill({ status: 502 }) : route.fallback();
+      await guest.route(`${NEW}/account`, down); await guest.goto(`${SITE}/index.html`); await guest.waitForURL(u => u.href === `${NEW}/`); await guest.waitForFunction('eps.length'); await guest.evaluate('moving');
+      assert.deepEqual((await all(guest)).favs, [], 'nothing is brought in before the server says who is logged in');
+      await guest.unroute(`${NEW}/account`, down);
       await arrives(guest);
       assert.deepEqual(await all(guest), mine, 'what a browser kept comes along');
       assert.equal(await guest.evaluate("sent.filter(e => e.event === 'visit').length"), 1);
