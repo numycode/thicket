@@ -358,6 +358,19 @@ const account = route => new Promise((ok, no) => {
     assert.equal(await one.evaluate("load('stickers').length + sent.filter(e => e.event === 'reset').length"), 1);
     await two.evaluate('sync()');
     assert.deepEqual(await theirs(two), { ...both, favs: ['Bluey', 'Kipper', 'LeapFrog'] }, 'logging out in one place loses nothing');
+    // Someone logs in while another tab still shows the passkey prompt: nobody else joins them there.
+    const asks = []; tab.on('request', r => r.url().endsWith('/account') && asks.push(r.postDataJSON().do));
+    await tab.evaluate(() => { navigator.credentials.get = () => new Promise(r => window.finish = r); $('lin').click(); });
+    await tab.waitForFunction('window.finish');
+    await one.click('#lin');
+    await says(one, "You're in!");
+    await tab.evaluate(() => { const none = new ArrayBuffer(1); finish({ id: 'x', response: { clientDataJSON: none, authenticatorData: none, signature: none } }); });
+    await says(tab, 'Someone just logged in here, in another tab. They need to log out first.');
+    assert.ok(!asks.includes('login'), 'the second login is never sent');
+    assert.equal((await theirs(one)).name, 'Robin');
+    await one.click('#leave');
+    await says(one, 'See you soon! Everything is saved with your login.');
+    await tab.waitForFunction('!me');
     // A browser that can't store anything can still log in, and asks the server only a few times.
     let asked = 0;
     await one.evaluate(() => { Storage.prototype.setItem = () => { throw Error('full'); }; });

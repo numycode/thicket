@@ -88,7 +88,7 @@ Later reviews found ways to lose or misplace progress, all fixed and in `test.js
 
 - **A page closed while saving forgot what it was sending.** Changes stay in `thicket-unsent` until the server answers.
 - **Two tabs of one login overwrote each other's changes.** Each now rereads what the other stored.
-- **A save from one tab could land in the login another tab had just opened,** because tabs share the cookie. Saves, logins and logouts now take turns through the browser's lock (`inTurn()`).
+- **A save from one tab could land in the login another tab had just opened,** because tabs share the cookie. Saves, logins and logouts now take turns through the browser's lock (`inTurn()`). A login also stops if another tab logged someone in while its passkey prompt was open, or it would get that person's hearts and stickers.
 - **A change made while logging out was wiped.** The page can't be used until the server answers, 15 seconds at most. A change made in another tab in that moment is still lost.
 
 CodeQL reports `save()` as storing birthdays in plain text. That is known and was dismissed, but editing that line makes it report it again.
