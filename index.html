@@ -888,7 +888,7 @@ function quip() { // in December, Bramble counts the days
   return l[line++ % l.length];
 }
 function air(ep, from, ctx) { // Bramble first, then the show
-  quiet(); if (cur?.ep.show !== ep.show) watched = 0;
+  quiet(); if (cur?.ep.show !== ep.show) watched = 0; if (cur?.ep !== ep) saw = 0;
   cur = {...ctx, ep}; at = from; mode = 'bumper'; paint(); label();
   const joining = from > 0;
   const kids = joining ? [] : today();
@@ -934,7 +934,7 @@ function pick(kind) { // work through the whole list before repeating, also acro
 }
 function commercials(ep, ctx) {
   if (!clips.length) return air(ep, 0, ctx);
-  quiet(); if (cur?.ep.show !== ep.show) watched = 0;
+  quiet(); if (cur?.ep.show !== ep.show) watched = 0; if (cur?.ep !== ep) saw = 0;
   cur = {...ctx, ep}; mode = 'ads'; paint(); label();
   queue = [pick('ad'), pick('ad'), pick('ad'), {ident: 1}, pick('sprout')].filter(Boolean);
   ident();
@@ -1038,8 +1038,8 @@ function nudge() { // the browser held the video back: YouTube's own play button
   problem('video did not start by itself');
   $('now').innerHTML = `Press play on the screen<small>Your browser wants a click before ${mode === 'ads' ? 'the commercials' : esc(cur.ep.show)} can start.</small>`;
 }
-let watched = 0, ticked = performance.now();
-setInterval(() => { // once a second: stop at the end of a part, and count time towards a sticker
+let watched = 0, saw = 0, ticked = performance.now();
+setInterval(() => { // once a second: stop at the end of a part, and count time towards a sticker (`watched`, a show) and a quiz (`saw`, one episode)
   const t = performance.now(), gap = Math.min(60, (t - ticked) / 1000); ticked = t; // hidden pages get a turn only every so often, and none while asleep
   if (demo || !cur || document.hidden && !playing) return;
   if (playing && onScreen && mode !== 'break' && !onFile()) { // near the end, fade picture and sound together
@@ -1055,7 +1055,7 @@ setInterval(() => { // once a second: stop at the end of a part, and count time 
   const ep = cur.ep;
   if (ep.file ? $('file').paused : !playing) return;
   if ((seconds += gap) >= 300) sendWatched();
-  if ((watched += gap) >= 180) award(ep.show);
+  saw += gap; if ((watched += gap) >= 180) award(ep.show);
 }, 1000);
 function live() { // join whatever is on right now
   pausedByHand = 0;
@@ -1066,9 +1066,9 @@ function live() { // join whatever is on right now
 }
 /* ---- a short quiz after some shows, for whoever wants it. Without an answer, the TV carries on ---- */
 let quizzes = {};
-function quizCard(html, secs) { card(html); $('card').classList.add('quiz'); after(ended, secs * 1000); }
+function quizCard(html, secs) { halt(); card(html); $('card').classList.add('quiz'); after(ended, secs * 1000); }
 function offerQuiz() { // true if there is one, and someone saw enough of the show to answer it
-  if (!quizzes[cur.ep.id] || watched < cur.ep.seconds / 2) return false;
+  if (!quizzes[cur.ep.id] || saw < cur.ep.seconds / 2) return false;
   quiet(); fit(); mode = 'quiz'; label();
   quizCard(`${icon(ICONS[cur.ep.show])}<p>Bramble's quiz</p><h2>What do you remember?</h2><button class="skip" data-quiz>Quiz me!</button> <button class="skip" data-noquiz>No, thanks</button>`, 12);
   jingle([0, 4, 2, 5, 4, 7]);
@@ -1787,8 +1787,10 @@ const latest = performance.getEntriesByType('navigation')[0]?.type === 'reload' 
   if (navigator.userActivation?.hasBeenActive) return; // someone may be typing already, so the next visit gets it
   if (r.ok && Date.parse(r.headers.get('last-modified')) > Date.parse(document.lastModified)) { location.reload(); return new Promise(() => {}); }
 }).catch(() => {});
-Promise.all([fresh('episodes.json').then(r => r.json()), fresh('breaks.json').then(r => r.json()).catch(() => []), fresh('quizzes.json').then(r => r.json()).catch(() => []), latest]).then(([list, breaks, quiz]) => {
-  for (const {id, en, es} of quiz) { quizzes[id] = en; en.flat().forEach((t, i) => ES[t] ??= es.flat()[i]); }
+fresh('quizzes.json').then(r => r.json()).then(l => { // by itself, so a slow answer never holds up the TV
+  for (const {id, en, es} of l) { quizzes[id] = en; en.flat().forEach((t, i) => ES[t] ??= es.flat()[i]); }
+}).catch(() => {}); // no quizzes today
+Promise.all([fresh('episodes.json').then(r => r.json()), fresh('breaks.json').then(r => r.json()).catch(() => []), latest]).then(([list, breaks]) => {
   if (list.some(e => !e.file)) clips = breaks; // your own files only: never contact YouTube
   all = list; all.forEach(e => ICONS[e.show] ??= 'star'); // a new show gets a star until it has its own icon
   paint(); setInterval(paint, 30000); if (!$('g-match').hidden) deal();

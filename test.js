@@ -47,14 +47,16 @@ const account = route => new Promise((ok, no) => {
     const errors = [];
     let shape = { width: 1600, height: 900 }; // what YouTube says about every video
     page.on('pageerror', e => errors.push(String(e)));
+    let sendQuizzes; const quizFile = new Promise(ok => sendQuizzes = ok); // held back until the quiz test: the TV has to work without it
     // The site's files come straight from this folder, and nothing reaches the internet.
-    const serve = route => {
+    const serve = async route => {
       const url = new URL(route.request().url());
       if (url.pathname === '/oembed') return route.fulfill({ json: shape, headers: { 'access-control-allow-origin': '*' } });
       if (url.pathname === '/iframe_api') return route.fulfill({ body: MOCK, contentType: 'text/javascript' });
       if (url.pathname === '/posthog.txt') return route.fulfill({ body: 'phc_test\n' });
       if (url.pathname === '/account') return account(route);
       if (url.host === 'us-assets.i.posthog.com') return route.fulfill({ body: POSTHOG, contentType: 'text/javascript' });
+      if (url.pathname === '/quizzes.json') await quizFile;
       if (url.origin === SITE) return route.fulfill({ path: path.join(__dirname, url.pathname) });
       return route.abort();
     };
@@ -231,14 +233,17 @@ const account = route => new Promise((ok, no) => {
       assert.ok(onList.has(id), `${episode}: no such episode`);
       assert.ok(en.length === 3 && es.length === 3 && [...en, ...es].every(q => new Set(q).size === 4), `${episode}: three questions with three answers, in both languages`);
     }
+    sendQuizzes(); await page.waitForFunction('Object.keys(quizzes).length');
     assert.deepEqual(await page.evaluate(l => l.flatMap(({ en, es }) => en.flat().filter((t, i) => ES[t] !== es.flat()[i])), quizList), [], 'the same words are always translated the same way');
     // The quiz comes only after enough of the show, counts right answers, and goes on to the break by itself.
-    const endShow = share => page.evaluate(([id, share]) => { const e = all.find(e => e.id === id); air(e, 0, { show: e.show }); mode = 'show'; watched = e.seconds * share; ended(); return mode; }, [quizList[0].id, share]);
+    const endShow = share => page.evaluate(([id, share]) => { const e = all.find(e => e.id === id); air(e, 0, { show: e.show }); mode = 'show'; saw = e.seconds * share; ended(); return mode; }, [quizList[0].id, share]);
     assert.equal(await endShow(.4), 'ads', 'no quiz for someone who missed most of the show');
+    assert.equal(await page.evaluate(([a, b]) => { const e = [a, b].map(id => all.find(e => e.id === id)); air(e[0], 0, { show: e[0].show }); saw = watched = 9000; air(e[1], 0, { show: e[1].show }); mode = 'show'; ended(); return e[0].show === e[1].show && mode; }, quizList.slice(0, 2).map(q => q.id)), 'ads', 'time spent on another episode of the show does not count');
     assert.equal(await endShow(.6), 'quiz');
     await page.click('[data-quiz]');
     for (const [n, q] of quizList[0].en.entries()) {
-      assert.equal(await page.textContent('#signbody h2'), q[0]);
+      await page.clock.runFor(13000); // longer than the offer waits
+      assert.equal(await page.textContent('#signbody h2'), q[0], 'time to think');
       await page.click(`#signbody button:text-is("${q[n ? 1 : 2]}")`); // the first answer is wrong
       assert.equal(await page.textContent('#signbody .yes'), q[1], 'the right answer is shown');
       await page.clock.runFor(2600);

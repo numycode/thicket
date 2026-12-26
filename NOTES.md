@@ -158,6 +158,8 @@ A passkey is a signature, so nobody can collect one today and break it later. Th
 - Coming back after a minute away used to jump to the schedule even when a show had been picked by hand. Now `back()` carries on with a picked show, and rejoins the schedule only when nothing was picked.
 - YouTube can send a second error for a video the TV has already left. `onError` ignores errors when nothing is on the screen.
 - When the main video of an episode with `parts` failed, only its short fillers played. Now the whole episode is skipped if the failed part is more than half of it.
+- `after()` doesn't cancel the timer before it. The quiz offer's 12 seconds kept running after "Quiz me!" and cut the first question short, so `quizCard()` calls `halt()` first.
+- `watched` counts a whole show, for its sticker. The quiz needs time on one episode, so it has its own count, `saw`.
 - YouTube remembers captions. Going back to English has to turn them off, or Spanish captions stick.
 - Changing language rebuilds the player at the same spot, because caption language is set when a player is made.
 
