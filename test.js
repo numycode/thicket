@@ -357,6 +357,10 @@ const account = route => new Promise((ok, no) => {
     await told('3 to look at');
     await inbox.reload();
     await told('3 to look at');
+    await inbox.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { window.copied = t; } } }));
+    await inbox.click('#copy');
+    await told('3 copied');
+    assert.equal(await inbox.evaluate('copied'), 'Damaged note\nnull\n\nDamaged note\n{"at": "2026\n\n2026-12-25 16:54, from Wren\n<img src=x onerror=boom()>', 'only the notes that are not done, without the buttons');
     await inbox.click('summary');
     assert.equal(await inbox.textContent('#done p'), 'More Bluey');
     await inbox.click('#done button');
@@ -369,6 +373,7 @@ const account = route => new Promise((ok, no) => {
     await inbox.route('**/account', route => route.fulfill({ json: {} })); // what the server says after a logout
     await inbox.click('#open button >> nth=0');
     await told('Log into Thicket first, then come back here. Log in');
+    assert.ok(await inbox.isHidden('#copy'));
     assert.equal(await inbox.locator('li').count(), 0, 'no notes stay on the screen after a logout');
     await inbox.unroute('**/account');
     await inbox.reload();

@@ -251,7 +251,7 @@ All of it is in `localStorage` under keys starting with `thicket-`. They belong 
 
 "Write to Bramble" on the page sends a note to `/feedback`. Tailscale passes it to `feedback.py`, which adds a line to `/var/lib/thicket-feedback/feedback.jsonl` on the server. That folder is outside the site, so viewers can't read it.
 
-- The owner reads the notes at `/inbox.html` on the live site, newest first, and marks them done or not done. Nothing links to it.
+- The owner reads the notes at `/inbox.html` on the live site, newest first, and marks them done or not done. "Copy all" copies the ones that aren't done. Nothing links to it.
 - `inbox.html` asks `/account` for the notes (`"do": "notes"`), so it uses the Thicket login. Only logins in the `readers` table get them, and only the command below adds one. Never decide it by name: a removed login's name can be taken again.
 - `feedback.jsonl` is only ever added to. Done marks are in the `done` table of `accounts.db`, as a hash of the note's whole line, so changing a saved line loses its mark.
 - Notes go into the inbox as text, never as HTML. Don't add PostHog there: it would record them. It loads nothing inside another page's frame, so nobody can trick the owner into clicking it.
