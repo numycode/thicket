@@ -370,7 +370,7 @@ Disc rips must never go on a public host.
 
 - **Wanted, with no official full episodes found:** Oobi, Blue's Clues with Steve (the original, not the newer series), Noodle and Doodle, Fetch! with Ruff Ruffman, Rugrats, Wonder Pets (the original, not In the City).
 - **Doc McStuffins:** Disney's two full episodes have a Disney+ ad burned into the corner, so the site uses compilations and clips instead.
-- **Bill Nye the Science Guy:** the most wanted show. No full episode is free in the US, so the site joins the 26 two-minute pieces from Bill Nye's own channel and one official song into three episodes. Each runs like a real one: titles, experiments, a song, closing title. Only the first piece keeps its intro, and only the last its closing title. Full ones need discs. Don't use the many fan uploads.
+- **Bill Nye the Science Guy:** the most wanted show. No full episode is free in the US, so the site joins the 26 two-minute pieces from Bill Nye's own channel and one official song into three episodes. Each runs like a real one: titles, experiments, then a song. Only the first piece keeps its intro. Two of the three end with the closing title; Energy and forces ends with a song that has none. Full ones need discs. Don't use the many fan uploads.
 - **The Eyes of Nye** (Bill Nye's 2005 show) isn't what people mean by Bill Nye. The owner turned it down in December 2026, so don't add it unless asked.
 - **Kratts' Creatures:** three episodes joined from clips on the Kratt brothers' own channel. No full episode is official.
 - **Rocky Mountain Holiday** (John Denver and the Muppets, 1983): two songs from John Denver's official channel, under The Muppets. The whole special is only on disc.
