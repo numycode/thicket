@@ -144,6 +144,7 @@ The owner asked for a nicer address on 26 December 2026, and chose a real move o
 - **What was tried:** Chromium with its pretend passkeys, two made-up `ts.net` names over HTTPS, and the real `accounts.py`. The old passkey opened its login at the new address, the cards opened, and a new login could be made there. `test.js` can't check the related origins part, because it only has `localhost`.
 - Firefox had no related origins in December 2026.
 - **`feedback.py` serves the file, not Tailscale,** because Tailscale would call it plain text (it has no `.json` in its name) and browsers insist on `application/json`.
+- Someone who played at both addresses without a login keeps what they had at both: `both()` joins them.
 - **Known and left alone:** if someone used the old address without a login and is already logged in at the new one, what that old browser kept stays behind there.
 - At the new name, other apps on the server no longer get the login cookie.
 

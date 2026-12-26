@@ -379,7 +379,7 @@ The site can get a second address, a [Tailscale Service](https://tailscale.com/k
 - **The old passkeys keep working, and new ones are still made for the old name.** So the server and the tailnet can never be renamed, and the old address has to stay on. Browsers allow this only if `https://SERVER.TAILNET.ts.net/.well-known/webauthn`, on port 443, answers with that file as JSON. `feedback.py` does that.
 - `old` must be exactly what is in the `site` column of `passkeys`.
 - With `"go": true` the old address sends each browser to the new one, with what it kept. A login is logged out there first, so that everything reaches the server, and its owner logs in once at the new address. What isn't in a login goes along behind the `#` of the link, which no server sees, and PostHog starts only after it is gone.
-- A device that can't open the new address, or a browser that couldn't log in there, stays at the old one.
+- A device that can't open the new address, or a browser that couldn't log in there, stays at the old one. So does a login with something that couldn't be saved.
 - The new address takes what was sent along only once, only from the old address, and never into a browser that is logged in there.
 
 1. In the Tailscale admin console, under Services, define a service named `thicket` with the endpoint `tcp:443`. If the access rules don't allow everything, let the viewers reach `svc:thicket` on port 443.

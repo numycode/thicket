@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory() as d:
         assert get().status == 404 and there(robin, 'login') == 401, 'not moved yet'
         moved = {'origins': [f'https://{new}'], 'old': f'https://{HOST}'}
         Path(d, 'moved.json').write_text(json.dumps(moved))
-        r = get(); assert r.getheader('Content-Type') == 'application/json' and json.loads(r.read()) == moved, 'browsers ask for this'
+        r = get(); assert r.getheader('Content-Type') == 'application/json' and r.getheader('Access-Control-Allow-Origin') == moved['old'] and json.loads(r.read()) == moved, 'browsers ask for this'
         assert send({'do': 'ask'}, host=new)[1]['rp'] == send({'do': 'ask'})[1]['rp'] == 'thicket.example'
         lark = Passkey()
         assert there(robin, 'login') == there(lark, 'join', 'Lark') == send(lark.use('login'))[0] == send(robin.use('login'))[0] == 200, 'one login, both addresses'

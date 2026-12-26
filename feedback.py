@@ -18,10 +18,11 @@ class Box(BaseHTTPRequestHandler):
 
     turn = Lock()    # one change to the logins or the notes at a time; reading what was sent isn't, so a slow sender holds up nobody
 
-    def do_GET(self):  # browsers ask the old address which new one may use its passkeys, and want this type
+    def do_GET(self):  # browsers ask the old address which new one may use its passkeys, and want this type. The page at the old address asks if the new one works
         body = accounts.MOVED.read_bytes() if accounts.MOVED.exists() else b''
         self.send_response(200 if body else 404)
         self.send_header('Content-Type', 'application/json')
+        if body: self.send_header('Access-Control-Allow-Origin', json.loads(body)['old'])
         self.send_header('Content-Length', str(len(body)))
         self.end_headers()
         self.wfile.write(body)

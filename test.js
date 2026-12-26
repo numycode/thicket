@@ -31,10 +31,10 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
 const account = route => new Promise((ok, no) => {
   const q = route.request();
   q.allHeaders().then(({ cookie = '' }) => {
-    const r = http.request({ port: PORT, host: '127.0.0.1', path: new URL(q.url()).pathname, method: 'POST', headers: { 'Content-Type': q.headers()['content-type'], 'Content-Length': q.postDataBuffer().length, Host: new URL(q.url()).host, Cookie: cookie } }, a => {
-      const body = []; a.on('data', b => body.push(b)).on('end', () => route.fulfill({ status: a.statusCode, headers: a.headers['set-cookie'] ? { 'set-cookie': a.headers['set-cookie'][0] } : {}, body: Buffer.concat(body) }).then(ok, no));
+    const r = http.request({ port: PORT, host: '127.0.0.1', path: new URL(q.url()).pathname, method: q.method(), headers: { 'Content-Type': q.headers()['content-type'] || '', 'Content-Length': q.postDataBuffer()?.length || 0, Host: new URL(q.url()).host, Cookie: cookie } }, a => {
+      const body = []; a.on('data', b => body.push(b)).on('end', () => route.fulfill({ status: a.statusCode, headers: { ...(a.headers['set-cookie'] && { 'set-cookie': a.headers['set-cookie'][0] }), ...(a.headers['access-control-allow-origin'] && { 'access-control-allow-origin': a.headers['access-control-allow-origin'] }) }, body: Buffer.concat(body) }).then(ok, no));
     });
-    r.on('error', () => route.abort().then(ok, no)); r.end(q.postDataBuffer());
+    r.on('error', () => route.abort().then(ok, no)); r.end(q.postDataBuffer() || undefined);
   }, no);
 });
 
@@ -618,6 +618,27 @@ const account = route => new Promise((ok, no) => {
       await member.route(`${NEW}/**`, route => route.abort()); await member.reload(); await member.waitForFunction('eps.length'); await member.evaluate('moving');
       assert.deepEqual([new URL(member.url()).origin, (await all(member)).name], [SITE, 'Mover'], 'nobody is sent to an address they cannot open');
       await member.unroute(`${NEW}/**`);
+      await member.route(`${NEW}/account`, route => route.fulfill({ status: 502, headers: { 'access-control-allow-origin': SITE } })); await member.reload(); await member.waitForFunction('eps.length'); await member.evaluate('moving');
+      assert.equal(new URL(member.url()).origin, SITE, 'nor to one where logging in is broken');
+      await member.unroute(`${NEW}/account`);
+      await member.evaluate(() => sessionStorage.setItem('fox', 1)); await member.addInitScript(() => { if (sessionStorage.getItem('fox')) PublicKeyCredential.getClientCapabilities = async () => ({ relatedOrigins: false }); });
+      await member.reload(); await member.waitForFunction('eps.length'); await member.evaluate('moving');
+      assert.equal(new URL(member.url()).origin, SITE, "nor to one where this browser can't log in");
+      await member.evaluate(() => sessionStorage.removeItem('fox'));
+      // Nor logged out while something isn't saved.
+      const full = route => route.request().postDataJSON()?.do === 'save' ? route.fulfill({ status: 413 }) : route.fallback();
+      await member.route('**/account', full); await member.evaluate("unsent.add('fav Bluey'), owe()"); await member.reload(); await member.waitForFunction('eps.length'); await member.evaluate('moving');
+      assert.deepEqual([new URL(member.url()).origin, (await all(member)).name], [SITE, 'Mover'], 'nothing unsaved is lost');
+      await member.unroute('**/account', full);
+      // Someone who played at both addresses keeps both.
+      move(false); const { p: twice } = await device();
+      await play(twice); await twice.evaluate("plots[0] = { k: 'sunflower', s: 1, at: 1 }, keep('plots', plots), award('Bluey')");
+      await twice.goto(`${NEW}/`); await twice.waitForFunction('eps.length');
+      await twice.evaluate(() => { favs = { Kipper: true }; keep('favs', favs); tick('Acorn catcher'); award('Kipper'); stampCard(cardKey({ name: 'Newt', m: 1, d: 1 }), 1); plots[1] = { k: 'tulip', s: 2, at: 2 }; keep('plots', plots); });
+      move(true); await arrives(twice);
+      assert.deepEqual(await all(twice), { name: undefined, favs: ['Bluey', 'Kipper'], acorns: 2, cards: 'Zoë #1,Newt', vol: 33 });
+      assert.deepEqual(await twice.evaluate('[stickers, plots.map(p => p && p.k), owed["Acorn catcher"]]'), [['Bluey', 'Kipper'], ['sunflower', 'tulip', null, null, null], 2]);
+      await twice.context().close();
       await arrives(guest);
       assert.deepEqual(await all(guest), mine, 'what a browser kept comes along');
       assert.equal(await guest.evaluate("sent.filter(e => e.event === 'visit').length"), 1);
