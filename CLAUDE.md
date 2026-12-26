@@ -370,11 +370,13 @@ Disc rips must never go on a public host.
 
 - **Wanted, with no official full episodes found:** Oobi, Blue's Clues with Steve (the original, not the newer series), Noodle and Doodle, Fetch! with Ruff Ruffman, Rugrats, Wonder Pets (the original, not In the City).
 - **Doc McStuffins:** Disney's two full episodes have a Disney+ ad burned into the corner, so the site uses compilations and clips instead.
-- **Bill Nye the Science Guy:** the most wanted show. No full episode is free in the US, so the site joins the 26 two-minute pieces from Bill Nye's own channel and one official song into five episodes. Only the first piece of each episode keeps its intro. Full ones need discs. Don't use the many fan uploads.
+- **Bill Nye the Science Guy:** the most wanted show. No full episode is free in the US, so the site joins the 26 two-minute pieces from Bill Nye's own channel and one official song into three episodes. Each runs like a real one: titles, experiments, a song, closing title. Only the first piece keeps its intro, and only the last its closing title. Full ones need discs. Don't use the many fan uploads.
 - **The Eyes of Nye** (Bill Nye's 2005 show) isn't what people mean by Bill Nye. The owner turned it down in December 2026, so don't add it unless asked.
 - **Kratts' Creatures:** three episodes joined from clips on the Kratt brothers' own channel. No full episode is official.
 - **Rocky Mountain Holiday** (John Denver and the Muppets, 1983): two songs from John Denver's official channel, under The Muppets. The whole special is only on disc.
 - **Lilo & Stitch: The Series:** 12 full episodes. All but Richter have a Disney+ ad in the corner.
+- **Star Wars:** The Clone Wars, Rebels and LEGO Star Wars, from the official Star Wars Kids channel, which keeps adding episodes. Nearly all have a small logo and Disney+ line in the corner.
+- **Bluey:** keep each episode to two or three real ones. Split longer compilations.
 - **Bear in the Big Blue House:** only two official full episodes found.
 - **LeapFrog:** wanted as TV shows, not the movies.
 - **Discs:** these may fill the gaps. Put the MP4s in `videos/` and use `file`. Oobi clips are bonus features on some 2003 and 2004 Nick Jr. DVDs.
