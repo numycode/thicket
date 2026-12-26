@@ -30,7 +30,7 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
 const account = route => new Promise((ok, no) => {
   const q = route.request();
   q.allHeaders().then(({ cookie = '' }) => {
-    const r = http.request({ port: PORT, host: '127.0.0.1', path: '/account', method: 'POST', headers: { 'Content-Type': q.headers()['content-type'], 'Content-Length': q.postDataBuffer().length, Host: 'localhost', Cookie: cookie } }, a => {
+    const r = http.request({ port: PORT, host: '127.0.0.1', path: new URL(q.url()).pathname, method: 'POST', headers: { 'Content-Type': q.headers()['content-type'], 'Content-Length': q.postDataBuffer().length, Host: 'localhost', Cookie: cookie } }, a => {
       const body = []; a.on('data', b => body.push(b)).on('end', () => route.fulfill({ status: a.statusCode, headers: a.headers['set-cookie'] ? { 'set-cookie': a.headers['set-cookie'][0] } : {}, body: Buffer.concat(body) }).then(ok, no));
     });
     r.on('error', () => route.abort().then(ok, no)); r.end(q.postDataBuffer());
@@ -265,7 +265,7 @@ const account = route => new Promise((ok, no) => {
       await p.route('**/*', serve);
       const cdp = await p.context().newCDPSession(p);
       await cdp.send('WebAuthn.enable');
-      const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+      const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, hasPrf: true, isUserVerified: true, automaticPresenceSimulation: true } });
       await p.addInitScript(() => sessionStorage.setItem('thicket-seen', 1));
       await p.goto(`${SITE}/index.html`);
       await p.waitForFunction('eps.length');
@@ -407,6 +407,85 @@ const account = route => new Promise((ok, no) => {
     assert.deepEqual([early, loggedIn], [0, true], 'no save during a login');
     assert.ok(asked <= 4, `${asked} requests for one login`);
     await one.context().close(); await two.context().close();
+
+    {
+      // Everything someone collects, makes and picks follows the login. Both devices already had some, one from before counts added up.
+      const { p: mum, ...m } = await device(), { p: ipad, ...i } = await device();
+      const old = { caught: 12, tally: { 'Acorn catcher': 3 }, picked: ['tulip', 'daisy'], birthdays: [{ name: 'Wren', m: 4, d: 2 }], plots: [{ k: 'berry', s: 4, at: 1 }, null, null, null, null], votes: { Bluey: 'up' }, paint: { 1: { 0: 3 } }, ontv: 1 };
+      const has = p => p.evaluate("waiting.then(() => ({ caught: $('caught').textContent, acorns: tally['Acorn catcher'], flowers: flowers.map(f => f.split(' ')[1]).join(), forest: $('mine').children.length, cards: bdays.map(b => b.name).sort().join(), plots: plots.map(p => p?.k || '').join(), votes: { ...thumbs }, paint: paintbox, ontv, unsent: unsent.size }))");
+      const settle = async p => { for (let n = 0; n < 3; n++) await p.evaluate('sync()'); };
+      const put = (p, v) => p.evaluate(v => { localStorage.clear(); for (const k in v) localStorage.setItem('thicket-' + k, JSON.stringify(v[k])); }, v).then(() => p.reload()).then(() => p.waitForFunction('eps.length'));
+      await put(mum, old);
+      assert.equal(await mum.evaluate('caught.textContent'), '12 caught', 'the jar keeps what it had');
+      // Chromium's pretend passkeys don't take their secret along to another device, as Apple's do, so it is copied by hand.
+      await mum.evaluate(() => { const real = PublicKeyCredential.prototype.getClientExtensionResults; PublicKeyCredential.prototype.getClientExtensionResults = function () { const r = real.call(this); window.secret = [...new Uint8Array(r.prf.results.first)]; return r; }; });
+      await mum.fill('#lname', 'Mum'); await mum.click('#lform .green'); await says(mum, "You're in!"); await settle(mum);
+      const first = { caught: '12 caught', acorns: 3, flowers: 'tulip,daisy', forest: 2, cards: 'Wren', plots: 'berry,,,,', votes: { Bluey: 'up' }, paint: { 1: { 0: 3 } }, ontv: 1, unsent: 0 };
+      assert.deepEqual(await has(mum), first);
+      await put(ipad, { ...old, caught: 30, tally: { 'Acorn catcher': 1 }, picked: ['tulip'], birthdays: [{ name: 'Wren', m: 4, d: 2 }, { name: 'Otter', m: 5, d: 3 }], plots: [{ k: 'daisy', s: 1, at: 1 }, null, null, null, null], votes: { Bluey: 'down', Kipper: 'up' }, paint: { 1: { 0: 9 }, 2: { 4: 1 } }, ontv: 2 });
+      const copyKey = async () => i.cdp.send('WebAuthn.addCredential', { authenticatorId: i.authenticatorId, credential: (await m.cdp.send('WebAuthn.getCredentials', { authenticatorId: m.authenticatorId })).credentials[0] });
+      await copyKey();
+      const secret = await mum.evaluate('secret'); assert.equal(secret.length, 32);
+      const sameSecret = s => { PublicKeyCredential.prototype.getClientExtensionResults = () => ({ prf: { results: { first: new Uint8Array(s).buffer } } }); };
+      await ipad.addInitScript(sameSecret, secret); await ipad.evaluate(sameSecret, secret);
+      await ipad.click('#lin'); await says(ipad, "You're in!"); await settle(ipad); await settle(mum);
+      const joined = { caught: '42 caught', acorns: 4, forest: 3, cards: 'Otter,Wren', plots: 'berry,daisy,,,', votes: { Bluey: 'up', Kipper: 'up' }, paint: { 1: { 0: 3 }, 2: { 4: 1 } }, ontv: 1, unsent: 0 };
+      for (const p of [mum, ipad]) { const { flowers, ...rest } = await has(p); assert.deepEqual([rest, flowers.split(',').sort().join()], [joined, 'daisy,tulip,tulip'], 'both devices together'); }
+      for (const p of [mum, ipad]) { await p.reload(); await p.waitForFunction('eps.length'); await settle(p); assert.equal((await has(p)).caught, '42 caught', 'nothing counts twice'); }
+      // Both catch at once, and one answer gets lost on the way back.
+      await mum.evaluate("add('caught'), tick('Acorn catcher')"); await ipad.evaluate("add('caught'), add('caught')");
+      await mum.route('**/account', async route => { await account({ request: () => route.request(), fulfill: async () => {}, abort: async () => {} }); await route.abort(); });
+      await mum.evaluate('sync()'); await mum.unroute('**/account');
+      await settle(ipad); await settle(mum); await settle(ipad);
+      for (const p of [mum, ipad]) assert.deepEqual([(await has(p)).caught, await p.evaluate("stickers.includes('Acorn catcher')")], ['45 caught', true]);
+      // Garden, forest, thumbs and pictures, changed on one device and taken back on the other.
+      await mum.evaluate(() => { open('garden', true); $('plot').querySelector('[data-p="0"]').click(); delete thumbs.Kipper; keep('votes', thumbs, 'vote Kipper'); pageNo = 2; $('blank').click(); });
+      await settle(mum); await settle(ipad);
+      let now = await has(ipad);
+      assert.deepEqual([now.plots, now.forest, now.votes, now.paint], [',daisy,,,', 4, { Bluey: 'up' }, { 1: { 0: 3 } }]);
+      await ipad.evaluate(() => { pageNo = 2; document.querySelector('#sheet [data-s="1"]') || page(); $('sheet').querySelector('[data-s="1"]').dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+      await settle(ipad); await settle(mum);
+      assert.deepEqual((await has(mum)).paint[2], { 1: 0 }, 'coloring a page that was wiped elsewhere');
+      // Birthday cards: made on both at once, one taken away, and the server only ever sees them locked.
+      const seen = []; for (const p of [mum, ipad]) p.on('request', r => r.url().endsWith('/account') && seen.push(r.postData()));
+      const make = (p, name) => p.evaluate(name => { $('bname').value = name; $('bform').requestSubmit(); }, name);
+      await make(mum, 'Badger'); await make(ipad, 'Fern'); await ipad.evaluate("document.querySelector('[data-gone]').click()");
+      await Promise.all([settle(mum), settle(ipad)]); await settle(mum); await settle(ipad);
+      const names = (await has(mum)).cards; assert.equal(names, (await has(ipad)).cards);
+      assert.ok(names.includes('Badger') && names.includes('Fern') && names.split(',').length === 3, names);
+      assert.ok(seen.some(s => s.includes('"cards"')) && !seen.some(s => /Badger|Fern|Wren|Otter/.test(s)), 'no name leaves the browser');
+      for (const f of fs.readdirSync(folder)) assert.ok(!/Badger|Otter/.test(fs.readFileSync(path.join(folder, f), 'latin1')), 'nor reaches the server');
+      assert.equal(await mum.evaluate("lockKey().then(k => k.extractable)"), false);
+      // A browser without the key shows its own cards, changes nothing on the server, and opens them with the passkey.
+      await ipad.evaluate("drawer('readwrite', s => s.clear())"); await ipad.reload(); await ipad.waitForFunction('eps.length');
+      await ipad.waitForFunction("!$('unlock').hidden && $('bsay').textContent.startsWith('Cards are kept only')");
+      await make(ipad, 'Moth'); await settle(ipad); await settle(mum);
+      assert.equal((await has(mum)).cards, names);
+      await ipad.click('#unlock'); await ipad.waitForFunction("$('unlock').hidden"); await settle(ipad); await settle(mum);
+      assert.ok((await has(mum)).cards.includes('Moth'));
+      // A note carries the login.
+      await mum.route('**/feedback', route => { const q = route.request(); return account({ request: () => q, fulfill: a => route.fulfill(a), abort: () => route.abort() }); });
+      await mum.fill('#ftext', 'More Kipper!'); await mum.click('#fform button'); await mum.waitForFunction("$('fsay').textContent.startsWith('Bramble got')");
+      assert.deepEqual((({ name, text }) => ({ name, text }))(JSON.parse(fs.readFileSync(path.join(folder, 'feedback.jsonl'), 'utf8'))), { name: 'Mum', text: 'More Kipper!' });
+      // Logging out takes it all along, and logging in brings it back once.
+      const before = await has(mum);
+      await mum.evaluate("add('caught')"); before.caught = '46 caught';
+      await mum.click('#leave'); await says(mum, 'See you soon! Everything is saved with your login.');
+      const none = { caught: 'Catch one!', acorns: undefined, flowers: '', forest: 0, cards: '', plots: ',,,,', votes: {}, paint: {}, ontv: null, unsent: 0 };
+      assert.deepEqual(await has(mum), none, 'the next person starts fresh');
+      assert.equal(await mum.evaluate("drawer('readonly', s => s.count())"), 0, 'and the key is gone');
+      await mum.reload(); await mum.waitForFunction('eps.length'); assert.deepEqual(await has(mum), none);
+      await mum.click('#lin'); await says(mum, "You're in!"); await settle(mum);
+      assert.deepEqual(await has(mum), before);
+      // A passkey that can't lock cards leaves them in the browser, also after logging out.
+      const { p: plain } = await device();
+      await plain.evaluate(() => { PublicKeyCredential.prototype.getClientExtensionResults = () => ({}); });
+      await make(plain, 'Mole'); await plain.fill('#lname', 'Plain'); await plain.click('#lform .green'); await says(plain, "You're in!"); await settle(plain);
+      await plain.click('#unlock'); await plain.waitForFunction("$('bsay').textContent.startsWith('This passkey can')");
+      await plain.click('#leave'); await says(plain, 'See you soon! Everything is saved with your login.');
+      assert.equal((await has(plain)).cards, 'Mole');
+      for (const p of [mum, ipad, plain]) await p.context().close();
+    }
 
     // A page left open follows the months. 29 February birthdays move to the 28th.
     const on = async day => { await page.clock.setSystemTime(day); return page.evaluate(() => { paint(); return [xmas(), eps.some(e => e.month === 12), !!document.querySelector('.snow')]; }); };

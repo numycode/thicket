@@ -91,6 +91,23 @@ Later reviews found ways to lose or misplace progress, all fixed and in `test.js
 - **A save from one tab could land in the login another tab had just opened,** because tabs share the cookie. Saves, logins and logouts now take turns through the browser's lock (`inTurn()`). A login also stops if another tab logged someone in while its passkey prompt was open, or it would get that person's hearts and stickers.
 - **A change made while logging out was wiped.** The page can't be used until the server answers, 15 seconds at most. A change made in another tab in that moment is still lost.
 
+**Everything follows a login since 26 December 2026.** The owner asked for "everything", including fireflies and flowers. What decided the design:
+
+- **Counts were merged by taking the larger one,** so 7 fireflies on a phone and 5 on an iPad made 7. Sending each new catch would count twice when an answer gets lost. So each logged-in browser sends its own running total, and the server remembers how much of it is already in.
+- **A browser that was already logged in** has fireflies, flowers and more that the login never got. `me.all` is missing there, so they join on the next visit. This was checked by upgrading two logged-in browsers from the old page and server.
+- **A new page with an old server** is refused (400) until the service restarts. Changes wait in the browser. A logout in those seconds loses what wasn't sent, so restart right after the pull.
+- **Lost for good:** plants when both gardens are full, and a drawing when the login already had that page.
+- **Known, rare:** if the server ends a login right after counting a catch and before the browser hears it, that catch counts twice at the next login.
+
+**Birthday cards** go to the server locked, on the owner's condition: post-quantum and encrypted there.
+
+- AES-256 and HKDF-SHA-256 aren't broken by quantum computers. This doesn't make every step post-quantum: Apple syncs the passkeys themselves with P-384.
+- Apple Passwords gives the same `prf` result on every device with the passkey, also for passkeys made before Thicket asked for it (Safari 18, iOS 18 and macOS 15 or later). That comes from Apple's documentation and Corbado's tests, not from a try on a real device here. iOS 18.0 to 18.3 gave wrong results when a phone was used to log in on another machine by QR code.
+- Anyone who can change the site's code could still have the page send the cards. The lock protects what is stored.
+- If the passkey is lost, so are the saved cards.
+- The server can see roughly how long the list is, and when it changed.
+- In tests, Chromium's pretend passkeys can't take their secret to a second device, so `test.js` copies it by hand.
+
 CodeQL reports `save()` as storing birthdays in plain text. That is known and was dismissed, but editing that line makes it report it again.
 
 Left as they are, on purpose: anyone on the private network can use up all 1,000 logins in seconds, a login lasts a year, and a lost passkey can't be recovered.
