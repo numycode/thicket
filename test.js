@@ -1,9 +1,14 @@
 // Browser test with a stand-in for YouTube, so it can't trigger the rate limit. How to run it: NOTES.md, "Testing without YouTube".
 const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const http = require('node:http');
+const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const SITE = 'http://thicket.test';
+const SITE = 'http://localhost'; // browsers only allow passkeys on https or localhost
+const PORT = 8096; // where this test runs feedback.py, for logging in
 const MOCK = `window.YT = {PlayerState: {ENDED: 0, PLAYING: 1, PAUSED: 2}, Player: function (id, o) {
   let st = -1, v = {}; window.fail = data => { const id = window.last; o.events.onError({data}); return id; }; window.set = s => { st = s; o.events.onStateChange({data: s}); };
   Object.assign(this, {loadVideoById: x => { v = x; window.last = x.videoId; setTimeout(() => set(1), 10); }, cueVideoById: x => v = x,
@@ -19,11 +24,25 @@ const FINDER_MOCK = `window.YT = {Player: function (id, o) {
 
 // PostHog's script, replaced by a list of what it would be given.
 const POSTHOG = `window.sent = [];
-window.posthog = { init(token, config) { window.setup = { token, ...config }; }, capture(event, properties) { sent.push({ event, properties }); } };`;
+window.posthog = { init(token, config) { window.setup = { token, ...config }; }, identify(id, set) { sent.push({ event: 'identify', id, ...set }); }, reset() { sent.push({ event: 'reset' }); }, capture(event, properties) { sent.push({ event, properties }); } };`;
+
+// Hands a login request to the real service, as Tailscale does on the server.
+const account = route => new Promise((ok, no) => {
+  const q = route.request();
+  q.allHeaders().then(({ cookie = '' }) => {
+    const r = http.request({ port: PORT, host: '127.0.0.1', path: '/account', method: 'POST', headers: { 'Content-Type': q.headers()['content-type'], 'Content-Length': q.postDataBuffer().length, Host: 'localhost', Cookie: cookie } }, a => {
+      const body = []; a.on('data', b => body.push(b)).on('end', () => route.fulfill({ status: a.statusCode, headers: a.headers['set-cookie'] ? { 'set-cookie': a.headers['set-cookie'][0] } : {}, body: Buffer.concat(body) }).then(ok, no));
+    });
+    r.on('error', () => route.abort().then(ok, no)); r.end(q.postDataBuffer());
+  }, no);
+});
 
 (async () => {
-  const browser = await chromium.launch();
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'thicket-'));
+  const service = spawn('python3', [path.join(__dirname, 'feedback.py'), path.join(folder, 'feedback.jsonl'), PORT], { stdio: 'ignore' });
+  let browser;
   try {
+    browser = await chromium.launch();
     const page = await browser.newPage({ timezoneId: 'America/New_York', viewport: { width: 1100, height: 900 } });
     const errors = [];
     let shape = { width: 1600, height: 900 }; // what YouTube says about every video
@@ -34,6 +53,7 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
       if (url.pathname === '/oembed') return route.fulfill({ json: shape, headers: { 'access-control-allow-origin': '*' } });
       if (url.pathname === '/iframe_api') return route.fulfill({ body: MOCK, contentType: 'text/javascript' });
       if (url.pathname === '/posthog.txt') return route.fulfill({ body: 'phc_test\n' });
+      if (url.pathname === '/account') return account(route);
       if (url.host === 'us-assets.i.posthog.com') return route.fulfill({ body: POSTHOG, contentType: 'text/javascript' });
       if (url.origin === SITE) return route.fulfill({ path: path.join(__dirname, url.pathname) });
       return route.abort();
@@ -189,6 +209,17 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
     for (let i = 0; i < 3; i++) { await page.evaluate('set(0)'); await page.clock.runFor(100); }
     assert.ok(await page.evaluate("$('ident').innerHTML && $('play').disabled"), 'nothing to pause between ads');
 
+    // A heart puts a show first in both lists and is remembered, and the schedule stays the same.
+    const lists = () => page.evaluate("['#shows12', '#all'].map(l => document.querySelector(l + ' [data-show]').dataset.show)");
+    const week = () => page.evaluate("lineups.clear(), upcoming(new Date('2026-07-01T10:00:00Z'), 300).map(o => o.ep.id).join()");
+    const [firsts, plan] = [await lists(), await week()];
+    await page.click('[data-fav="Franklin"]');
+    assert.deepEqual(await lists(), ['Franklin', 'Franklin']);
+    assert.deepEqual(await page.evaluate("[favs.Franklin, document.activeElement.dataset.fav, document.activeElement.getAttribute('aria-pressed')]"), [true, 'Franklin', 'true']);
+    assert.equal(await week(), plan, 'favorites do not change the schedule');
+    await page.click('[data-fav="Franklin"]');
+    assert.deepEqual(await lists(), firsts);
+
     // Two weeks of schedule: every show should come up.
     const missing = await page.evaluate(() => {
       const on = new Set();
@@ -226,6 +257,156 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
       assert.deepEqual(spills, [], `labels wider than their buttons on a ${width} phone in ${lang}`);
     }
     await phone.close();
+
+    // Logging in with a passkey, on two devices that share it as a family's phones and computers do.
+    const device = async () => {
+      const p = await (await browser.newContext({ viewport: { width: 1100, height: 900 } })).newPage();
+      p.on('pageerror', e => errors.push(String(e)));
+      await p.route('**/*', serve);
+      const cdp = await p.context().newCDPSession(p);
+      await cdp.send('WebAuthn.enable');
+      const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } });
+      await p.addInitScript(() => sessionStorage.setItem('thicket-seen', 1));
+      await p.goto(`${SITE}/index.html`);
+      await p.waitForFunction('eps.length');
+      return { p, cdp, authenticatorId };
+    };
+    const theirs = p => p.evaluate('waiting.then(() => ({ name: me?.name, stickers, tally, hat: wear?.Hats, favs: Object.keys(favs).filter(s => favs[s]).sort(), unsent: unsent.size }))');
+    const says = (p, text) => p.waitForFunction(t => $('lsay').textContent === t, text);
+    const { p: one, ...a } = await device(), { p: two, ...b } = await device();
+    await one.evaluate(() => { award('Bluey'); wear = { Hats: 'crown', Faces: '', Necks: '' }; keep('wear', wear); });
+    await one.click('[data-fav="Franklin"]');
+    await one.click('#dice');
+    assert.match(await one.inputValue('#lname'), /^\w+ \w+$/, 'the die picks a name');
+    await one.fill('#lname', 'Robin');
+    await one.click('#lform .green');
+    await says(one, "You're in!");
+    assert.deepEqual(await theirs(one), { name: 'Robin', stickers: ['Bluey'], tally: {}, hat: 'crown', favs: ['Franklin'], unsent: 0 }, 'a new login starts with what the browser had');
+    assert.equal(await one.textContent('#hi'), 'Hi, Robin!');
+    assert.deepEqual(await one.locator('#badges b').allTextContents(), ['1', '1'], 'the card counts favorites and stickers');
+    await one.evaluate("Promise.all($('pass').getAnimations().map(a => a.finished))"); // a click while the card flips can miss
+    await one.click('[data-mine=tabs]');
+    assert.ok(await one.isVisible('#g-dress'), 'the card opens the dress-up game');
+    const known = await one.evaluate("sent.find(e => e.event === 'identify')");
+    assert.deepEqual([known.name, known.id], ['Robin', await one.evaluate('me.id')], 'PostHog gets the name');
+    await two.fill('#lname', 'robin');
+    await two.click('#lform .green');
+    await says(two, 'Someone already has that name. Try another one.');
+    await two.waitForFunction("document.activeElement.id === 'lname'"); // ready to type another
+    const { credentials: [key] } = await a.cdp.send('WebAuthn.getCredentials', { authenticatorId: a.authenticatorId });
+    await b.cdp.send('WebAuthn.addCredential', { authenticatorId: b.authenticatorId, credential: key });
+    await two.evaluate(() => { award('Kipper'); favs.Bluey = true; keep('favs', favs); });
+    await two.click('#lin');
+    await says(two, "You're in!");
+    const both = { name: 'Robin', stickers: ['Bluey', 'Kipper'], tally: {}, hat: 'crown', favs: ['Bluey', 'Franklin'], unsent: 0 };
+    assert.deepEqual(await theirs(two), both, 'both devices together');
+    await one.reload();
+    await one.waitForFunction('eps.length');
+    assert.deepEqual(await theirs(one), both, 'still logged in after a reload, with what the other device added');
+    // Both stay open, and each presses a heart.
+    await one.click('[data-fav="Kipper"]');
+    await two.click('[data-fav="LeapFrog"]');
+    for (const p of [one, two, one]) await p.evaluate('sync()');
+    assert.equal(await one.evaluate('document.activeElement.dataset.fav'), 'Kipper', 'saving keeps the keyboard on the heart');
+    await one.evaluate("$('shows12').tabIndex = 0, $('shows12').focus(), build()"); // Firefox lets Tab stop on a scrolling box
+    both.favs = ['Bluey', 'Franklin', 'Kipper', 'LeapFrog'];
+    assert.deepEqual([await theirs(one), await theirs(two)], [both, both], 'a heart on one device does not undo one on another');
+    // Without a connection, changes wait and are sent later.
+    await one.route('**/account', route => route.abort());
+    await one.click('[data-fav="Franklin"]');
+    await one.evaluate('sync()');
+    assert.equal((await theirs(one)).unsent, 1);
+    await one.click('#leave');
+    await says(one, "That didn't work, so you're still logged in. Try again later.");
+    assert.equal((await theirs(one)).name, 'Robin');
+    await one.unroute('**/account');
+    await one.reload();
+    await one.waitForFunction('eps.length');
+    assert.deepEqual((await theirs(one)).favs, ['Bluey', 'Kipper', 'LeapFrog'], 'a change made offline survives a reload');
+    const tab = await one.context().newPage(); // the same browser, a second time
+    await tab.route('**/*', serve);
+    await tab.goto(`${SITE}/index.html`);
+    await tab.waitForFunction('eps.length');
+    assert.equal((await theirs(tab)).name, 'Robin');
+    // Two tabs of one login see each other's changes, also offline, so neither undoes the other's.
+    const off = route => route.abort();
+    for (const p of [one, tab]) await p.route('**/account', off);
+    await one.click('[data-fav="Franklin"]');
+    await tab.waitForFunction('favs.Franklin');
+    await tab.evaluate(() => document.querySelector('[data-fav="Dragon Tales"]').click()); // the loading screen is still over it
+    await one.waitForFunction("favs['Dragon Tales']");
+    for (const p of [one, tab]) await p.evaluate('sync()');
+    assert.deepEqual(await one.evaluate("load('unsent').sort()"), ['fav Dragon Tales', 'fav Franklin']);
+    for (const p of [one, tab]) await p.unroute('**/account', off);
+    // A page closed in the middle of saving still knows what to send.
+    const slow = async end => { // the next save waits until the function this returns is called
+      let go; const stuck = new Promise(r => go = r), begun = one.waitForRequest('**/account');
+      await one.route('**/account', async route => { await stuck; await route[end](); });
+      await one.evaluate('void sync()'); await begun;
+      return async () => { go(); await one.evaluate('waiting'); await one.unroute('**/account'); };
+    };
+    let finish = await slow('abort');
+    await one.click('[data-fav="Dragon Tales"]');
+    await one.click('[data-fav="LeapFrog"]');
+    assert.deepEqual(await one.evaluate("load('unsent').sort()"), ['fav Dragon Tales', 'fav Franklin', 'fav LeapFrog']);
+    await finish();
+    await one.evaluate('sync()');
+    assert.deepEqual((await theirs(one)).favs, ['Bluey', 'Franklin', 'Kipper']);
+    for (const s of ['Franklin', 'LeapFrog']) await one.click(`[data-fav="${s}"]`);
+    // An outfit that arrived isn't sent again when another tab changed something meanwhile, or it would undo a newer one from another device.
+    const hat = h => one.evaluate(h => { wear = { ...wear, Hats: h }; keep('wear', wear); }, h);
+    await hat('cap');
+    finish = await slow('fallback');
+    await tab.evaluate(() => document.querySelector('[data-fav="Dragon Tales"]').click());
+    await one.waitForFunction("favs['Dragon Tales']");
+    await finish();
+    assert.deepEqual(await one.evaluate("[...unsent]"), ['fav Dragon Tales'], 'only what is new stays to be sent');
+    await one.click('[data-fav="Dragon Tales"]');
+    await hat('crown');
+    await one.evaluate('sync()');
+    // While logging out, nothing can change that would be lost.
+    let still;
+    await one.route('**/account', async route => { if (route.request().postDataJSON().do === 'leave') still = await one.evaluate('document.body.inert && !watched'); await route.fallback(); });
+    await one.evaluate('watched = 170');
+    await one.click('#leave');
+    await says(one, 'See you soon! Everything is saved with your login.');
+    assert.deepEqual(await theirs(one), { name: undefined, stickers: [], tally: {}, hat: undefined, favs: [], unsent: 0 }, 'the next person starts fresh');
+    assert.equal(still, true);
+    await tab.waitForFunction('!me');
+    await tab.evaluate("back(), sync()");
+    assert.deepEqual(await theirs(tab), await theirs(one), 'the other tab is logged out too');
+    assert.equal(await one.evaluate("watched + Object.keys(load('favs')).length + load('stickers').length"), 0, 'and puts nothing back');
+    assert.equal(await one.evaluate("load('stickers').length + sent.filter(e => e.event === 'reset').length"), 1);
+    await two.evaluate('sync()');
+    assert.deepEqual(await theirs(two), { ...both, favs: ['Bluey', 'Kipper', 'LeapFrog'] }, 'logging out in one place loses nothing');
+    // Someone logs in while another tab still shows the passkey prompt: nobody else joins them there.
+    const asks = []; tab.on('request', r => r.url().endsWith('/account') && asks.push(r.postDataJSON().do));
+    await tab.evaluate(() => { navigator.credentials.get = () => new Promise(r => window.finish = r); $('lin').click(); });
+    await tab.waitForFunction('window.finish');
+    await one.click('#lin');
+    await says(one, "You're in!");
+    await tab.evaluate(() => { const none = new ArrayBuffer(1); finish({ id: 'x', response: { clientDataJSON: none, authenticatorData: none, signature: none } }); });
+    await says(tab, 'Someone just logged in here, in another tab. They need to log out first.');
+    assert.ok(!asks.includes('login'), 'the second login is never sent');
+    assert.equal((await theirs(one)).name, 'Robin');
+    await one.click('#leave');
+    await says(one, 'See you soon! Everything is saved with your login.');
+    await tab.waitForFunction('!me');
+    // A browser that can't store anything can still log in, and asks the server only a few times.
+    let asked = 0;
+    await one.evaluate(() => { Storage.prototype.setItem = () => { throw Error('full'); }; });
+    one.on('request', r => asked += r.url().endsWith('/account'));
+    // Another tab's save waits for the login, which changes the cookie they share.
+    let early = 0, loggedIn = false;
+    tab.on('request', r => early += r.url().endsWith('/account') && !loggedIn);
+    await one.route('**/account', async route => { if (route.request().postDataJSON().do === 'login') { await tab.evaluate('void sync()'); await tab.waitForTimeout(300); loggedIn = true; } await route.fallback(); });
+    await one.click('#lin');
+    await says(one, "You're in!");
+    await one.waitForTimeout(1000);
+    assert.equal((await theirs(one)).name, 'Robin');
+    assert.deepEqual([early, loggedIn], [0, true], 'no save during a login');
+    assert.ok(asked <= 4, `${asked} requests for one login`);
+    await one.context().close(); await two.context().close();
 
     // A page left open follows the months. 29 February birthdays move to the 28th.
     const on = async day => { await page.clock.setSystemTime(day); return page.evaluate(() => { paint(); return [xmas(), eps.some(e => e.month === 12), !!document.querySelector('.snow')]; }); };
@@ -265,6 +446,7 @@ window.posthog = { init(token, config) { window.setup = { token, ...config }; },
     assert.deepEqual(errors, [], 'errors on the page');
     console.log('all good');
   } finally {
-    await browser.close();
+    service.kill(); fs.rmSync(folder, { recursive: true });
+    await browser?.close();
   }
 })().catch(e => { console.error(e); process.exit(1); });
