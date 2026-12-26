@@ -1109,16 +1109,17 @@ function live() { // join whatever is on right now
 }
 /* ---- a short quiz after some shows, for whoever wants it. Without an answer, the TV carries on ---- */
 let quizzes = {};
+const quizOf = ep => quizzes[ep.id || ep.parts?.[0].id]; // a show made of several videos goes by the first one
 function quizCard(html, secs) { halt(); card(html); $('card').classList.add('quiz'); after(ended, secs * 1000); }
 function offerQuiz() { // true if there is one, and someone saw enough of the show to answer it
-  if (!quizzes[cur.ep.id] || saw < cur.ep.seconds / 2) return false;
+  if (!quizOf(cur.ep) || saw < cur.ep.seconds / 2) return false;
   quiet(); fit(); mode = 'quiz'; label();
   quizCard(`${icon(ICONS[cur.ep.show])}<p>Bramble's quiz</p><h2>What do you remember?</h2><button class="skip" data-quiz>Quiz me!</button> <button class="skip" data-noquiz>No, thanks</button>`, 12);
   jingle([0, 4, 2, 5, 4, 7]);
   return true;
 }
 function ask(n, score) { // question n, or after the last one, the score
-  const l = quizzes[cur.ep.id];
+  const l = quizOf(cur.ep);
   if (n === l.length) return quizCard(`${icon('star')}<p>You got ${score} of ${n}!</p><h2>${score === n ? 'Perfect!' : 'Thanks for playing!'}</h2>`, 5), jingle([0, 4, 7, 12]);
   const [q, ...a] = l[n], mixed = a.map((t, i) => ({t, ok: !i, by: Math.random()})).sort((x, y) => x.by - y.by); // the right answer comes first in the file
   quizCard(`<p role="status">Question ${n + 1} of ${l.length}</p><h2 tabindex="-1">${esc(q)}</h2>${mixed.map(m => `<button class="skip">${esc(m.t)}</button>`).join('')}`, 30);
