@@ -1610,7 +1610,7 @@ function paint() {
   document.querySelectorAll('#blocks button').forEach(x => x.classList.toggle('is', x.dataset.block === b.id));
 }
 function build() {
-  const at = document.activeElement, box = at?.closest('#shows12, #all, #blocks')?.id, [key, value] = box ? Object.entries(at.dataset)[0] : []; // new buttons lose the keyboard's place
+  const at = document.activeElement, box = at?.closest('#shows12, #all, #blocks')?.id, [key, value] = box && Object.entries(at.dataset)[0] || []; // new buttons lose the keyboard's place, and in Firefox a scrolling box can have it
   const names = Object.keys(ICONS).filter(s => eps.some(e => e.show === s)).sort((a, b) => !!favs[b] - !!favs[a]); // favorites first
   $('shows12').innerHTML = `<button data-login>${me ? '<svg viewBox="96 14 100 100" aria-hidden="true"><use href="#bramble" width="200" height="140"/></svg>' : icon('key')}${me ? `Hi, ${esc(me.name)}!` : 'Log into Thicket'}</button>` + names.map(s => `<button data-show="${esc(s)}">${icon(ICONS[s])}${esc(s)}</button>`).join('');
   $('all').innerHTML = names.map((s, i) => { const n = eps.filter(e => e.show === s).length; return `<li><button data-show="${esc(s)}" style="--c:${COLORS[i % COLORS.length]}"><span class="pic">${icon(ICONS[s])}</span>${esc(s)}<small>${n} to watch</small></button><button class="fav" data-fav="${esc(s)}" aria-label="Favorite: ${esc(s)}" aria-pressed="${!!favs[s]}">${icon('heart')}</button></li>`; }).join('');

@@ -87,7 +87,7 @@ An audit on 25 December 2026 attacked it and found these, all fixed since. `test
 Later reviews found ways to lose or misplace progress, all fixed and in `test.js`:
 
 - **A page closed while saving forgot what it was sending.** Changes stay in `thicket-unsent` until the server answers.
-- **Two tabs of one login overwrote each other's changes.** Each now rereads what the other stored.
+- **Two tabs of one login overwrote each other's changes.** Each now rereads what the other stored. A heart pressed within a few hundredths of a second of another tab's save can still be lost.
 - **A save from one tab could land in the login another tab had just opened,** because tabs share the cookie. Saves, logins and logouts now take turns through the browser's lock (`inTurn()`). A login also stops if another tab logged someone in while its passkey prompt was open, or it would get that person's hearts and stickers.
 - **A change made while logging out was wiped.** The page can't be used until the server answers, 15 seconds at most. A change made in another tab in that moment is still lost.
 

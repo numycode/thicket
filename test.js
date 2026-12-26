@@ -303,6 +303,7 @@ const account = route => new Promise((ok, no) => {
     await two.click('[data-fav="LeapFrog"]');
     for (const p of [one, two, one]) await p.evaluate('sync()');
     assert.equal(await one.evaluate('document.activeElement.dataset.fav'), 'Kipper', 'saving keeps the keyboard on the heart');
+    await one.evaluate("$('shows12').tabIndex = 0, $('shows12').focus(), build()"); // Firefox lets Tab stop on a scrolling box
     both.favs = ['Bluey', 'Franklin', 'Kipper', 'LeapFrog'];
     assert.deepEqual([await theirs(one), await theirs(two)], [both, both], 'a heart on one device does not undo one on another');
     // Without a connection, changes wait and are sent later.
