@@ -64,6 +64,7 @@ If YouTube's script can't load, the site switches to demo mode and shows "Previe
 | `month` | no | 1 to 12. Only loaded in that month (12 for Christmas). |
 | `parts` | no | Several short videos played as one episode: a list of `{id, title, seconds}`. The episode's `seconds` is their total. |
 | `parts[].day` | no | 0 (Sunday) to 6. That part only plays on that weekday. Count only one of the seven in the total. |
+| `parts[].start` | no | Works like `start`, for that part only. |
 | `file` | no | Path to your own video, such as `videos/name.mp4`, instead of a YouTube `id` |
 
 - `start: 0` is not the same as leaving `start` out. With it, the video is cut at `seconds`. Use it for uploads with junk at the end.
@@ -149,6 +150,7 @@ Set in `BLOCKS`. Times are the viewer's local time.
 | `good-night` | 6 pm to 3 am | Lantern Time |
 | `overnight` | 3 am to 6 am | Night Owl Reruns. Picks from everything, so never use it as an episode's `block`. |
 
+- A browser may still have an old copy of the page after an update, so the page checks while it loads and reloads itself once if there is a newer one.
 - Nothing is stored on a server. `onAt(date)` works out what is on from the clock and the episode list, so devices in the same time zone agree.
 - `lineup()` takes turns between shows and reorders them each day. Don't replace its hash with `Math.random()`, or devices will disagree.
 - A heart on a show card (`favs`) only puts that show first in the strip and in "Our shows". The schedule never looks at it.
@@ -362,9 +364,11 @@ Disc rips must never go on a public host.
 
 ## Shows people asked for
 
-- **Wanted, with no official full episodes found:** Oobi, Blue's Clues with Steve (the original, not the newer series), Noodle and Doodle, Kratts' Creatures, Fetch! with Ruff Ruffman, Rugrats, Wonder Pets (the original, not In the City).
+- **Wanted, with no official full episodes found:** Oobi, Blue's Clues with Steve (the original, not the newer series), Noodle and Doodle, Fetch! with Ruff Ruffman, Rugrats, Wonder Pets (the original, not In the City).
 - **Doc McStuffins:** Disney's two full episodes have a Disney+ ad burned into the corner, so the site uses compilations and clips instead.
-- **Bill Nye the Science Guy:** the most wanted show. No full episode is free in the US, so the site joins the 26 two-minute pieces from Bill Nye's own channel into five episodes. Full ones need discs. Don't use the many fan uploads.
+- **Bill Nye the Science Guy:** the most wanted show. No full episode is free in the US, so the site joins the 26 two-minute pieces from Bill Nye's own channel and one official song into five episodes. Full ones need discs. Don't use the many fan uploads.
+- **The Eyes of Nye:** eight full episodes of Bill Nye's 2005 show, from the station that made it. Two more, about sex and addiction, were left out.
+- **Kratts' Creatures:** three episodes joined from clips on the Kratt brothers' own channel. No full episode is official.
 - **Rocky Mountain Holiday** (John Denver and the Muppets, 1983): two songs from John Denver's official channel, under The Muppets. The whole special is only on disc.
 - **Lilo & Stitch: The Series:** 12 full episodes. All but Richter have a Disney+ ad in the corner.
 - **Bear in the Big Blue House:** only two official full episodes found.
