@@ -27,6 +27,7 @@ Read `NOTES.md` before changing the player, schedule, finder or show list. It ha
 | `inbox.html` | The owner's page for reading those notes and marking them done |
 | `episodes.json` | Every episode on the channel, one per line |
 | `breaks.json` | Commercials (`"kind": "ad"`) and Sprout clips (`"kind": "sprout"`) |
+| `quizzes.json` | Plot questions for some episodes (see "Quizzes") |
 | `removed-shows.json` | Shows taken off after feedback. The site never loads it. |
 | `check.html` | Episode finder: finds, checks and adds episodes, and checks what is already on |
 | `test.js` | Browser test with a stand-in for YouTube. The site never loads it. |
@@ -92,6 +93,20 @@ Icons are simple objects, not characters from the show: thick brown outline, fla
 - **Remove:** move its lines from `episodes.json` to `removed-shows.json`. Leave its `ICONS` entry and symbol, because shows with no episodes are hidden.
 - **Restore:** move the lines back. Nothing else is needed.
 - Both files are plain JSON arrays: a comma after every line except the last.
+
+### Quizzes
+
+After an episode that has questions in `quizzes.json`, Bramble offers a short quiz before the station break. It is one line per episode:
+
+```json
+{"id": "467GFAwZvR4", "episode": "Phineas and Ferb: S'winter", "en": [["Question?", "Right answer", "Wrong", "Wrong"], ...], "es": [...]}
+```
+
+- `id` is the episode's YouTube ID. `episode` is only there for people reading the file. Episodes with `parts` or `start` can't have a quiz yet.
+- Three questions each. **The right answer comes first**; the page shuffles them. `es` has the same questions and answers in the same order.
+- Only write questions from a written plot summary of that exact episode, never from its title or from memory. Ask about the main story, and make sure the wrong answers are clearly wrong.
+- The page adds the Spanish to `ES`, so the same English words must always have the same Spanish. `test.js` checks this. If it complains, reword one of them.
+- Keep questions under about 55 characters and answers under about 32, or they don't fit on a small phone.
 
 ### Check the data
 
@@ -168,6 +183,7 @@ Set in `BLOCKS`. Times are the viewer's local time.
 | `bumper` | "Coming up next" card (`BREAK`, 9 seconds; 5 when joining a show or after picking one) |
 | `show` | The episode |
 | `ads` | Station break: ident, 3 ads, ident, 1 Sprout clip |
+| `quiz` | Bramble's quiz, between a show and its station break |
 | `break` | Paused, with Bramble covering the video |
 
 | Function | Job |
@@ -178,7 +194,8 @@ Set in `BLOCKS`. Times are the viewer's local time.
 | `measure()` / `fit()` | Ask YouTube for a video's shape / shrink the TV to it |
 | `settle()` | Make YouTube put its picture back in the middle |
 | `commercials()` / `clip()` | Run a station break |
-| `ended()` | Break, then back to the schedule |
+| `ended()` | Quiz if there is one, break, then back to the schedule |
+| `offerQuiz()` / `ask()` | Offer the quiz / ask a question or show the score |
 | `broken()` / `another()` | Skip a video that won't play |
 | `pause()` / `resume()` | Pause and play |
 | `back()` | Catch up after a phone was locked |
@@ -197,6 +214,7 @@ Keep these behaviours. Each one was asked for or fixes a real bug:
 - Nothing is drawn on top of a playing video. Bumpers and games appear between videos.
 - The show named before a station break is the one that plays after it.
 - Each press of the Sleep button picks the next time in `NAPS` (5, 10, 15, 30, 45, 60 and 90 minutes), then off. When the time is up, the TV turns off.
+- The quiz never holds up the TV. It is offered for 12 seconds, only to someone who saw at least half of that episode, and each question waits 30 seconds. Then the station break starts. `quizzes.json` loads by itself, so the TV never waits for it.
 - The thumbs vote for the show, show only while an episode is on or paused, and pressing the same one again takes the vote back.
 
 ## Look and feel
