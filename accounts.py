@@ -10,6 +10,7 @@ BIGGEST = 50_000     # characters of JSON one login can keep; the site needs abo
 YEAR = 365 * 86400   # seconds a browser stays logged in
 SESSIONS = 20        # browsers one login stays logged in on; the oldest goes first
 ASKED = 50_000       # shortcut: passkey questions remembered at once; more than this in 10 minutes pushes out people who are logging in
+PASSKEYS = 10        # one login can have; the page only offers a second one
 MOST = 1000          # shortcut: no new logins after this many, so nobody can fill the disk; raise it if Thicket ever has that many viewers
 
 # readers may open inbox.html, and only a command on the server adds one. done holds a scrambled copy of each note marked done.
@@ -146,6 +147,22 @@ def usable(key, auth):
     return key
 
 
+def proven(db, ask, asked, host):
+    """Which login this passkey opens."""
+    data, _, site = check(ask, asked, host, 'webauthn.get')
+    user, key = db.execute('SELECT user, key FROM passkeys WHERE id = ? AND site = ?', [ask['id'], site]).fetchone() or (None, None)
+    if not user:
+        raise No(404)
+    signed(key, base64.b64decode(ask['sig']), data)
+    return user
+
+
+def unused(db, passkey):
+    if not isinstance(passkey, str) or len(passkey) > 1400 or db.execute('SELECT 1 FROM passkeys WHERE id = ?', [passkey]).fetchone():
+        raise No(400)
+    return passkey
+
+
 def owner(db, token):
     return (db.execute('SELECT user FROM sessions WHERE token = ? AND until > ?', [scramble(token), time.time()]).fetchone() or [None])[0]
 
@@ -174,7 +191,8 @@ def answer(path, asked, ask, host, token):
                 asked.pop(old, None)
             challenge = secrets.token_urlsafe(32)
             asked[challenge] = time.time() + 600
-            return {'challenge': challenge, 'algs': algorithms(), 'rp': urlsplit(addresses(host)[1]).hostname}, None
+            return {'challenge': challenge, 'algs': algorithms(), 'rp': urlsplit(addresses(host)[1]).hostname,
+                    'passkeys': [p for p, in db.execute('SELECT id FROM passkeys WHERE user = ?', [owner(db, token)])]}, None
 
         if do in ('join', 'login'):
             if do == 'join':
@@ -182,22 +200,27 @@ def answer(path, asked, ask, host, token):
                 _, user, site = check(ask, asked, host, 'webauthn.create')  # the challenge is random, so it is also the new login's ID
                 if taken(name):
                     raise No(409)
-                if not isinstance(ask['id'], str) or len(ask['id']) > 1400 or db.execute('SELECT 1 FROM passkeys WHERE id = ?', [ask['id']]).fetchone():
-                    raise No(400)
+                unused(db, ask['id'])
                 if db.execute('SELECT count(*) FROM users').fetchone()[0] >= MOST:
                     raise No(507)
                 db.execute('INSERT INTO users (id, name) VALUES (?, ?)', [user, name])
                 db.execute('INSERT INTO passkeys VALUES (?, ?, ?, ?)', [ask['id'], user, site, key])
             else:
-                data, _, site = check(ask, asked, host, 'webauthn.get')
-                user, key = db.execute('SELECT user, key FROM passkeys WHERE id = ? AND site = ?', [ask['id'], site]).fetchone() or (None, None)
-                if not user:
-                    raise No(404)
-                signed(key, base64.b64decode(ask['sig']), data)
+                user = proven(db, ask, asked, host)
             fresh = secrets.token_urlsafe(32)
             db.execute('DELETE FROM sessions WHERE until < ? OR token = ?', [time.time(), scramble(token)])
             db.execute('INSERT INTO sessions VALUES (?, ?, ?)', [scramble(fresh), user, time.time() + YEAR])
             db.execute('DELETE FROM sessions WHERE user = ? AND token NOT IN (SELECT token FROM sessions WHERE user = ? ORDER BY until DESC LIMIT ?)', [user, user, SESSIONS])
+        elif do == 'add':  # another passkey for the same login. The cookie isn't enough: the old passkey has to agree
+            user, key = owner(db, token), usable(ask['key'], ask['auth'])
+            _, _, site = check(ask, asked, host, 'webauthn.create')
+            if not user or proven(db, ask['old'], asked, host) != user:
+                raise No(401)
+            if 'cards' in json.loads(db.execute('SELECT data FROM users WHERE id = ?', [user]).fetchone()[0]):  # locked by another passkey, and this one couldn't open them
+                raise No(409)
+            if db.execute('SELECT count(*) FROM passkeys WHERE user = ?', [user]).fetchone()[0] >= PASSKEYS:
+                raise No(507)
+            db.execute('INSERT INTO passkeys VALUES (?, ?, ?, ?)', [unused(db, ask['id']), user, site, key])
         elif do in ('save', 'leave', 'notes'):
             user = owner(db, token)
             if not user:

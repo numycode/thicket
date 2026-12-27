@@ -736,13 +736,27 @@ const account = route => new Promise((ok, no) => {
       await ipad.waitForFunction("$('bsay').textContent.startsWith('That passkey is for another')");
       assert.equal(await ipad.evaluate("drawer('readonly', s => s.count())"), 0);
       // A passkey that can't lock cards leaves them in the browser, also after logging out.
-      const { p: plain } = await device();
-      await plain.evaluate(() => { PublicKeyCredential.prototype.getClientExtensionResults = () => ({}); });
+      const { p: plain, ...pl } = await device();
+      await plain.evaluate(() => { window.realResults = PublicKeyCredential.prototype.getClientExtensionResults; PublicKeyCredential.prototype.getClientExtensionResults = () => ({}); });
       await make(plain, 'Mole'); await plain.fill('#lname', 'Plain'); await plain.click('#lform .green'); await says(plain, "You're in!"); await settle(plain);
       await plain.click('#unlock'); await plain.waitForFunction("$('bsay').textContent.startsWith('This passkey can')");
       await plain.evaluate('sync()'); assert.ok(await plain.evaluate("$('bsay').textContent.startsWith('This passkey can')"), 'the next sync leaves it there');
       await plain.click('#leave'); await says(plain, 'See you soon! Your birthday cards stay in this browser. Everything else is saved with your login.');
       assert.equal((await has(plain)).cards, 'Mole');
+      // So it can get a second passkey from another app, and the cards follow. The first app is refused, and so is another app that can't lock cards.
+      const tried = async start => { await plain.click('#another'); await plain.waitForFunction(s => $('bsay').textContent.startsWith(s), start); }, otherApp = () => pl.cdp.send('WebAuthn.clearCredentials', { authenticatorId: pl.authenticatorId });
+      await plain.click('#lin'); await says(plain, "You're in!"); await settle(plain); assert.ok(await plain.evaluate("$('another').hidden"));
+      await plain.click('#unlock'); await plain.waitForFunction("!$('another').hidden");
+      await tried('That app already has a passkey'); await otherApp(); await tried("That passkey can't lock cards either"); await otherApp();
+      await plain.evaluate('PublicKeyCredential.prototype.getClientExtensionResults = realResults');
+      await tried('Your cards follow your login'); await settle(plain);
+      assert.ok(await plain.evaluate("$('another').hidden && $('unlock').hidden && Object.keys(shared).length === 1"), 'the card reached the server');
+      await plain.click('#leave'); await says(plain, 'See you soon! Everything is saved with your login.'); assert.equal((await has(plain)).cards, '');
+      await plain.click('#lin'); await says(plain, "You're in!"); await settle(plain); assert.deepEqual([await plain.textContent('#hi'), (await has(plain)).cards], ['Hi, Plain!', 'Mole']);
+      // Once cards are locked, a passkey that can't open them doesn't offer another one.
+      await plain.evaluate("drawer('readwrite', s => s.clear())"); await plain.reload(); await plain.waitForFunction("eps.length && sealed && !$('unlock').hidden");
+      await plain.evaluate(() => { PublicKeyCredential.prototype.getClientExtensionResults = () => ({}); });
+      await plain.click('#unlock'); await plain.waitForFunction("$('bsay').textContent.startsWith('This passkey can') && $('bsay').textContent.includes('open') && $('another').hidden");
       for (const p of [mum, ipad, plain]) await p.context().close();
     }
 
