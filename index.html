@@ -760,7 +760,7 @@ const ADS = 170;       // about how long the clips before that take, so the sche
 const GUESS = 1380;    // used until an episode's real length is known
 const LINES = ['Stretch up tall like a tree!','Can you hoot like an owl?','Time to get a glass of water.','Wiggle your toes. All ten?','Say hello to someone nearby.','Bramble found a very good stick.',"What's brown and sticky? A stick!",'Take one big, slow breath.','Where do trees go for a nap? The slumber yard!',"Somebody out there is glad you're here.",'Can you find something green?','Bramble counted nine acorns. Then ate one.',"Do a tiny dance. Nobody's looking."];
 let out, gliding, gain = 1, leaving = 0;
-let playing = false, silent = false, heardAt = 0, onScreen = null, held, stuck; // the video itself
+let playing = false, silent = false, heardAt = 0, onScreen = null, held, stuck, pausing; // the video itself
 let all = [], month, eps = [], clips = [], queue = [], yt = null, demo = false, mode = 'off', cur = null, at = 0, timer, fails = 0, line = Math.floor(Math.random() * 13), napAt = 0, resolvePlayer;
 const player = new Promise(r => resolvePlayer = r);
 
@@ -899,7 +899,7 @@ function acorns() { // something to catch during the break; the card is never on
   $('fall').innerHTML = Array.from({length: 7}, (_, i) => `<button aria-label="Catch the acorn" tabindex="-1" style="left:${3 + i * 13 + Math.random() * 6}%;animation-duration:${(3 + Math.random() * 2.5).toFixed(1)}s;animation-delay:${(i * .9 % 4).toFixed(1)}s">${icon('acorn')}</button>`).join('');
 }
 function put(what) { // exactly one thing is on the screen
-  const s = $('screen'); s.className = 'dip cut'; leaving = 0;
+  const s = $('screen'); s.className = 'dip cut'; leaving = 0; clearTimeout(pausing);
   $('card').hidden = what !== 'card'; $('ytbox').hidden = what !== 'yt'; $('file').hidden = what !== 'file';
   s.offsetWidth; if (what !== 'yt') s.className = ''; // now fade in. A YouTube video waits in the dark until it really plays, so nobody sees it load
 }
@@ -1920,8 +1920,8 @@ function onYouTubeIframeAPIReady(again) {
     events: {
       onReady: () => { const late = demo; yt = p; demo = false; resolvePlayer(); if (again) again(); else if (late && cur) live(); },
       onStateChange: ({data}) => { if (data === YT.PlayerState.PLAYING) { subtitles(); fails = 0; if (!playing) { ticked = performance.now(); settle(); $('screen').className = ''; } playing = true; glide(1); label(); } else if (data === YT.PlayerState.PAUSED && playing) { // the video itself was clicked: Thicket does the pausing
-        const v = onScreen; playing = false;
-        setTimeout(() => { if (v !== onScreen || playing || yt.getPlayerState() !== 2) return; if (Date.now() - heardAt < 2000) startMuted(); else pause(!document.hidden && !away); }, 250);
+        playing = false; if (!$('ytbox').hidden) $('screen').className = 'dip cut'; // dark at once, or YouTube's suggestions flash before Bramble's card
+        clearTimeout(pausing); pausing = setTimeout(() => { if (playing) return; $('screen').className = ''; if (yt.getPlayerState() !== 2) return; if (Date.now() - heardAt < 2000) startMuted(); else pause(!document.hidden && !away); }, 250);
       } else if (data !== 3) playing = false; if (data === YT.PlayerState.ENDED) { if (mode === 'ads') clip(); else if (mode === 'show' && !cur.ep.file && !nextPart()) ended(); } },
       onAutoplayBlocked: () => { startMuted(); },
       onError: ({data}) => {
