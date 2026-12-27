@@ -259,7 +259,8 @@ All were written on 26 December 2026 from episode summaries and transcripts, not
 - **LazyTown** (9): the videos' transcripts and the fan wiki. The two Christmas videos are the same episode in two cuts, so they share their questions. Mr X is left out because it is a compilation.
 - **Bill Nye the Science Guy** (3): the transcripts of the pieces. The Sun, The Atmosphere, Pressure, Magnetism, Momentum, Balance, Plants and The Food Web had none, so nothing is asked about them.
 - **Handy Manny** (5): the transcripts. Automatic subtitles garble Spanish ("muy olympio"), so only words that came out clearly, mostly with their English right after them, were used. The Earth Day Challenge, Part 1 has no quiz because only one word (la camioneta) was sure.
-- **Not possible yet:** compilations, numbered parts and "Season 1, episode 4" style titles, because it isn't certain which story is in them.
+- **Sid the Science Kid** (11): the videos' transcripts, plus PBS's own transcript for Special Dad Day and transcripts on Forever Dreaming for Clean Air and Rock and Roll Easter, which were compared with PBS's or Henson's summaries.
+- **Not possible yet:** compilations and "Season 1, episode 4" style titles, because it isn't certain which story is in them. The same goes for numbered parts, unless a transcript shows what is in that part.
 - **Good next ones:** Liberty's Kids, The Backyardigans and VeggieTales, which have one story per video. Their summaries weren't checked.
 
 ## Where the commercials came from

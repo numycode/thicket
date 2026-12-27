@@ -273,7 +273,7 @@ const account = route => new Promise((ok, no) => {
     const endShow = share => page.evaluate(([id, share]) => { const e = all.find(e => e.id === id); air(e, 0, { show: e.show }); mode = 'show'; saw = e.seconds * share; ended(); return mode; }, [quizList[0].id, share]);
     assert.equal(await endShow(.4), 'ads', 'no quiz for someone who missed most of the show');
     assert.equal(await page.evaluate(([a, b]) => { const e = [a, b].map(id => all.find(e => e.id === id)); air(e[0], 0, { show: e[0].show }); saw = watched = 9000; air(e[1], 0, { show: e[1].show }); mode = 'show'; ended(); return e[0].show === e[1].show && mode; }, quizList.slice(0, 2).map(q => q.id)), 'ads', 'time spent on another episode of the show does not count');
-    assert.deepEqual(await page.evaluate(() => { const e = all.find(e => e.parts && quizOf(e)); air(e, 0, { show: e.show }); mode = 'show'; saw = e.seconds; onScreen = e.parts[0]; const more = nextPart(), during = mode; onScreen = partsOf(e).at(-1); if (!nextPart()) ended(); return [more, during, mode]; }), [true, 'show', 'quiz'], 'a show made of several videos has its quiz after the last one');
+    assert.deepEqual(await page.evaluate(() => { const e = all.find(e => e.parts && quizOf(e)); air(e, 0, { show: e.show }); mode = 'show'; saw = e.seconds; onScreen = e.parts[0]; set(YT.PlayerState.ENDED); const during = [mode, onScreen === partsOf(e)[1]]; onScreen = partsOf(e).at(-1); set(YT.PlayerState.ENDED); return [...during, mode]; }), ['show', true, 'quiz'], 'a show made of several videos has its quiz after the last one');
     assert.equal(await endShow(.6), 'quiz');
     await page.click('[data-quiz]');
     for (const [n, q] of quizList[0].en.entries()) {
