@@ -343,6 +343,7 @@ const account = route => new Promise((ok, no) => {
     // Phones have no volume slider, so the buttons under the TV are laid out differently there. Every label must fit its button.
     const phone = await browser.newPage({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
     await phone.route('**/*', serve);
+    await phone.addInitScript(() => sessionStorage.setItem('thicket-seen', 1)); // no loading screen, which keeps the page from being used
     await phone.goto(`${SITE}/index.html`);
     await phone.waitForFunction('eps.length');
     for (const [width, lang] of [[320, 'en'], [320, 'es'], [360, 'es'], [390, 'en'], [390, 'es']]) {
@@ -353,6 +354,17 @@ const account = route => new Promise((ok, no) => {
       }, lang);
       assert.deepEqual(spills, [], `labels wider than their buttons on a ${width} phone in ${lang}`);
     }
+    // The forest ends above the menu, and the menu makes room for the keyboard.
+    const edges = await phone.evaluate(() => { scrollTo({ top: 1e6, behavior: 'instant' }); return [$('ground').getBoundingClientRect().bottom, document.querySelector('header nav').getBoundingClientRect().top]; });
+    assert.ok(edges[0] <= edges[1] + 2, `the menu covers the bottom of the forest: ${edges}`);
+    const menu = () => phone.evaluate(() => [...document.querySelectorAll('header nav a')].filter(a => a.offsetWidth).map(a => a.hash).join(' '));
+    assert.equal(await menu(), '#watch #schedule #shows #login #playroom #birthdays #feedback');
+    for (const id of ['lname', 'bname', 'ftext']) {
+      await phone.focus(`#${id}`);
+      assert.equal(await menu(), '', `the menu stays while typing in ${id}`);
+    }
+    await phone.evaluate('document.activeElement.blur()');
+    assert.ok(await menu(), 'the menu comes back after typing');
     await phone.close();
 
     // Logging in with a passkey, on two devices that share it as a family's phones and computers do.
