@@ -136,7 +136,7 @@ with tempfile.TemporaryDirectory() as d:
         assert send({'do': 'ask'}, phone)[1]['passkeys'] == [robin.id] and send({'do': 'ask'})[1]['passkeys'] == []
         used = robin.use('login'); send(used)
         assert more('', robin.use('login')) == more(phone, wren.use('login')) == more(phone, used) == more(phone, robin.use('login', key=Passkey().key)) == 401
-        assert more(phone, plus.use('login')) == 404 and more(phone, None) == send(plus.use('add'), phone)[0] == more(phone, robin.use('login'), wren) == 400
+        assert more(phone, plus.use('login')) == more(phone, {**robin.use('login'), 'id': []}) == 404 and more(phone, None) == send(plus.use('add'), phone)[0] == more(phone, robin.use('login'), wren) == 400
         assert send(plus.use('login'))[0] == 404, 'none of those added it'
         assert more(phone, robin.use('login')) == 200
         assert send(plus.use('login'))[1]['id'] == send(robin.use('login'))[1]['id'] == me['id'], 'both open it'

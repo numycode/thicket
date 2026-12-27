@@ -746,9 +746,18 @@ const account = route => new Promise((ok, no) => {
       // So it can get a second passkey from another app, and the cards follow. The first app is refused, and so is another app that can't lock cards.
       const tried = async start => { await plain.click('#another'); await plain.waitForFunction(s => $('bsay').textContent.startsWith(s), start); }, otherApp = () => pl.cdp.send('WebAuthn.clearCredentials', { authenticatorId: pl.authenticatorId });
       await plain.click('#lin'); await says(plain, "You're in!"); await settle(plain); assert.ok(await plain.evaluate("$('another').hidden"));
-      await plain.click('#unlock'); await plain.waitForFunction("!$('another').hidden");
-      await tried('That app already has a passkey'); await otherApp(); await tried("That passkey can't lock cards either"); await otherApp();
-      await plain.evaluate('PublicKeyCredential.prototype.getClientExtensionResults = realResults');
+      const offered = async () => { await plain.click('#unlock'); await plain.waitForFunction("!$('another').hidden"); }, apps = () => pl.cdp.send('WebAuthn.getCredentials', { authenticatorId: pl.authenticatorId });
+      const prf = on => plain.evaluate(on => { PublicKeyCredential.prototype.getClientExtensionResults = on ? realResults : () => ({}); }, on);
+      await offered(); assert.equal(await plain.evaluate('typeof agreed'), 'undefined', "other scripts can't read the passkey's answer");
+      const bitwarden = (await apps()).credentials[0], cookies = await plain.context().cookies(); await plain.context().clearCookies();
+      await tried("That didn't work, so nothing changed"); await plain.context().addCookies(cookies);
+      assert.equal((await apps()).credentials[0].credentialId, bitwarden.credentialId, 'an ended session never replaces the first passkey'); assert.ok(await plain.evaluate("$('another').hidden"));
+      await offered(); await tried('That app already has a passkey'); await otherApp(); await tried("That passkey can't lock cards either"); await otherApp();
+      // The server never heard of the new passkey: no cards are locked with it.
+      await prf(true); await plain.route('**/account', route => route.request().postData().includes('"add"') ? route.abort() : route.fallback());
+      await tried("That didn't work, so nothing changed"); await plain.unroute('**/account');
+      await plain.click('#unlock'); await plain.waitForFunction("$('bsay').textContent.startsWith(\"Thicket doesn't know\")"); assert.equal(await plain.evaluate("drawer('readonly', s => s.count())"), 0);
+      await otherApp(); await pl.cdp.send('WebAuthn.addCredential', { authenticatorId: pl.authenticatorId, credential: bitwarden }); await prf(false); await offered(); await otherApp(); await prf(true);
       await tried('Your cards follow your login'); await settle(plain);
       assert.ok(await plain.evaluate("$('another').hidden && $('unlock').hidden && Object.keys(shared).length === 1"), 'the card reached the server');
       await plain.click('#leave'); await says(plain, 'See you soon! Everything is saved with your login.'); assert.equal((await has(plain)).cards, '');

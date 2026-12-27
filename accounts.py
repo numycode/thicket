@@ -150,7 +150,7 @@ def usable(key, auth):
 def proven(db, ask, asked, host):
     """Which login this passkey opens."""
     data, _, site = check(ask, asked, host, 'webauthn.get')
-    user, key = db.execute('SELECT user, key FROM passkeys WHERE id = ? AND site = ?', [ask['id'], site]).fetchone() or (None, None)
+    user, key = db.execute('SELECT user, key FROM passkeys WHERE id = ? AND site = ?', [str(ask['id']), site]).fetchone() or (None, None)
     if not user:
         raise No(404)
     signed(key, base64.b64decode(ask['sig']), data)
