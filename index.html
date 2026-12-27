@@ -1092,6 +1092,9 @@ function nextPart() { // true if the show carries on with another part
   if (p) show(p, 0);
   return !!p;
 }
+function cutOff() { // a video with a `start` stops here, before whatever comes after it
+  if (mode === 'ads') clip(); else if (mode === 'show' && !nextPart()) ended();
+}
 function nudge() { // the browser held the video back: YouTube's own play button is on the screen
   problem('video did not start by itself');
   $('now').innerHTML = `Press play on the screen<small>Your browser wants a click before ${mode === 'ads' ? 'the commercials' : esc(cur.ep.show)} can start.</small>`;
@@ -1105,9 +1108,9 @@ setInterval(() => { // once a second: stop at the end of a part, and count time 
     if (!leaving && end > 5 && left < 1.9 && left > -2) {
       leaving = Date.now();
       setTimeout(() => { if (onScreen === v && playing) { fadeOut(); glide(0); } }, Math.max(0, left * 1000 - 800));
-      if (v.start !== undefined) { setTimeout(() => { if (onScreen === v && mode === 'show' && !nextPart()) ended(); }, Math.max(0, left * 1000)); return; }
+      if (v.start !== undefined) { setTimeout(() => { if (onScreen === v) cutOff(); }, Math.max(0, left * 1000)); return; }
     } else if (leaving && Date.now() - leaving > 4000) { leaving = 0; $('screen').className = ''; glide(1); } // it did not end after all
-    if (mode === 'show' && v.start !== undefined && now > end + 2 && !nextPart()) return ended();
+    if (v.start !== undefined && now > end + 2) return cutOff();
   }
   if (mode !== 'show') return;
   const ep = cur.ep;

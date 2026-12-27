@@ -121,7 +121,11 @@ const account = route => new Promise((ok, no) => {
     assert.equal(await dark(), true, 'starting again without sound also happens in the dark');
     await page.clock.runFor(6100);
     assert.equal(await dark(), false, "a video that won't start is shown, so its play button can be pressed");
-    await page.evaluate('yt.loadVideoById = quick; yt.playVideo = start; cur.ep = whole; show(whole, 0)');
+    // A video with a `start` stops at its `seconds`, before the "Subscribe" card behind it. The stand-in player always says it is at 100 seconds.
+    const stops = async js => { await page.evaluate(js); await page.clock.runFor(3000); return page.evaluate('[mode, last]'); };
+    assert.deepEqual(await stops("yt.loadVideoById = quick; yt.playVideo = start; cur.ep = { show: 'Pieces', title: 'Two', parts: [{ id: 'one', seconds: 101, start: 0 }, { id: 'two', seconds: 600 }] }; show(cur.ep.parts[0], 0)"), ['show', 'two'], 'a piece of a show gives way to the next');
+    assert.deepEqual(await stops("mode = 'ads'; queue = [{ id: 'after' }]; show({ id: 'clip', seconds: 101, start: 0 }, 0)"), ['ads', 'after'], 'a clip in a station break too');
+    await page.evaluate("mode = 'show'; cur.ep = whole; show(whole, 0)");
 
     await page.clock.runFor(100);
     await page.evaluate('window.picked = cur.show; cur.show = cur.ep.show; set(3); away = Date.now() - 2 * 60e3; back()');

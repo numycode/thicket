@@ -27,7 +27,7 @@ Read `NOTES.md` before changing the player, schedule, finder or show list. It ha
 | `wrapped.py` | Works out everyone's Thicket Wrapped from PostHog, once a year. `test_wrapped.py` checks it. |
 | `inbox.html` | The owner's page for reading those notes and marking them done |
 | `episodes.json` | Every episode on the channel, one per line |
-| `breaks.json` | Commercials (`"kind": "ad"`) and Sprout clips (`"kind": "sprout"`) |
+| `breaks.json` | Commercials (`"kind": "ad"`) and Sprout clips (`"kind": "sprout"`). `start` with `seconds` cuts one like an episode. |
 | `quizzes.json` | Plot questions for some episodes (see "Quizzes") |
 | `removed-shows.json` | Shows taken off after feedback. The site never loads it. |
 | `manifest.json`, `icon.png` | What makes the site an app (see "Installing it as an app") |
@@ -70,7 +70,7 @@ If YouTube's script can't load, the site switches to demo mode and shows "Previe
 | `parts[].start` | no | Works like `start`, for that part only. |
 | `file` | no | Path to your own video, such as `videos/name.mp4`, instead of a YouTube `id` |
 
-- `start: 0` is not the same as leaving `start` out. With it, the video is cut at `seconds`. Use it for uploads with junk at the end.
+- `start: 0` is not the same as leaving `start` out. With it, the video is cut at `seconds`. Use it for uploads with junk at the end, such as a "Subscribe", Disney+ or Prime Video card. Most official channels add one, so look at the end of every new video (`NOTES.md`, "Finding where to cut a video").
 - Shows that already air can have their episodes in more than one block.
 - Order within the file sets the order a show's episodes rotate in.
 
@@ -104,7 +104,7 @@ After an episode that has questions in `quizzes.json`, Bramble offers a short qu
 {"id": "467GFAwZvR4", "episode": "Phineas and Ferb: S'winter", "en": [["Question?", "Right answer", "Wrong", "Wrong"], ...], "es": [...]}
 ```
 
-- `id` is the episode's YouTube ID, or the first part's for one with `parts`. `episode` is only there for people reading the file. Episodes with `start` can't have a quiz yet.
+- `id` is the episode's YouTube ID, or the first part's for one with `parts`. `episode` is only there for people reading the file. Episodes that share a video can't have a quiz yet.
 - Three questions each. **The right answer comes first**; the page shuffles them. `es` has the same questions and answers in the same order.
 - Only write questions from a written plot summary or the spoken words of that exact episode, never from its title or from memory. Ask about the main story, and make sure the wrong answers are clearly wrong.
 - **Handy Manny** asks what Spanish words from that episode mean, not about the plot. Only use a word that is really said in it. In Spanish the question asks for the English word, and the answers stay in English.
