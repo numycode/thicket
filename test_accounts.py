@@ -25,7 +25,7 @@ class Passkey:
 
     def use(self, do, name=None, origin=f'https://{HOST}', site='thicket.example', there=5, challenge=None, kind=None, key=None, **said):
         challenge = challenge or send({'do': 'ask'})[1]['challenge']
-        client = json.dumps({'type': kind or {'join': 'webauthn.create', 'login': 'webauthn.get'}[do], 'origin': origin,
+        client = json.dumps({'type': kind or {'join': 'webauthn.create', 'add': 'webauthn.create', 'login': 'webauthn.get'}[do], 'origin': origin,
                              'challenge': base64.urlsafe_b64encode(challenge.encode()).decode().rstrip('='), **said}).encode()
         auth = hashlib.sha256(site.encode()).digest() + bytes([there, 0, 0, 0, 0])
         data, key = auth + hashlib.sha256(client).digest(), key or self.key
@@ -130,9 +130,21 @@ with tempfile.TemporaryDirectory() as d:
         assert (mine['votes'], mine['paint'], mine['plots'], mine['ontv']) == ({'Bluey': 'up', 'Kipper': 'down'}, {'1': {'0': 3}}, {'0': {'k': 'tulip', 's': 1, 'at': 5}}, 1)
         mine = save(laptop, {'votes': {'Kipper': False}, 'paint': {'1': False}, 'plots': {'0': False}})[1]['data']
         assert (mine['votes'], mine['paint'], mine['plots']) == ({'Bluey': 'up'}, {}, {})
+        # Another passkey for the same login: only with the cookie and a fresh yes from an old passkey, and never once cards are locked.
+        plus = Passkey()
+        more = lambda who, old, key=plus: send({**key.use('add'), 'old': old}, who)[0]
+        assert send({'do': 'ask'}, phone)[1]['passkeys'] == [robin.id] and send({'do': 'ask'})[1]['passkeys'] == []
+        used = robin.use('login'); send(used)
+        assert more('', robin.use('login')) == more(phone, wren.use('login')) == more(phone, used) == more(phone, robin.use('login', key=Passkey().key)) == 401
+        assert more(phone, plus.use('login')) == more(phone, {**robin.use('login'), 'id': []}) == 404 and more(phone, None) == send(plus.use('add'), phone)[0] == more(phone, robin.use('login'), wren) == 400
+        assert send(plus.use('login'))[0] == 404, 'none of those added it'
+        assert more(phone, robin.use('login')) == 200
+        assert send(plus.use('login'))[1]['id'] == send(robin.use('login'))[1]['id'] == me['id'], 'both open it'
+        assert [more(phone, plus.use('login'), Passkey()) for _ in range(9)] == [200] * 8 + [507]
         # Locked cards: a browser that hasn't seen the newest ones can't replace them.
         cards = lambda who, n, box: save(who, {'cards': {'n': n, 'box': box}})[1]['data']['cards']['box']
         assert [cards(phone, 1, 'a'), cards(laptop, 1, 'b'), cards(laptop, 2, 'c'), cards(phone, 2, 'd')] == ['a', 'a', 'c', 'c']
+        assert more(phone, robin.use('login'), Passkey()) == 409, "a new passkey couldn't open them"
         for bad in ({'stickers': 'Bluey'}, {'tally': {'a': 'b'}}, {'favs': ['Bluey']}, {'favs': {'Bluey': 1}}, {'wear': 3}, {'count': {'caught': -1}}, {'count': {str(n): 1 for n in range(51)}}, {'count': {'x' * 31: 1}}, {'count': {'caught': True}}, {'votes': {'Bluey': 'sideways'}}, {'plots': {'0': {'k': 'tulip'}}}, {'paint': {'0': {'1': 'red'}}}, {'cards': {'n': 1}}, {'flowers': [1]}, {'more': []}, []):
             assert save(phone, bad)[0] == (400 if bad else 200), bad
         assert save(phone, {'stickers': ['x' * 30000]})[0] == 200
