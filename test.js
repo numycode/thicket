@@ -677,6 +677,11 @@ const account = route => new Promise((ok, no) => {
       const turn = (p, hidden) => p.evaluate(h => { Object.defineProperty(document, 'hidden', { value: h, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); return waiting; }, hidden);
       await turn(ipad, true); await mum.evaluate("stampCard(cardKey({ name: 'Finch', m: 6, d: 4 }), 1)"); await turn(mum, true); await turn(ipad, false);
       assert.ok((await has(ipad)).cards.includes('Finch')); await turn(mum, false);
+      // A second tab hears about a new card, and a catch still goes after another tab wiped the list of unsent changes.
+      const tab = await mum.context().newPage(); await tab.route('**/*', serve); await tab.goto(`${SITE}/index.html`); await tab.waitForFunction('eps.length && me');
+      await mum.evaluate("stampCard(cardKey({ name: 'Heron', m: 7, d: 5 }), 1)"); await tab.waitForFunction("bdays.some(b => b.name === 'Heron')");
+      await tab.evaluate("waiting.then(() => { add('caught'); unsent.clear(); owe(); return sync(); })"); assert.equal(await tab.evaluate('Object.keys(owed).length'), 0);
+      await tab.close(); await settle(mum);
       // A note carries the login.
       await mum.route('**/feedback', route => { const q = route.request(); return account({ request: () => q, fulfill: a => route.fulfill(a), abort: () => route.abort() }); });
       await mum.fill('#ftext', 'More Kipper!'); await mum.click('#fform button'); await mum.waitForFunction("$('fsay').textContent.startsWith('Bramble got')");
@@ -691,7 +696,7 @@ const account = route => new Promise((ok, no) => {
       await app.context().close();
       // Logging out takes it all along, and logging in brings it back once.
       const before = await has(mum);
-      await mum.evaluate("add('caught')"); before.caught = '48 caught';
+      await mum.evaluate("add('caught')"); before.caught = '49 caught';
       await mum.click('#leave'); await says(mum, 'See you soon! Everything is saved with your login.');
       const none = { caught: 'Catch one!', acorns: undefined, flowers: '', forest: 0, cards: '', plots: ',,,,', votes: {}, paint: {}, ontv: null, unsent: 0 };
       assert.deepEqual(await has(mum), none, 'the next person starts fresh');
@@ -704,7 +709,7 @@ const account = route => new Promise((ok, no) => {
       await ipad.click('#lin'); await says(ipad, "You're in!");
       await ipad.evaluate("waiting.then(() => { save('tally', { ...tally, Musician: 3 }); localStorage.removeItem('thicket-owed'); localStorage.removeItem('thicket-caught'); save('me', { id: me.id, name: me.name }); })");
       await ipad.reload(); await ipad.waitForFunction('eps.length'); await settle(ipad); await settle(mum);
-      assert.deepEqual([(await has(mum)).caught, await mum.evaluate('tally.Musician')], ['49 caught', 3]);
+      assert.deepEqual([(await has(mum)).caught, await mum.evaluate('tally.Musician')], ['50 caught', 3]);
       // When only the last card can't be saved, only that one stays after logging out.
       await mum.route('**/account', route => route.request().postData().includes('"cards"') ? route.abort() : route.fallback());
       await make(mum, 'Vole'); await mum.click('#leave'); await says(mum, 'See you soon! Your birthday cards stay in this browser. Everything else is saved with your login.');

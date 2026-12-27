@@ -790,7 +790,7 @@ const moving = fetch('moved.json', {cache: 'no-cache'}).then(r => r.ok ? r.json(
 let bdays = load('birthdays', []), cardTimes = load('cards', {}); // when each card was made, or below 0 when it was removed, so two devices can join their lists
 const cardKey = b => JSON.stringify([b.name, b.m, b.d]);
 bdays.forEach(b => { if (!(cardTimes[cardKey(b)] > 0)) cardTimes[cardKey(b)] = 1; }); save('cards', cardTimes); // from before cards had times
-function recard(times) { cardTimes = times; save('cards', times); bdays = Object.keys(times).filter(k => times[k] > 0).map(k => { const [name, m, d] = JSON.parse(k); return {name, m, d}; }); save('birthdays', bdays); drawCards(); }
+function recard(times) { cardTimes = times; bdays = Object.keys(times).filter(k => times[k] > 0).map(k => { const [name, m, d] = JSON.parse(k); return {name, m, d}; }); save('birthdays', bdays); save('cards', times); drawCards(); } // cards last, because other tabs read both when it changes
 function stampCard(key, by) { // later than before, even if another device's clock is ahead
   recard({...cardTimes, [key]: by * Math.max(Date.now(), Math.abs(cardTimes[key] || 0) + 1)}); keep('cards', cardTimes);
 }
@@ -1270,7 +1270,8 @@ function parcel(keys) {
   return out;
 }
 const sync = () => inTurn(async () => { // sends what changed here, and gets what changed on other devices
-  otherTab(); clearTimeout(soon); const who = me?.id, keys = [...unsent], value = k => JSON.stringify(parcel([k])), was = keys.map(value), data = parcel(keys);
+  otherTab(); clearTimeout(soon); if (Object.keys(owed).length) unsent.add('tally'); // another tab can have wiped it from the list
+  const who = me?.id, keys = [...unsent], value = k => JSON.stringify(parcel([k])), was = keys.map(value), data = parcel(keys);
   const got = await account({do: 'save', data}).catch(() => {});
   if (!got || me?.id !== who) return; // tried again at the next change or visit, or another tab logged out or in meanwhile
   keys.forEach((k, i) => { if (value(k) === was[i]) unsent.delete(k); }); // what changed again meanwhile goes next time
