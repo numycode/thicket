@@ -1270,7 +1270,7 @@ function parcel(keys) {
   return out;
 }
 const sync = () => inTurn(async () => { // sends what changed here, and gets what changed on other devices
-  otherTab(); clearTimeout(soon); if (Object.keys(owed).length) unsent.add('tally'); // another tab can have wiped it from the list
+  otherTab(); clearTimeout(soon); if (me && Object.keys(owed).length) unsent.add('tally'); // another tab can have wiped it from the list. Without `me`, `given` can be missing too, and arrived() sends it once that is known
   const who = me?.id, keys = [...unsent], value = k => JSON.stringify(parcel([k])), was = keys.map(value), data = parcel(keys);
   const got = await account({do: 'save', data}).catch(() => {});
   if (!got || me?.id !== who) return; // tried again at the next change or visit, or another tab logged out or in meanwhile
