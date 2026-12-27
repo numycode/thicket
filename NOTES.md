@@ -66,6 +66,7 @@ Background for anyone working on the code: how it got here, why things are the w
 | Only some episodes have a quiz | Every question has to match its episode, and nobody can watch 757 of them. Only episodes with a written summary or a readable transcript were used. |
 | Handy Manny's quiz is about Spanish words | A viewer asked for the important ones from the episode (26 December 2026), and teaching them is what the show is for. |
 | The sleep timer steps through 5, 10, 15, 30, 45, 60 and 90 minutes, then off | It started at 30, and a viewer asked for shorter times. |
+| The TV switches on from a dark screen | The white line used to open over a card that was already fading in, so the picture showed above and below it. The owner sent a recording of that (27 December 2026). |
 
 ## Finding your way around `index.html`
 
@@ -291,15 +292,16 @@ The owner asked for a web app with a manifest, for computers and phones, on 26 D
 
 ## Where the quiz questions came from
 
-All were written on 26 December 2026 from episode summaries and transcripts, not by watching. A wrong one is possible, so fix or remove any that a viewer reports.
+All were written on 26 and 27 December 2026 from episode summaries and transcripts, not by watching. A wrong one is possible, so fix or remove any that a viewer reports.
 
-- **Phineas and Ferb** (26): Wikipedia's season 1 page, plus the fan wiki for a few. Most uploads hold two stories. The questions are only about the one in the title.
+- **Phineas and Ferb** (31): Wikipedia's season 1 page, plus the fan wiki for a few. Vendpocalypse, Summer Is Starting Right Now and Doofenclaus are from their transcripts. Most uploads hold two stories. The questions are only about the one in the title.
 - **Lilo & Stitch: The Series** (12) and **The Magic School Bus** (10): their fan wikis on Fandom. Topper, Link, Slushy, Amnesio and Swapper only have short summaries there.
-- **LazyTown** (9): the videos' transcripts and the fan wiki. The two Christmas videos are the same episode in two cuts, so they share their questions. Mr X is left out because it is a compilation.
+- **LazyTown** (19): the videos' transcripts and the fan wiki. The two Christmas videos are the same episode in two cuts, so they share their questions. Mr X is left out because it is a compilation. The wiki has only a line or two about Prince Stingy, The Blue Knight, Swiped Sweets and Mystery of the Pyramid, so those are from the transcripts alone.
 - **Bill Nye the Science Guy** (3): the transcripts of the pieces. The Sun, The Atmosphere, Pressure, Magnetism, Momentum, Balance, Plants and The Food Web had none, so nothing is asked about them.
 - **Handy Manny** (5): the transcripts. Automatic subtitles garble Spanish ("muy olympio"), so only words that came out clearly, mostly with their English right after them, were used. The Earth Day Challenge, Part 1 has no quiz because only one word (la camioneta) was sure.
-- **Sid the Science Kid** (11): the videos' transcripts, plus PBS's own transcript for Special Dad Day and transcripts on Forever Dreaming for Clean Air and Rock and Roll Easter, which were compared with PBS's or Henson's summaries.
-- **Not possible yet:** compilations and "Season 1, episode 4" style titles, because it isn't certain which story is in them. The same goes for numbered parts, unless a transcript shows what is in that part.
+- **Sid the Science Kid** (15): the videos' transcripts, plus PBS's own transcript for Special Dad Day and transcripts on Forever Dreaming for Clean Air and Rock and Roll Easter, which were compared with PBS's or Henson's summaries.
+- **A viewer wrote that no quizzes show** (27 December 2026), right after LazyTown's Prince Stingy. It was one of 14 LazyTown and Sid episodes added after those shows got their quizzes, so it had no questions. All 14 have them now, and so do the last five of Phineas and Ferb.
+- **Not possible yet:** compilations (Mr X and four of Handy Manny's) and "Season 1, episode 4" style titles, because it isn't certain which story is in them. The same goes for numbered parts, unless a transcript shows what is in that part.
 - **Good next ones:** Liberty's Kids, The Backyardigans and VeggieTales, which have one story per video. Their summaries weren't checked.
 
 ## Where the commercials came from
