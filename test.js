@@ -702,6 +702,7 @@ const account = route => new Promise((ok, no) => {
       await plain.evaluate(() => { PublicKeyCredential.prototype.getClientExtensionResults = () => ({}); });
       await make(plain, 'Mole'); await plain.fill('#lname', 'Plain'); await plain.click('#lform .green'); await says(plain, "You're in!"); await settle(plain);
       await plain.click('#unlock'); await plain.waitForFunction("$('bsay').textContent.startsWith('This passkey can')");
+      await plain.evaluate('sync()'); assert.ok(await plain.evaluate("$('bsay').textContent.startsWith('This passkey can')"), 'the next sync leaves it there');
       await plain.click('#leave'); await says(plain, 'See you soon! Your birthday cards stay in this browser. Everything else is saved with your login.');
       assert.equal((await has(plain)).cards, 'Mole');
       for (const p of [mum, ipad, plain]) await p.context().close();

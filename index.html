@@ -1269,7 +1269,7 @@ setInterval(() => { if (me && !document.hidden) sync(); }, 60e3); // so a page t
 function reread() { unsent.clear(); load('unsent', []).forEach(k => unsent.add(k)); refill(Object.fromEntries(Object.entries(blank()).map(([k, v]) => [k, load(k, v)]))); bdays = load('birthdays', []); cardTimes = load('cards', {}); drawCards(); }
 function otherTab() { // another tab logged out or in: be who it says, with what it left in this browser
   if (load('me', null)?.id === stored) return; // not me.id, which can't be stored when the browser's storage is full or off
-  clearTimeout(soon); me = load('me', null); watched = 0; reread();
+  clearTimeout(soon); me = load('me', null); watched = 0; sealed = false; reread();
   pass(); meet();
 }
 addEventListener('storage', e => { // or it changed something of the same login
@@ -1279,7 +1279,7 @@ const meet = () => counter.then(c => { if (!me) return c?.reset(); c?.identify(m
 function arrived({id, name, data, counted, wrapped}) {
   if (!id) { if (me) { me = null; pass(); meet(); } return; } // logged out by the server: everything stays in this browser
   if (id) wraps[id] = wrapped;
-  const first = me?.id !== id, more = !me?.all || first; me = {id, name, all: true}; // all: missing in a browser that logged in when only favorites, stickers and the outfit followed a login
+  const first = me?.id !== id, more = !me?.all || first; if (first) sealed = false; me = {id, name, all: true}; // all: missing in a browser that logged in when only favorites, stickers and the outfit followed a login
   if (more) { // what this browser already had joins the login. Where only one can stay, the login's does
     const lacks = (k, box) => !data[box]?.[k], free = [0, 1, 2, 3, 4].filter(i => lacks(i, 'plots')), mine = plots.filter(Boolean).slice(0, free.length);
     plots = []; mine.forEach((p, i) => plots[free[i]] = p);
@@ -1320,7 +1320,7 @@ async function cutKey(c) { // from the passkey's answer. Some passkeys can't do 
   const key = await crypto.subtle.deriveKey({name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: LOCK.prf.eval.first}, await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']), {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']);
   return drawer('readwrite', s => s.put(key, me.id)).then(() => true, () => false);
 }
-let shared = {}, sealed = false, asks = false; // the cards as the server last had them, whether it has some that can't be opened here, and whether the owl says so
+let shared = {}, sealed = false, asks = false, told; // the cards as the server last had them, whether it has some that can't be opened here, whether the owl says so, and what the page last said about them
 async function share(saved) { // joins this browser's cards with the login's, and saves what the login didn't have
   const key = await lockKey(), way = iv => ({name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(me.id)}); sealed = !key && !!saved; if (!key) return locks(); // an icon on the Home Screen starts like this: it takes the login's cookie along, but not the key
   for (let i = 0; i < 5; i++) { // again if another device saved in between
@@ -1337,7 +1337,8 @@ async function share(saved) { // joins this browser's cards with the login's, an
 async function locks() { // says where the cards are kept
   const open = !!await lockKey(); $('unlock').hidden = !me || open;
   if (asks !== (asks = !!me && !open && sealed) && me) $('lsay').textContent = asks ? 'Welcome back! Your birthday cards need your passkey once more. Press Use my passkey, next to the cards.' : HELLO;
-  $('bsay').textContent = !me ? 'Cards are kept only in this browser.' : open ? 'Your cards follow your login. They are locked before they leave this browser, and the server can\'t open them.' : sealed ? "Your login has birthday cards that can't be opened here yet. Use your passkey once, and they'll come back." : "Cards are kept only in this browser. Use your passkey once, and they'll follow your login too.";
+  const say = !me ? 'Cards are kept only in this browser.' : open ? 'Your cards follow your login. They are locked before they leave this browser, and the server can\'t open them.' : sealed ? "Your login has birthday cards that can't be opened here yet. Use your passkey once, and they'll come back." : "Cards are kept only in this browser. Use your passkey once, and they'll follow your login too.";
+  if (say !== told) $('bsay').textContent = told = say; // not at every sync, or what the passkey button said would be gone
 }
 $('unlock').onclick = async () => { // logged in from before cards could be locked, or the browser lost the key
   const id = me?.id; let say;
