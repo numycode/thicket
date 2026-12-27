@@ -233,6 +233,8 @@ The look mixes Sprout's 2007 and 2012 sites, leaning toward 2007.
 - **Background:** one tall picture that scrolls with the page, not a fixed one.
 - **Trees:** the kite, apple, acorn and honey hanging from the branches swing and play a few notes when clicked (`.hang`, `CHIMES`). Like the trees, they only show when the window is wide enough.
 - **Phones** get the same design, not a simplified one.
+- **The menu on phones** sits at the bottom and has Login and Write (to Bramble) instead of About, which is the last part of the page anyway. It hides while someone types. `--bar` is its height: the forest and `#glade` end above it, so change it if the menu's height changes.
+- **Safari's own bars** take their color from the `background-color` of the menu or the page, never from a gradient. Without one they turn white, so keep the plain color after each gradient there.
 - The page changes with day, dusk and night, and has a Christmas theme.
 - Keep it light on phone battery. Constant animations are turned off on touch screens, and `prefers-reduced-motion` is respected.
 

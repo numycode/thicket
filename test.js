@@ -273,7 +273,7 @@ const account = route => new Promise((ok, no) => {
     const endShow = share => page.evaluate(([id, share]) => { const e = all.find(e => e.id === id); air(e, 0, { show: e.show }); mode = 'show'; saw = e.seconds * share; ended(); return mode; }, [quizList[0].id, share]);
     assert.equal(await endShow(.4), 'ads', 'no quiz for someone who missed most of the show');
     assert.equal(await page.evaluate(([a, b]) => { const e = [a, b].map(id => all.find(e => e.id === id)); air(e[0], 0, { show: e[0].show }); saw = watched = 9000; air(e[1], 0, { show: e[1].show }); mode = 'show'; ended(); return e[0].show === e[1].show && mode; }, quizList.slice(0, 2).map(q => q.id)), 'ads', 'time spent on another episode of the show does not count');
-    assert.deepEqual(await page.evaluate(() => { const e = all.find(e => e.parts && quizOf(e)); air(e, 0, { show: e.show }); mode = 'show'; saw = e.seconds; onScreen = e.parts[0]; const more = nextPart(), during = mode; onScreen = partsOf(e).at(-1); if (!nextPart()) ended(); return [more, during, mode]; }), [true, 'show', 'quiz'], 'a show made of several videos has its quiz after the last one');
+    assert.deepEqual(await page.evaluate(() => { const e = all.find(e => e.parts && quizOf(e)); air(e, 0, { show: e.show }); mode = 'show'; saw = e.seconds; onScreen = e.parts[0]; set(YT.PlayerState.ENDED); const during = [mode, onScreen === partsOf(e)[1]]; onScreen = partsOf(e).at(-1); set(YT.PlayerState.ENDED); return [...during, mode]; }), ['show', true, 'quiz'], 'a show made of several videos has its quiz after the last one');
     assert.equal(await endShow(.6), 'quiz');
     await page.click('[data-quiz]');
     for (const [n, q] of quizList[0].en.entries()) {
@@ -349,6 +349,7 @@ const account = route => new Promise((ok, no) => {
     // Phones have no volume slider, so the buttons under the TV are laid out differently there. Every label must fit its button.
     const phone = await browser.newPage({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
     await phone.route('**/*', serve);
+    await phone.addInitScript(() => sessionStorage.setItem('thicket-seen', 1)); // no loading screen, which keeps the page from being used
     await phone.goto(`${SITE}/index.html`);
     await phone.waitForFunction('eps.length');
     for (const [width, lang] of [[320, 'en'], [320, 'es'], [360, 'es'], [390, 'en'], [390, 'es']]) {
@@ -359,6 +360,17 @@ const account = route => new Promise((ok, no) => {
       }, lang);
       assert.deepEqual(spills, [], `labels wider than their buttons on a ${width} phone in ${lang}`);
     }
+    // The forest ends above the menu, and the menu makes room for the keyboard.
+    const edges = await phone.evaluate(() => { scrollTo({ top: 1e6, behavior: 'instant' }); return [$('ground').getBoundingClientRect().bottom, document.querySelector('header nav').getBoundingClientRect().top]; });
+    assert.ok(edges[0] <= edges[1] + 2, `the menu covers the bottom of the forest: ${edges}`);
+    const menu = () => phone.evaluate(() => [...document.querySelectorAll('header nav a')].filter(a => a.offsetWidth).map(a => a.hash).join(' '));
+    assert.equal(await menu(), '#watch #schedule #shows #login #playroom #birthdays #feedback');
+    for (const id of ['lname', 'bname', 'ftext']) {
+      await phone.focus(`#${id}`);
+      assert.equal(await menu(), '', `the menu stays while typing in ${id}`);
+    }
+    await phone.evaluate('document.activeElement.blur()');
+    assert.ok(await menu(), 'the menu comes back after typing');
     await phone.close();
 
     // Logging in with a passkey, on two devices that share it as a family's phones and computers do.
