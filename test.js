@@ -107,6 +107,12 @@ const account = route => new Promise((ok, no) => {
     await page.click('#play');
     await page.clock.runFor(500);
 
+    // Pausing and playing again in that same moment starts a new dark wait, which the old one must not end.
+    await page.evaluate('window.start = yt.playVideo; yt.playVideo = () => set(3); set(2); pause(true); resume()');
+    await page.clock.runFor(500);
+    assert.equal(await dark(), true, 'a video that is loading again stays dark');
+    await page.evaluate('yt.playVideo = start; set(1)');
+
     // The TV shrinks to a 4:3 picture in both sizes, at the same height, and the buttons keep their room.
     const size = () => page.evaluate("['screen', 'log'].flatMap(id => [$(id).offsetWidth, $(id).offsetHeight])");
     const play = async s => { shape = s; await page.evaluate('show(cur.ep, 0)'); await page.waitForTimeout(200); return size(); };
