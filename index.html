@@ -1917,8 +1917,8 @@ function onYouTubeIframeAPIReady(again) {
     events: {
       onReady: () => { const late = demo; yt = p; demo = false; resolvePlayer(); if (again) again(); else if (late && cur) live(); },
       onStateChange: ({data}) => { if (data === YT.PlayerState.PLAYING) { subtitles(); fails = 0; if (!playing) { ticked = performance.now(); settle(); $('screen').className = ''; } playing = true; glide(1); label(); } else if (data === YT.PlayerState.PAUSED && playing) { // the video itself was clicked: Thicket does the pausing
-        const v = onScreen; playing = false;
-        setTimeout(() => { if (v !== onScreen || playing || yt.getPlayerState() !== 2) return; if (Date.now() - heardAt < 2000) startMuted(); else pause(!document.hidden && !away); }, 250);
+        const v = onScreen; playing = false; if (!$('ytbox').hidden) $('screen').className = 'dip cut'; // dark at once, or YouTube's suggestions flash before Bramble's card
+        setTimeout(() => { if (v !== onScreen || playing) return; $('screen').className = ''; if (yt.getPlayerState() !== 2) return; if (Date.now() - heardAt < 2000) startMuted(); else pause(!document.hidden && !away); }, 250);
       } else if (data !== 3) playing = false; if (data === YT.PlayerState.ENDED) { if (mode === 'ads') clip(); else if (mode === 'show' && !cur.ep.file && !nextPart()) ended(); } },
       onAutoplayBlocked: () => { startMuted(); },
       onError: ({data}) => {
