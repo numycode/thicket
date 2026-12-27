@@ -260,7 +260,7 @@ All of it is in `localStorage` under keys starting with `thicket-`. They belong 
 
 - **iPhone and iPad:** in Safari, Share, then Add to Home Screen, and keep "Open as Web App" on. **Mac:** in Safari, File, then Add to Dock. **Chrome and Edge:** the install button in the address bar.
 - Add it from the new address, never the old one.
-- `icon.png` is square, has no see-through parts and keeps Bramble in the middle, because each system cuts its own shape out of it. Don't add an `apple-touch-icon`: iPhones would use it instead.
+- `icon.png` is square, has no see-through parts and keeps Bramble in the middle, because each system cuts its own shape out of it. The manifest lists it, and the `<head>` links to it twice: `icon` for browser tabs, and `apple-touch-icon`, which iPhones use before the manifest's.
 - `paint()` keeps `theme-color` the same as the sky. It colors the app's title bar or status bar.
 - Devices may keep the name and icon from the day the app was added, so changing them can mean adding it again.
 - **An app on an Apple device keeps its own storage.** It starts with a copy of Safari's cookie and nothing else, so it opens logged in, but birthday cards need "Use my passkey" once. Someone who isn't logged in starts with nothing. Until someone logs out and in again there, Safari and the app also share one login on the server: logging out of one logs out the other.
