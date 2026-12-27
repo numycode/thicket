@@ -748,6 +748,8 @@ const account = route => new Promise((ok, no) => {
       await plain.click('#lin'); await says(plain, "You're in!"); await settle(plain); assert.ok(await plain.evaluate("$('another').hidden"));
       const offered = async () => { await plain.click('#unlock'); await plain.waitForFunction("!$('another').hidden"); }, apps = () => pl.cdp.send('WebAuthn.getCredentials', { authenticatorId: pl.authenticatorId });
       const prf = on => plain.evaluate(on => { PublicKeyCredential.prototype.getClientExtensionResults = on ? realResults : () => ({}); }, on);
+      await plain.evaluate('window.realTimeout = setTimeout; window.setTimeout = (f, ms) => realTimeout(f, ms === 54e4 ? 500 : ms)');
+      await offered(); await plain.waitForFunction("$('another').hidden && $('bsay').textContent.startsWith('Cards are kept')"); await plain.evaluate('window.setTimeout = realTimeout'); // the offer ends before the server forgets
       await offered(); assert.equal(await plain.evaluate('typeof agreed'), 'undefined', "other scripts can't read the passkey's answer");
       const bitwarden = (await apps()).credentials[0], cookies = await plain.context().cookies(); await plain.context().clearCookies();
       await tried("That didn't work, so nothing changed"); await plain.context().addCookies(cookies);

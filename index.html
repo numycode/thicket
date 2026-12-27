@@ -1362,8 +1362,8 @@ const usePasskey = ({challenge, rp}) => navigator.credentials.get({publicKey: {r
 const makePasskey = ({challenge, algs, rp, passkeys = []}, name, id = challenge) => navigator.credentials.create({publicKey: {challenge: new TextEncoder().encode(challenge), rp: {id: rp, name: 'Thicket'}, user: {id: new TextEncoder().encode(id), name, displayName: name},
   pubKeyCredParams: algs.map(alg => ({type: 'public-key', alg})), excludeCredentials: passkeys.map(id => ({type: 'public-key', id: unb64(id)})), // an app replaces the passkey it already has for a login, unless it is told not to
   authenticatorSelection: {residentKey: 'required', requireResidentKey: true, userVerification: 'required'}, extensions: LOCK}});
-let forget; { let agreed; // the answer of a passkey that can't lock cards. The server wants it before it adds a second one. It can also log in, so it is inside braces, where no other script can read it, and goes when the button does
-forget = () => { agreed = null; $('another').hidden = true; };
+let forget; { let agreed, late; // the answer of a passkey that can't lock cards. The server wants it before it adds a second one. It can also log in, so it is inside braces, where no other script can read it, and goes when the button does
+forget = () => { agreed = null; clearTimeout(late); $('another').hidden = true; };
 $('unlock').onclick = async () => { // logged in from before cards could be locked, or the browser lost the key
   const id = me?.id; let say;
   try {
@@ -1374,7 +1374,7 @@ $('unlock').onclick = async () => { // logged in from before cards could be lock
       else if (q.passkeys?.includes(c.id) === false) say = "Thicket doesn't know that passkey, so nothing changed. Use the one you log in with."; // made in an app, but never added here: cards must not be locked with it
       else if (await cutKey(c).catch(() => say = "This browser couldn't store the key for your cards, so they stay here. A private window or Lockdown Mode can cause that.")) say || sync();
       else if (sealed) say = "This passkey can't open your cards. Try again with the one that locked them.";
-      else { say = "This passkey can't lock your cards, so they stay in this browser. Some password apps can't do that. Add a second passkey in another app, such as Apple Passwords, and keep this one too."; agreed = opened(c); $('another').hidden = false; }
+      else { say = "This passkey can't lock your cards, so they stay in this browser. Some password apps can't do that. Add a second passkey in another app, such as Apple Passwords, and keep this one too."; agreed = opened(c); $('another').hidden = false; clearTimeout(late); late = setTimeout(() => { forget(); cardsAt = ''; locks(); }, 9 * 60e3); } // the server takes that answer for 10 minutes
     });
   } catch { return; } // nobody used a passkey
   await locks(); if (say) $('bsay').textContent = say;
