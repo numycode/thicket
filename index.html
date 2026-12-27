@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,viewport-fit=cover">
 <title>Thicket TV</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1c5a78">
 <meta name="claude:search" content="A make-believe preschool TV channel in the style of a 2007 kids' network website. Turn on the TV and join whatever is on, with a hedgehog puppet host, station breaks, daily programming blocks, a live TV schedule and a scrolling strip of shows. Has a find-the-hedgehog loading screen, fireflies and acorns to catch, mushrooms that play music, a sticker book, birthday cards, a sleep timer and a big-screen mode.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&display=swap">
 <style>
@@ -1823,6 +1825,7 @@ function paint() {
   if (all.length && month !== new Date().getMonth() + 1) season(); // the page may have been open since last month
   const now = new Date(), b = blockAt(now).b;
   document.body.dataset.time = sky || (cur?.block || b).time;
+  document.querySelector('[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--sky'); // an installed app's title bar or status bar
   $('orbtoy').querySelector('use').setAttribute('href', document.body.dataset.time === 'night' ? '#i-moon' : '#i-sun');
   document.querySelectorAll('.fly use').forEach(u => u.setAttribute('href', document.body.dataset.time === 'day' ? '#butterfly' : '#firefly'));
   const m = now.getMinutes();

@@ -1,0 +1,12 @@
+{
+  "name": "Thicket TV",
+  "short_name": "Thicket",
+  "start_url": "./",
+  "display": "standalone",
+  "theme_color": "#1c5a78",
+  "background_color": "#1c5a78",
+  "icons": [
+    {"src": "icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any"},
+    {"src": "icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "maskable"}
+  ]
+}

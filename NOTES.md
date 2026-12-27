@@ -161,6 +161,18 @@ The owner asked for a nicer address on 26 December 2026, and chose a real move o
 - **Known and left alone:** if someone used the old address without a login and is already logged in at the new one, what that old browser kept stays behind there.
 - At the new name, other apps on the server no longer get the login cookie.
 
+## Installing it as an app
+
+The owner asked for a web app with a manifest, for computers and phones, on 26 December 2026.
+
+- **One icon file.** Safari on a Mac wants a [square, full-bleed `maskable` icon of 1024 pixels](https://webkit.org/blog/14787/webkit-features-in-safari-17-2/), and iPhones want one marked `any`, so `icon.png` is listed twice. The usual advice for Chrome is a 192 and a 512 pixel icon, but Chromium installed the site with only this one and made its own small ones from it.
+- **It is called `manifest.json`, not `.webmanifest`,** because Tailscale picks the type from the ending, and Go, which it is written in, has none for `.webmanifest`. Any JSON type is fine for a manifest.
+- **Storage:** Safari [copies cookies into a new app, but nothing else](https://webkit.org/blog/14787/webkit-features-in-safari-17-2/). From iOS 26 every site added to the Home Screen is such an app, so this was already so before the manifest.
+- **Known and left alone:** because Safari and a new app share one login on the server, they also share its row in `counted`. If both are open at once, a firefly or a step toward a sticker can go uncounted. That comes from reading the code, not from a test. Logging out and in again in one of them ends that.
+- **Passkeys in the app:** they [work in Home Screen apps](https://progressivewebapps.com/platforms/ios-safari/), and related origins came with Safari 18. Nothing was found that says both work together, or that says they don't.
+- Videos in Home Screen apps could [freeze on the first picture after reopening](https://bugs.webkit.org/show_bug.cgi?id=300990) in iOS 26.0 and 26.1. Apple fixed it in 26.2.
+- Chromium's `Page.getInstallabilityErrors` answers "no errors" without a window, even when there is no manifest, so `test.js` doesn't use it.
+
 ## Adding a username and password later
 
 `accounts.py` keeps who someone is (`users`) apart from how they prove it (`passkeys`), and everything after logging in only looks at `sessions`. To add passwords:
@@ -285,6 +297,7 @@ Commercials should look like ones Sprout viewers saw around 2007 to 2012. Go by 
 - The whole finder page on the live server was never watched end to end by whoever wrote it. The full check has been used for real and worked.
 - Post-quantum passkeys worked in Chromium's pretend device during the audit, but were never tried with 1Password or Dashlane.
 - Passkeys have been used on the live site with Apple devices, through Tailscale, but never on a Windows computer.
+- Installed as an app, the site was only tried in Chromium on Linux. Nobody has yet logged in, used "Use my passkey" or watched a video in one on an iPhone, iPad or Mac.
 - Real phones: layouts were checked in emulated screens, plus tester screenshots.
 - Episodes that use `file` (your own MP4s) work in the code but no real disc rip has been tried.
 - The quiz questions were never compared with the videos themselves.
@@ -300,7 +313,7 @@ npm install --no-save playwright && npx playwright install chromium   # first ti
 node test.js
 ```
 
-It turns the TV on, pauses and plays, presses Live, steps through the sleep timer and lets it run out, walks two weeks of schedule to see that every show comes up, checks that favorites reorder the show lists but not the schedule, checks for sideways overflow at the five screen widths, checks the menu on a phone, moves the clock into other months, checks what PostHog would be given and what is hidden from it, logs in on two browsers with Chromium's pretend passkey device and the real `accounts.py`, opens Wrapped in both languages, reads, copies and marks notes in the inbox, moves two browsers to a new address, answers a quiz and checks every question's format, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
+It turns the TV on, pauses and plays, presses Live, steps through the sleep timer and lets it run out, walks two weeks of schedule to see that every show comes up, checks that favorites reorder the show lists but not the schedule, checks for sideways overflow at the five screen widths, checks the menu on a phone, moves the clock into other months, checks what PostHog would be given and what is hidden from it, logs in on two browsers with Chromium's pretend passkey device and the real `accounts.py`, opens Wrapped in both languages, reads, copies and marks notes in the inbox, opens the site as a new app would, with only the login cookie, moves two browsers to a new address, answers a quiz and checks every question's format, runs the finder's full check on made-up videos, and fails on any page error. Two traps it works around:
 
 - The page clips anything too wide, so `scrollWidth` looks fine even when something sticks out. The test turns the clipping off before measuring.
 - Playwright's fake clock swallows errors thrown inside timers, so the test reports those itself.
