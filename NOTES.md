@@ -167,7 +167,7 @@ The owner asked for a nicer address on 26 December 2026, and chose a real move o
 The owner asked for a web app with a manifest, for computers and phones, on 26 December 2026.
 
 - **One icon file.** Safari on a Mac wants a [square, full-bleed `maskable` icon of 1024 pixels](https://webkit.org/blog/14787/webkit-features-in-safari-17-2/), and iPhones want one marked `any`, so `icon.png` is listed twice. The usual advice for Chrome is a 192 and a 512 pixel icon, but Chromium installed the site with only this one and made its own small ones from it.
-- **The icon is linked in the `<head>` too,** which the owner asked for on 27 December 2026. With only the manifest, browser tabs showed a plain globe.
+- **The icon is linked in the `<head>` too,** which the owner asked for. With only the manifest, browser tabs showed a plain globe.
 - **It is called `manifest.json`, not `.webmanifest`,** because Tailscale picks the type from the ending, and Go, which it is written in, has none for `.webmanifest`. Any JSON type is fine for a manifest.
 - **Storage:** Safari [copies cookies into a new app, but nothing else](https://webkit.org/blog/14787/webkit-features-in-safari-17-2/). From iOS 26 every site added to the Home Screen is such an app, so this was already so before the manifest.
 - **Known and left alone:** because Safari and a new app share one login on the server, they also share its row in `counted`. If both are open at once, a firefly or a step toward a sticker can go uncounted. That comes from reading the code, not from a test. Logging out and in again in one of them ends that.
