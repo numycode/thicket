@@ -1276,7 +1276,7 @@ const sync = () => inTurn(async () => { // sends what changed here, and gets wha
   if (!got || me?.id !== who) return; // tried again at the next change or visit, or another tab logged out or in meanwhile
   keys.forEach((k, i) => { if (value(k) === was[i]) unsent.delete(k); }); // what changed again meanwhile goes next time
   if (data.count && got.id) owed = plus(plus(given, owed), data.count, -1);
-  const news = JSON.stringify(got); if (keys.length || !got.id || news !== heard) arrived(got); heard = news; owe(); await share(got.data?.cards).catch(() => {});
+  const news = JSON.stringify(got); if (keys.length || !got.id || news !== heard) arrived(got); heard = news; owe(); await share(got.data?.cards).catch(() => {}); await locks(); // also when another tab just got the key
 });
 setInterval(() => { if (me && !document.hidden) sync(); }, 60e3); // so a page that stays open follows the other devices
 function reread() { unsent.clear(); load('unsent', []).forEach(k => unsent.add(k)); refill(Object.fromEntries(Object.entries(blank()).map(([k, v]) => [k, load(k, v)]))); bdays = load('birthdays', []); cardTimes = load('cards', {}); drawCards(); }
@@ -1335,11 +1335,11 @@ async function cutKey(c) { // from the passkey's answer. Some passkeys can't do 
 }
 let shared = {}, sealed = false, asks = false, cardsAt; // the cards as the server last had them, whether it has some that can't be opened here, whether the owl says so, and what the page last said about them
 async function share(saved) { // joins this browser's cards with the login's, and saves what the login didn't have
-  const key = await lockKey(), way = iv => ({name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(me.id)}); sealed = !key && !!saved; if (!key) return locks(); // an icon on the Home Screen starts like this: it takes the login's cookie along, but not the key
+  const key = await lockKey(), way = iv => ({name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(me.id)}); sealed = !key && !!saved; if (!key) return; // an icon on the Home Screen starts like this: it takes the login's cookie along, but not the key
   for (let i = 0; i < 5; i++) { // again if another device saved in between
     let old = {};
     if (saved) try { const b = Uint8Array.from(atob(saved.box), c => c.charCodeAt()); old = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt(way(b.slice(0, 12)), key, b.slice(12)))); }
-      catch { await drawer('readwrite', s => s.delete(me.id)); sealed = true; return locks(); } // the wrong key: the saved cards stay as they are, and the page asks for the passkey again
+      catch { await drawer('readwrite', s => s.delete(me.id)); sealed = true; return; } // the wrong key: the saved cards stay as they are, and the page asks for the passkey again
     shared = old; const newer = Object.entries(cardTimes).filter(([k, t]) => Math.abs(t) > Math.abs(old[k] || 0)), all = {...old, ...Object.fromEntries(newer)}, text = JSON.stringify(all);
     if (text !== JSON.stringify(cardTimes)) recard(all);
     if (!newer.length) return;

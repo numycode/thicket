@@ -681,6 +681,8 @@ const account = route => new Promise((ok, no) => {
       const tab = await mum.context().newPage(); await tab.route('**/*', serve); await tab.goto(`${SITE}/index.html`); await tab.waitForFunction('eps.length && me');
       await mum.evaluate("stampCard(cardKey({ name: 'Heron', m: 7, d: 5 }), 1)"); await tab.waitForFunction("bdays.some(b => b.name === 'Heron')");
       await tab.evaluate("waiting.then(() => { add('caught'); unsent.clear(); owe(); return sync(); })"); assert.equal(await tab.evaluate('Object.keys(owed).length'), 0);
+      await tab.evaluate("lockKey().then(async key => { await drawer('readwrite', s => s.clear()); await sync(); await drawer('readwrite', s => s.put(key, me.id)); await sync(); })");
+      assert.ok(await tab.evaluate("$('unlock').hidden"), 'a key from another tab ends the reminder');
       await tab.close(); await settle(mum);
       // A note carries the login.
       await mum.route('**/feedback', route => { const q = route.request(); return account({ request: () => q, fulfill: a => route.fulfill(a), abort: () => route.abort() }); });
