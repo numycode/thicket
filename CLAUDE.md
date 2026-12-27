@@ -211,7 +211,8 @@ Keep these behaviours. Each one was asked for or fixes a real bug:
 - After the TV changes size and when a video starts, `settle()` makes the player 1 pixel narrower for a moment. Without it, iPhones can show the picture off to one side.
 - Every change on the screen fades to dark and back: shows, ads, and the pieces of a show with `parts`. A YouTube video stays dark until it really plays. After 6 seconds it is shown anyway, because it may need a click on YouTube's own button.
 - The CC button turns subtitles on and off, and that browser remembers it (`cc`). Until someone presses it they are off in English and on in Spanish. `subtitles()` has to say on or off for every video, because YouTube turns its own on without being asked.
-- Thicket does the pausing, not YouTube. The paused card hides YouTube's own pause screen.
+- Thicket does the pausing, not YouTube. The paused card takes the place of YouTube's own pause screen. After a click on the video itself, the screen goes dark at once until the card is up.
+- While a video plays, the whole player shows, with YouTube's title and logo. Don't cover, crop, zoom or fade it to hide them, and don't block clicks on it: YouTube forbids all of these. `NOTES.md` says what was looked at.
 - No arrow-key skipping and no hold for 2x speed (`controls: 0`, `disablekb: 1`).
 - Picking a show stays on that show, even if a video fails or the phone was locked. It must not jump to another show.
 - The TV follows the schedule without a refresh.

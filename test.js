@@ -89,6 +89,30 @@ const account = route => new Promise((ok, no) => {
     await page.clock.runFor(500);
     assert.deepEqual(await state(), ['show', 1], 'playing again should go back to the show');
 
+    // A click on the video itself makes YouTube pause. Its suggestions stay in the dark until Bramble's card is up.
+    const dark = () => page.evaluate("$('screen').className.includes('dip')");
+    await page.evaluate('set(2)');
+    assert.equal(await dark(), true, "YouTube's pause screen is dark at once");
+    await page.clock.runFor(500);
+    assert.deepEqual([await page.evaluate('mode'), await dark()], ['break', false], "then Bramble's card shows");
+    await page.click('#play');
+    await page.clock.runFor(500);
+    await page.evaluate('set(2), set(3)');
+    await page.clock.runFor(500);
+    assert.deepEqual([await page.evaluate('mode'), await dark()], ['show', false], 'a video that pauses and then stalls comes back into view');
+    await page.evaluate('set(1)');
+    await page.click('#play');
+    await page.evaluate('playing = true, set(2)');
+    assert.equal(await dark(), false, 'a video that pauses behind a card leaves the card alone');
+    await page.click('#play');
+    await page.clock.runFor(500);
+
+    // Pausing and playing again in that same moment starts a new dark wait, which the old one must not end.
+    await page.evaluate('window.start = yt.playVideo; yt.playVideo = () => set(3); set(2); pause(true); resume()');
+    await page.clock.runFor(500);
+    assert.equal(await dark(), true, 'a video that is loading again stays dark');
+    await page.evaluate('yt.playVideo = start; set(1)');
+
     // The TV shrinks to a 4:3 picture in both sizes, at the same height, and the buttons keep their room.
     const size = () => page.evaluate("['screen', 'log'].flatMap(id => [$(id).offsetWidth, $(id).offsetHeight])");
     const play = async s => { shape = s; await page.evaluate('show(cur.ep, 0)'); await page.waitForTimeout(200); return size(); };
@@ -110,7 +134,6 @@ const account = route => new Promise((ok, no) => {
     }
 
     // A video stays in the dark until it really plays, also between the pieces of one show.
-    const dark = () => page.evaluate("$('screen').className.includes('dip')");
     await page.evaluate("window.quick = yt.loadVideoById; yt.loadVideoById = x => window.last = x.videoId; window.whole = cur.ep; cur.ep = { show: 'Pieces', title: 'Two', parts: [{ id: 'one', seconds: 60 }, { id: 'two', seconds: 60 }] }; show(cur.ep.parts[0], 0)");
     assert.equal(await dark(), true, 'a video that is still loading is hidden');
     await page.evaluate('set(1)');
