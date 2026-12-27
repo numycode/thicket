@@ -465,13 +465,14 @@ The site can get a second address, a [Tailscale Service](https://tailscale.com/k
 ## Shows people asked for
 
 - **Wanted, with no official full episodes found:** Oobi, Blue's Clues with Steve (the original, not the newer series), Noodle and Doodle, Fetch! with Ruff Ruffman, Rugrats, Wonder Pets (the original, not In the City).
-- **Doc McStuffins:** Disney's two full episodes have a Disney+ ad burned into the corner, so the site uses compilations and clips instead.
+- **Fewer than 10 episodes:** a viewer asked for more of these (December 2026). Only Bear in the Big Blue House (2), Bill Nye (3), Kratts' Creatures (3), LeapFrog (6) and Sprout Mornings (6) are still under 10, because no more official videos were found. WordWorld, Sesame Street, The Muppets and LEGO Star Wars drop to 8 or 9 when their holiday episodes are off.
+- **Doc McStuffins:** Disney's two full episodes have a Disney+ ad burned into the corner. The rest are compilations and joined clips.
 - **Bill Nye the Science Guy:** the most wanted show. No full episode is free in the US, so the site joins the 26 two-minute pieces from Bill Nye's own channel and one official song into three episodes. Each runs like a real one: titles, experiments, then a song. Only the first piece keeps its intro. Two of the three end with the closing title; Energy and forces ends with a song that has none. Full ones need discs. Don't use the many fan uploads.
 - **The Eyes of Nye** (Bill Nye's 2005 show) isn't what people mean by Bill Nye. The owner turned it down in December 2026, so don't add it unless asked.
 - **Kratts' Creatures:** three episodes joined from clips on the Kratt brothers' own channel. No full episode is official.
 - **Rocky Mountain Holiday** (John Denver and the Muppets, 1983): two songs from John Denver's official channel, under The Muppets. The whole special is only on disc.
 - **Lilo & Stitch: The Series:** 12 full episodes. All but Richter have a Disney+ ad in the corner.
-- **Star Wars:** The Clone Wars, Rebels and LEGO Star Wars, from the official Star Wars Kids channel, which keeps adding episodes. Nearly all have a small logo and Disney+ line in the corner.
+- **Star Wars:** The Clone Wars, Rebels and LEGO Star Wars, from the official Star Wars Kids channel, which keeps adding episodes. Nearly all have a small logo and Disney+ line in the corner. Only four full Clone Wars episodes are out, so the other six are clips joined by story. Replace those as full ones arrive.
 - **Bluey:** keep each episode to two or three real ones. Split longer compilations.
 - **Bear in the Big Blue House:** only two official full episodes found.
 - **LeapFrog:** wanted as TV shows, not the movies.
