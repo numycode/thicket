@@ -341,8 +341,9 @@ nav a:active{transform:translateY(2px)}
 #sign svg{display:block;width:10cqw;height:10cqw;margin:0 auto 1cqw}
 #sign p{margin:0;font-size:max(13px,2.500cqw)}
 #sign h2{font-size:max(18px,5cqw);color:#b84a0c;margin:.6cqw 0}
-#card.boot::after{content:"";position:absolute;inset:0;background:#fff;animation:crt .55s steps(9) forwards}
-@keyframes crt{0%{transform:scale(.02,.006)}45%{transform:scale(1,.006)}80%{transform:scale(1,1);opacity:1}100%{opacity:0}}
+/* an old TV switching on: a white line opens up on a dark screen, which hides the card until the screen is all white */
+#card.boot{transition:none}#card.boot::after{content:"";position:absolute;inset:0;background:linear-gradient(#fff,#fff) center/100% 100% no-repeat #17122e;animation:crt .55s steps(9) forwards}
+@keyframes crt{0%{background-size:2% .6%}45%{background-size:100% .6%}80%{background-size:100% 100%;opacity:1}100%{opacity:0}}
 #on{margin-top:1.500cqw;padding:1.400cqw 3.500cqw;min-height:44px;font-size:max(16px,3cqw);color:#fff;background:linear-gradient(#5aa52a,#33750f);border:4px solid #235406;border-radius:20px}
 @keyframes sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
 @keyframes bob{to{transform:translateY(8%) rotate(8deg)}}

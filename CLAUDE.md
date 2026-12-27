@@ -105,6 +105,7 @@ After an episode that has questions in `quizzes.json`, Bramble offers a short qu
 ```
 
 - `id` is the episode's YouTube ID, or the first part's for one with `parts`. `episode` is only there for people reading the file. Episodes that share a video can't have a quiz yet.
+- **A new episode of a show that has quizzes needs one too,** or viewers think quizzes are broken. The data check lists the ones without. `NOTES.md` says which can't have one.
 - Three questions each. **The right answer comes first**; the page shuffles them. `es` has the same questions and answers in the same order.
 - Only write questions from a written plot summary or the spoken words of that exact episode, never from its title or from memory. Ask about the main story, and make sure the wrong answers are clearly wrong.
 - **Handy Manny** asks what Spanish words from that episode mean, not about the plot. Only use a word that is really said in it. In Spanish the question asks for the English word, and the answers stay in English.
@@ -128,6 +129,10 @@ for e in eps + old:
     assert e['block'] in blocks, n
     assert e['seconds'] > 100, n
     assert e.get('id') or e.get('file') or e.get('parts'), n
+quiz = {q['id'] for q in json.load(open('quizzes.json'))}
+first = lambda e: e.get('id') or (e.get('parts') or [{}])[0].get('id')
+asked = {e['show'] for e in eps if first(e) in quiz}
+print('no quiz, though its show has some:', [f"{e['show']} - {e['title']}" for e in eps if e['show'] in asked and first(e) not in quiz])
 print('star icon only:', sorted({e['show'] for e in eps if e['show'] not in icons}) or 'none')
 both = {e['show'] for e in eps} & {e['show'] for e in old}
 assert not both, f'on the site and removed: {both}'
