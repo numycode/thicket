@@ -204,6 +204,7 @@ Set in `BLOCKS`. Times are the viewer's local time.
 | `commercials()` / `clip()` | Run a station break |
 | `ended()` | Quiz if there is one, break, then back to the schedule |
 | `offerQuiz()` / `ask()` | Offer the quiz / ask a question or show the score |
+| `retry()` | Load a video once more where it stopped, after YouTube's player crashed |
 | `broken()` / `another()` | Skip a video that won't play |
 | `pause()` / `resume()` | Pause and play |
 | `back()` | Catch up after a phone was locked |
@@ -220,6 +221,7 @@ Keep these behaviours. Each one was asked for or fixes a real bug:
 - While a video plays, the whole player shows, with YouTube's title and logo. Don't cover, crop, zoom or fade it to hide them, and don't block clicks on it: YouTube forbids all of these. `NOTES.md` says what was looked at.
 - No arrow-key skipping and no hold for 2x speed (`controls: 0`, `disablekb: 1`).
 - Picking a show stays on that show, even if a video fails or the phone was locked. It must not jump to another show.
+- When YouTube's player crashes (error 5), the video gets one second chance where it stopped. Only if that fails too does the TV skip it. An ad is skipped at once. YouTube's script gets three tries before the page switches to "Preview" cards.
 - The TV follows the schedule without a refresh.
 - Big TV keeps its buttons and wooden frame on screen at all times. Never hide them, not even when nobody touches anything.
 - Nothing is drawn on top of a playing video. Bumpers and games appear between videos.
@@ -395,6 +397,7 @@ These four also have `device` (`computer`, `tablet` or `phone`). For someone who
 - PostHog is sent the site's address, but only the private network can open it. Don't turn the referrer off for the whole page to hide it: YouTube refuses to play embeds without it (error 153).
 - Recordings show the page but not the video, because YouTube's player is a separate page inside it.
 - PostHog's servers still see the address a request comes from. `$ip` is filled with zeros so it isn't saved with the event.
+- One "YouTube error 5" for a video means it crashed and was tried again. Two in a row mean the second try failed too.
 - YouTube error 150 can mean blocked or rate limited (see "Testing videos"), so one report doesn't prove a video is bad.
 - Ad blockers often block PostHog, so the numbers can be low.
 

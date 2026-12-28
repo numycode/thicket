@@ -227,10 +227,31 @@ const account = route => new Promise((ok, no) => {
     // An episode whose main video fails is skipped, not cut down to its short fillers. A second error for the same video changes nothing.
     const failed = await page.evaluate(() => {
       const e = eps.find(e => e.parts?.[0].seconds > e.seconds / 2), n = sent.length; air(e, 0, { show: e.show }); mode = 'show'; show(e.parts[0], 0);
-      window.fail(5); const next = cur.ep; window.fail(5);
+      window.fail(150); const next = cur.ep; window.fail(150);
       return counter.then(() => [next !== e, cur.ep === next, next.show === e.show, mode, sent.slice(n).filter(s => s.event === 'problem').length]);
     });
     assert.deepEqual(failed, [true, true, true, 'bumper', 1], 'another episode of the same show comes on, and one problem is sent');
+
+    // When YouTube's player crashes (error 5), the video gets one second chance where it stopped. YouTube can report one crash twice.
+    const crash = () => page.evaluate("fail(5), fail(5), counter.then(() => sent.filter(e => e.properties?.what === 'YouTube error 5').length)");
+    await page.evaluate(() => { const e = eps.find(e => e.parts?.[0].seconds > e.seconds / 2 && !e.parts[0].start); window.loads = []; const { loadVideoById, cueVideoById } = yt; yt.loadVideoById = v => { loads.push(v); loadVideoById(v); }; yt.cueVideoById = v => { loads.push(v); cueVideoById(v); }; window.start = e => { air(e, 0, { show: e.show }); halt(); roll(); }; start(e); window.crashed = e; });
+    await page.clock.runFor(3000);
+    const crashes = await crash();
+    await page.clock.runFor(3000);
+    assert.deepEqual(await page.evaluate('[loads.map(v => [v.videoId === crashed.parts[0].id, v.startSeconds]), mode, playing, cur.ep === crashed]'), [[[true, 0], [true, 100]], 'show', true, true], 'a crashed video starts again where it stopped'); // the stand-in is always 100 seconds in
+    assert.equal(await crash(), crashes + 1, 'each crash is reported once');
+    assert.deepEqual(await page.evaluate('[mode, cur.ep !== crashed, cur.ep.show === crashed.show]'), ['bumper', true, true], 'after a second crash another episode comes on');
+    // A crash behind the paused card waits for Play, and one just before the TV goes off stays off.
+    await page.evaluate("loads = [], start(crashed)");
+    await page.clock.runFor(3000);
+    await page.evaluate('pause(true)'); await crash();
+    await page.clock.runFor(3000);
+    assert.deepEqual(await page.evaluate('[mode, loads.length, loads[1].startSeconds]'), ['break', 2, 100], 'a video that crashed while paused is ready again, behind the card');
+    await page.evaluate("resume(), start(crashed)");
+    await page.clock.runFor(3000);
+    await crash(); await page.evaluate("loads = [], turnOff('')");
+    await page.clock.runFor(3000);
+    assert.deepEqual(await page.evaluate('[mode, loads.length]'), ['off', 0], 'a TV that is off stays off');
 
     // Browsers hold a video back while the page is hidden. That isn't a problem, and a picked show is still on after coming back.
     const problems = () => page.evaluate("sent.filter(e => e.event === 'problem').length"), sofar = await problems();
@@ -918,6 +939,16 @@ const account = route => new Promise((ok, no) => {
     assert.deepEqual(kept.map(e => e.id), list.map(e => e.id).filter(id => id !== 'gone' && id !== 'blocked'), 'episodes left after a check');
     assert.equal(kept.find(e => e.id === 'long').seconds, 300, 'a wrong length should be corrected');
     assert.deepEqual(await finder.evaluate(() => episodes([['a', 600, 1], ['b', 3600, 3], ['c', 600, 1]].map(([id, seconds, split]) => ({ id, name: id, seconds, split })), 'Show', 'sunny', 2, 0).map(e => e.seconds)), [1200, 1200, 1200, 1200]);
+
+    // If YouTube's script doesn't load, the page tries twice more before it shows previews.
+    for (const [failures, demo] of [[2, false], [3, true]]) {
+      const shaky = await browser.newPage(); let asked = 0;
+      await shaky.route('**/*', serve); await shaky.route('**/iframe_api', route => ++asked > failures ? route.fallback() : route.abort());
+      await shaky.clock.install(); await shaky.goto(`${SITE}/index.html`); await shaky.waitForFunction('eps.length');
+      for (let i = 0; i < 4; i++) { await shaky.waitForTimeout(200); await shaky.clock.runFor(3100); }
+      assert.deepEqual([asked, await shaky.evaluate('[demo, !!yt]')], [3, [demo, !demo]], `after ${failures} failures`);
+      await shaky.close();
+    }
 
     assert.deepEqual(errors, [], 'errors on the page');
     console.log('all good');

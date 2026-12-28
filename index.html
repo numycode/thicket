@@ -942,7 +942,7 @@ $('votes').onclick = e => { // pressing the same thumb again takes the vote back
   if (was === vote) delete thumbs[show]; else thumbs[show] = vote;
   keep('votes', thumbs, 'vote ' + show); tell('vote', {show, title, vote: thumbs[show] || 'none', was: was || 'none'}); label();
 };
-function quiet() { sendWatched(); halt(); clearInterval(gliding); clearTimeout(stuck); playing = false; onScreen = null; $('file').pause(); yt?.stopVideo?.(); }
+function quiet() { sendWatched(); halt(); clearInterval(gliding); clearTimeout(stuck); clearTimeout(rescue); rescue = 0; retried = null; playing = false; onScreen = null; $('file').pause(); yt?.stopVideo?.(); }
 
 function quip() { // before Christmas, Bramble counts the days
   const n = 25 - new Date().getDate(), l = xmas() && month === 12 && n >= 0 ? [n ? `${n} ${n === 1 ? 'sleep' : 'sleeps'} until Christmas!` : 'Merry Christmas!', ...LINES] : LINES;
@@ -1029,11 +1029,20 @@ async function measure(v) { // YouTube's player doesn't tell a video's shape, bu
   const o = await fetch(`https://www.youtube.com/oembed?format=json&maxwidth=1600&maxheight=900&url=https://www.youtube.com/watch?v=${v.id}`).then(r => r.json()).catch(() => ({}));
   if (onScreen === v) fit(o.width / o.height);
 }
-let began = 0; // where the video was told to start
+let began = 0; // where the video was told to start, then how far it got
+let rescue = 0, retried = null; // the wait before a crashed video is tried again, and the one that had its second chance
 function show(v, from) { // a YouTube video on the screen
   onScreen = v; began = from; clearInterval(gliding); volume(0);
   yt.loadVideoById({videoId: v.id, startSeconds: Math.floor((v.start || 0) + from)});
   measure(v); toYt(); label();
+}
+function retry() { // load a crashed video once more, where it stopped
+  const v = retried = onScreen; playing = false;
+  if (mode === 'show') $('screen').className = 'dip cut';
+  rescue = setTimeout(() => { // YouTube can send the same error twice, so wait for the second one
+    rescue = 0; if (onScreen !== v) return;
+    if (mode === 'break') yt.cueVideoById({videoId: v.id, startSeconds: Math.floor((v.start || 0) + began)}); else show(v, began);
+  }, 1000);
 }
 function toYt() { // show the player, and make sure the video really starts
   const v = onScreen;
@@ -1108,6 +1117,7 @@ setInterval(() => { // once a second: stop at the end of a part, and count time 
   if (demo || !cur || document.hidden && !playing) return;
   if (playing && onScreen && mode !== 'break' && !onFile()) { // near the end, fade picture and sound together
     const v = onScreen, now = yt.getCurrentTime(), end = v.start !== undefined ? v.start + v.seconds : yt.getDuration(), left = end - now;
+    began = now - (v.start || 0);
     if (!leaving && end > 5 && left < 1.9 && left > -2) {
       leaving = Date.now();
       setTimeout(() => { if (onScreen === v && playing) { fadeOut(); glide(0); } }, Math.max(0, left * 1000 - 800));
@@ -1895,6 +1905,11 @@ function build() {
   if (box) document.querySelector(`#${box} [data-${key}="${CSS.escape(value)}"]`)?.focus({preventScroll: true});
 }
 function preview() { if (!yt) { if (!demo) problem('YouTube did not load'); demo = true; resolvePlayer(); } }
+function youtube(tries) { // load YouTube's script, and try again if the connection drops
+  const s = document.createElement('script');
+  s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { if (tries > 1) setTimeout(youtube, 3000, tries - 1); else preview(); };
+  document.head.append(s);
+}
 let subbed = null, cc = load('cc', null); // null until someone presses CC: then subtitles are on in Spanish and off in English
 const ccOn = () => cc ?? lang === 'es', ccSign = () => $('cc').setAttribute('aria-pressed', ccOn());
 $('cc').onclick = () => {
@@ -1933,8 +1948,9 @@ function onYouTubeIframeAPIReady(again) {
       } else if (data !== 3) playing = false; if (data === YT.PlayerState.ENDED) { if (mode === 'ads') clip(); else if (mode === 'show' && !cur.ep.file && !nextPart()) ended(); } },
       onAutoplayBlocked: () => { startMuted(); },
       onError: ({data}) => {
-        if (!onScreen) return; // a second error from a video the TV has already left
+        if (!onScreen || rescue) return; // a second error from a video the TV has already left, or for the same crash
         problem(`YouTube error ${data}`); if (mode === 'ads') return clip();
+        if (data === 5 && retried !== onScreen) return retry(); // the player crashed, which says nothing about the video
         const main = cur?.ep.parts && onScreen.seconds > cur.ep.seconds / 2; // without its main part, only filler is left
         if (cur && !cur.ep.file && (main || !nextPart())) broken();
       }
@@ -1957,9 +1973,7 @@ Promise.all([fresh('episodes.json').then(r => r.json()), fresh('breaks.json').th
   all = list; all.forEach(e => ICONS[e.show] ??= 'star'); // a new show gets a star until it has its own icon
   paint(); setInterval(paint, 30000); if (!$('g-match').hidden) deal();
   if (all.every(e => e.file)) return;
-  const s = document.createElement('script');
-  s.src = 'https://www.youtube.com/iframe_api'; s.onerror = preview;
-  document.head.append(s); setTimeout(preview, 20000);
+  youtube(3); setTimeout(preview, 20000);
 }).catch(e => { pageError(e); $('load')?.remove(); $('page').inert = false; $('signbody').innerHTML = '<h2>No shows found</h2><p>episodes.json did not load. Open this page through a web server.</p>'; $('on').hidden = true; });
 </script>
 </body>
