@@ -352,6 +352,14 @@ It turns the TV on, pauses and plays, presses Live, steps through the sleep time
 - The page clips anything too wide, so `scrollWidth` looks fine even when something sticks out. The test turns the clipping off before measuring.
 - Playwright's fake clock swallows errors thrown inside timers, so the test reports those itself.
 
+Until 28 December 2026 it failed at random, more often on a busy computer: 6 of 8 runs with four at once. All of it was the test, not the site:
+
+- PostHog's stand-in arrives a moment after the episodes. `ready()` waits for both. Use it after every load of `index.html`. It can't wait for `window.flags`, because the page has a picture with `id="flags"`, which browsers also offer under that name.
+- A stopped stand-in player still started its video 10 milliseconds later, so the next check could find it playing. Now stopping, or any other change, cancels that start.
+- A `<dialog>` reports that it closed a moment after `close()`, so wait for what follows instead of checking at once.
+- A click could miss when the button moved between the press and the release: the login card flips, and the page scrolls to the owl. The browsers that log in now ask for less motion, which turns both off.
+- `waitForFunction` takes a promise as a yes, whatever it answers. Only give it plain conditions.
+
 Top-level names such as `mode`, `cur`, `eps`, `onAt()` and `live()` can be used from `page.evaluate`. Also worth testing after player changes: an error from the player, sound being blocked, a video ending, and picking a show many times.
 
 ## Ideas not done

@@ -11,10 +11,10 @@ const SITE = 'http://localhost'; // browsers only allow passkeys on https or loc
 const NEW = 'http://localhost:81'; // the address the site moves to
 const PORT = 8096; // where this test runs feedback.py, for logging in
 const MOCK = `window.YT = {PlayerState: {ENDED: 0, PLAYING: 1, PAUSED: 2}, Player: function (id, o) {
-  let st = -1, v = {}; window.fail = data => { const id = window.last; o.events.onError({data}); return id; }; window.set = s => { st = s; o.events.onStateChange({data: s}); };
-  Object.assign(this, {loadVideoById: x => { v = x; window.last = x.videoId; setTimeout(() => set(1), 10); }, cueVideoById: x => v = x,
-    playVideo: () => set(1), pauseVideo: () => set(2), stopVideo: () => st = 5, getPlayerState: () => st, getCurrentTime: () => 100, getDuration: () => 1500,
-    mute() {}, unMute() {}, setVolume() {}, getOption: () => [], loadModule: m => window.track = m, setOption: (m, k, t) => window.track = t, destroy() {}});
+  let st = -1, v = {}, loading; window.fail = data => { const id = window.last; o.events.onError({data}); return id; }; window.set = s => { clearTimeout(loading); st = s; o.events.onStateChange({data: s}); };
+  Object.assign(this, {loadVideoById: x => { v = x; window.last = x.videoId; clearTimeout(loading); loading = setTimeout(() => set(1), 10); }, cueVideoById: x => v = x,
+    playVideo: () => set(1), pauseVideo: () => set(2), stopVideo: () => { clearTimeout(loading); st = 5; }, getPlayerState: () => st, getCurrentTime: () => 100, getDuration: () => 1500,
+    mute() {}, unMute() {}, setVolume() {}, getOption: () => [], loadModule: m => window.track = m, setOption: (m, k, t) => window.track = t, destroy: () => clearTimeout(loading)});
   setTimeout(() => o.events.onReady({}), 10); }}; onYouTubeIframeAPIReady();`;
 // For check.html. Each video answers in its own way: a length in seconds, an error number, or nothing at all.
 const FINDER_MOCK = `window.YT = {Player: function (id, o) {
@@ -37,6 +37,9 @@ const account = route => new Promise((ok, no) => {
     r.on('error', () => route.abort().then(ok, no)); r.end(q.postDataBuffer() || undefined);
   }, no);
 });
+
+// The page is ready once it has PostHog's stand-in, which arrives by itself, and its episodes. `setup` goes first: while a page is still loading, `eps` is an error.
+const ready = (p, more = true) => p.waitForFunction(`window.setup && eps.length && ${more}`);
 
 (async () => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'thicket-'));
@@ -73,7 +76,7 @@ const account = route => new Promise((ok, no) => {
       }
     });
     await page.goto(`${SITE}/index.html`);
-    await page.waitForFunction('eps.length');
+    await ready(page);
     const state = () => page.evaluate('[mode, yt.getPlayerState()]'); // player: 1 playing, 2 paused
 
     await page.click('#quiet'); // skip the loading game
@@ -399,7 +402,7 @@ const account = route => new Promise((ok, no) => {
     await phone.route('**/*', serve);
     await phone.addInitScript(() => sessionStorage.setItem('thicket-seen', 1)); // no loading screen, which keeps the page from being used
     await phone.goto(`${SITE}/index.html`);
-    await phone.waitForFunction('eps.length');
+    await ready(phone);
     for (const [width, lang] of [[320, 'en'], [320, 'es'], [360, 'es'], [390, 'en'], [390, 'es']]) {
       await phone.setViewportSize({ width, height: 800 });
       const spills = await phone.evaluate(lang => {
@@ -423,7 +426,7 @@ const account = route => new Promise((ok, no) => {
 
     // Logging in with a passkey, on two devices that share it as a family's phones and computers do.
     const device = async () => {
-      const p = await (await browser.newContext({ viewport: { width: 1100, height: 900 } })).newPage();
+      const p = await (await browser.newContext({ viewport: { width: 1100, height: 900 }, reducedMotion: 'reduce' })).newPage(); // a click while the login card flips can miss
       p.on('pageerror', e => errors.push(String(e)));
       await p.route('**/*', serve);
       const cdp = await p.context().newCDPSession(p);
@@ -431,7 +434,7 @@ const account = route => new Promise((ok, no) => {
       const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', { options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, hasPrf: true, isUserVerified: true, automaticPresenceSimulation: true } });
       await p.addInitScript(() => sessionStorage.setItem('thicket-seen', 1));
       await p.goto(`${SITE}/index.html`);
-      await p.waitForFunction('eps.length');
+      await ready(p);
       return { p, cdp, authenticatorId };
     };
     const theirs = p => p.evaluate('waiting.then(() => ({ name: me?.name, stickers, tally, hat: wear?.Hats, favs: Object.keys(favs).filter(s => favs[s]).sort(), unsent: unsent.size }))');
@@ -447,7 +450,6 @@ const account = route => new Promise((ok, no) => {
     assert.deepEqual(await theirs(one), { name: 'Robin', stickers: ['Bluey'], tally: {}, hat: 'crown', favs: ['Franklin'], unsent: 0 }, 'a new login starts with what the browser had');
     assert.equal(await one.textContent('#hi'), 'Hi, Robin!');
     assert.deepEqual(await one.locator('#badges b').allTextContents(), ['1', '1'], 'the card counts favorites and stickers');
-    await one.evaluate("Promise.all($('pass').getAnimations().map(a => a.finished))"); // a click while the card flips can miss
     await one.click('[data-mine=tabs]');
     assert.ok(await one.isVisible('#g-dress'), 'the card opens the dress-up game');
     const known = await one.evaluate("sent.find(e => e.event === 'identify')");
@@ -465,7 +467,7 @@ const account = route => new Promise((ok, no) => {
     const both = { name: 'Robin', stickers: ['Bluey', 'Kipper'], tally: {}, hat: 'crown', favs: ['Bluey', 'Franklin'], unsent: 0 };
     assert.deepEqual(await theirs(two), both, 'both devices together');
     await one.reload();
-    await one.waitForFunction('eps.length');
+    await ready(one);
     assert.deepEqual(await theirs(one), both, 'still logged in after a reload, with what the other device added');
     // Both stay open, and each presses a heart.
     await one.click('[data-fav="Kipper"]');
@@ -485,7 +487,7 @@ const account = route => new Promise((ok, no) => {
     assert.equal((await theirs(one)).name, 'Robin');
     await one.unroute('**/account');
     await one.reload();
-    await one.waitForFunction('eps.length');
+    await ready(one);
     assert.deepEqual((await theirs(one)).favs, ['Bluey', 'Kipper', 'LeapFrog'], 'a change made offline survives a reload');
     // Thicket Wrapped shows only with both a year on the server and PostHog's flag.
     const year = { year: 2027, minutes: 12345, days: 210, shows: 31, top: [['Bluey', 900], ['Kipper', 1], ['<b>x</b>', 3]], hours: Array.from({ length: 24 }, (_, h) => h === 20 ? 600 : 60), best: ['2027-03-09', 82], streak: 5, again: ['Bluey', 'Camping', 4] };
@@ -521,7 +523,7 @@ const account = route => new Promise((ok, no) => {
     await one.click('#unwrap'); assert.equal(await one.evaluate('mode'), 'break');
     await one.click('#wclose'); await one.waitForFunction("mode === 'show'");
     await one.evaluate("quizzes = {[cur.ep.id || cur.ep.parts[0].id]: [['Q', 'A', 'B', 'C']]}; saw = 1e4; ended()"); assert.equal(await one.evaluate('mode'), 'quiz');
-    await one.click('#unwrap'); await one.click('#wclose'); assert.equal(await one.evaluate('mode'), 'ads', 'the break comes after a quiz that was left');
+    await one.click('#unwrap'); await one.click('#wclose'); await one.waitForFunction("mode === 'ads'"); // the break comes after a quiz that was left
     await one.evaluate('turnOff()'); await one.evaluate('flags([])'); assert.equal(await bar(), false, 'hidden again when the flag is off');
     // The owner's inbox, once the server lists this login. Notes are strangers' words, so markup in them must stay text.
     const inbox = await one.context().newPage();
@@ -571,7 +573,7 @@ const account = route => new Promise((ok, no) => {
     const tab = await one.context().newPage(); // the same browser, a second time
     await tab.route('**/*', serve);
     await tab.goto(`${SITE}/index.html`);
-    await tab.waitForFunction('eps.length');
+    await ready(tab);
     assert.equal((await theirs(tab)).name, 'Robin');
     // Two tabs of one login see each other's changes, also offline, so neither undoes the other's.
     const off = route => route.abort();
@@ -659,7 +661,7 @@ const account = route => new Promise((ok, no) => {
       const old = { caught: 12, tally: { 'Acorn catcher': 3 }, picked: ['tulip', 'daisy'], birthdays: [{ name: 'Wren', m: 4, d: 2 }], plots: [{ k: 'berry', s: 4, at: 1 }, null, null, null, null], votes: { Bluey: 'up' }, paint: { 1: { 0: 3 } }, ontv: 1 };
       const has = p => p.evaluate("waiting.then(() => ({ caught: $('caught').textContent, acorns: tally['Acorn catcher'], flowers: flowers.map(f => f.split(' ')[1]).join(), forest: $('mine').children.length, cards: bdays.map(b => b.name).sort().join(), plots: plots.map(p => p?.k || '').join(), votes: { ...thumbs }, paint: paintbox, ontv, unsent: unsent.size }))");
       const settle = async p => { for (let n = 0; n < 3; n++) await p.evaluate('sync()'); };
-      const put = (p, v) => p.evaluate(v => { localStorage.clear(); for (const k in v) localStorage.setItem('thicket-' + k, JSON.stringify(v[k])); }, v).then(() => p.reload()).then(() => p.waitForFunction('eps.length'));
+      const put = (p, v) => p.evaluate(v => { localStorage.clear(); for (const k in v) localStorage.setItem('thicket-' + k, JSON.stringify(v[k])); }, v).then(() => p.reload()).then(() => ready(p));
       await put(mum, old);
       assert.equal(await mum.evaluate('caught.textContent'), '12 caught', 'the jar keeps what it had');
       // Chromium's pretend passkeys don't take their secret along to another device, as Apple's do, so it is copied by hand.
@@ -676,7 +678,7 @@ const account = route => new Promise((ok, no) => {
       await ipad.click('#lin'); await says(ipad, "You're in!"); await settle(ipad); await settle(mum);
       const joined = { caught: '42 caught', acorns: 4, forest: 3, cards: 'Otter,Wren', plots: 'berry,daisy,,,', votes: { Bluey: 'up', Kipper: 'up' }, paint: { 1: { 0: 3 }, 2: { 4: 1 } }, ontv: 1, unsent: 0 };
       for (const p of [mum, ipad]) { const { flowers, ...rest } = await has(p); assert.deepEqual([rest, flowers.split(',').sort().join()], [joined, 'daisy,tulip,tulip'], 'both devices together'); }
-      for (const p of [mum, ipad]) { await p.reload(); await p.waitForFunction('eps.length'); await settle(p); assert.equal((await has(p)).caught, '42 caught', 'nothing counts twice'); }
+      for (const p of [mum, ipad]) { await p.reload(); await ready(p); await settle(p); assert.equal((await has(p)).caught, '42 caught', 'nothing counts twice'); }
       // Both catch at once, and one answer gets lost on the way back.
       await mum.evaluate("add('caught'), tick('Acorn catcher')"); await ipad.evaluate("add('caught'), add('caught')");
       await mum.route('**/account', async route => { await account({ request: () => route.request(), fulfill: async () => {}, abort: async () => {} }); await route.abort(); });
@@ -684,7 +686,7 @@ const account = route => new Promise((ok, no) => {
       await settle(ipad); await settle(mum); await settle(ipad);
       for (const p of [mum, ipad]) assert.deepEqual([(await has(p)).caught, await p.evaluate("stickers.includes('Acorn catcher')")], ['45 caught', true]);
       // Safari empties a page's storage after a week away, but the login stays.
-      await ipad.evaluate(() => localStorage.clear()); await ipad.reload(); await ipad.waitForFunction('eps.length && me');
+      await ipad.evaluate(() => localStorage.clear()); await ipad.reload(); await ready(ipad, 'me');
       await ipad.evaluate("waiting.then(() => { add('caught'); add('caught'); })");
       await settle(ipad); await settle(mum);
       for (const p of [mum, ipad]) assert.equal((await has(p)).caught, '47 caught', 'new catches count after the storage was emptied');
@@ -715,7 +717,7 @@ const account = route => new Promise((ok, no) => {
       await settle(ipad); await ipad.waitForFunction("!$('unlock').hidden"); await settle(mum);
       assert.equal((await has(mum)).cards, names);
       // A browser without the key shows its own cards, changes nothing on the server, and opens them with the passkey.
-      await ipad.evaluate("drawer('readwrite', s => s.clear())"); await ipad.reload(); await ipad.waitForFunction('eps.length');
+      await ipad.evaluate("drawer('readwrite', s => s.clear())"); await ipad.reload(); await ready(ipad);
       await ipad.waitForFunction("!$('unlock').hidden && $('bsay').textContent.startsWith('Your login has birthday cards') && $('lsay').textContent.startsWith('Welcome back! Your birthday cards need')");
       await make(ipad, 'Moth'); await settle(ipad); await settle(mum);
       assert.equal((await has(mum)).cards, names);
@@ -726,7 +728,7 @@ const account = route => new Promise((ok, no) => {
       await turn(ipad, true); await mum.evaluate("stampCard(cardKey({ name: 'Finch', m: 6, d: 4 }), 1)"); await turn(mum, true); await turn(ipad, false);
       assert.ok((await has(ipad)).cards.includes('Finch')); await turn(mum, false);
       // A second tab hears about a new card, and a catch still goes after another tab wiped the list of unsent changes.
-      const tab = await mum.context().newPage(); await tab.route('**/*', serve); await tab.goto(`${SITE}/index.html`); await tab.waitForFunction('eps.length && me');
+      const tab = await mum.context().newPage(); await tab.route('**/*', serve); await tab.goto(`${SITE}/index.html`); await ready(tab, 'me');
       await mum.evaluate("stampCard(cardKey({ name: 'Heron', m: 7, d: 5 }), 1)"); await tab.waitForFunction("bdays.some(b => b.name === 'Heron')");
       await tab.evaluate("waiting.then(() => { add('caught'); unsent.clear(); owe(); return sync(); })"); assert.equal(await tab.evaluate('Object.keys(owed).length'), 0);
       await tab.evaluate("lockKey().then(async key => { await drawer('readwrite', s => s.clear()); await sync(); await drawer('readwrite', s => s.put(key, me.id)); await sync(); })");
@@ -734,8 +736,8 @@ const account = route => new Promise((ok, no) => {
       await tab.close(); await settle(mum);
       // Safari emptied the storage and the server is away: a catch still counts once it's back.
       const caught = await settle(ipad).then(() => ipad.evaluate('tally.caught'));
-      await ipad.route('**/account', route => route.abort()); await ipad.evaluate(() => localStorage.clear()); await ipad.reload(); await ipad.waitForFunction('eps.length');
-      await ipad.evaluate("waiting.then(() => add('caught'))"); await ipad.unroute('**/account'); await ipad.reload(); await ipad.waitForFunction('eps.length && me');
+      await ipad.route('**/account', route => route.abort()); await ipad.evaluate(() => localStorage.clear()); await ipad.reload(); await ready(ipad);
+      await ipad.evaluate("waiting.then(() => add('caught'))"); await ipad.unroute('**/account'); await ipad.reload(); await ready(ipad, 'me');
       await settle(ipad); await settle(mum); assert.equal(await mum.evaluate('tally.caught'), caught + 1);
       // A note carries the login.
       await mum.route('**/feedback', route => { const q = route.request(); return account({ request: () => q, fulfill: a => route.fulfill(a), abort: () => route.abort() }); });
@@ -743,7 +745,7 @@ const account = route => new Promise((ok, no) => {
       assert.deepEqual((({ name, text }) => ({ name, text }))(JSON.parse(fs.readFileSync(path.join(folder, 'feedback.jsonl'), 'utf8').trim().split('\n').pop())), { name: 'Mum', text: 'More Kipper!' });
       // An app added to the Home Screen or Dock starts with Safari's cookie and nothing else: logged in, but asking for the passkey to open the cards.
       const { p: app, ...a } = await device();
-      await app.context().addCookies(await mum.context().cookies()); await app.reload(); await app.waitForFunction("eps.length && me && !$('unlock').hidden");
+      await app.context().addCookies(await mum.context().cookies()); await app.reload(); await ready(app, "me && !$('unlock').hidden");
       assert.deepEqual([await app.textContent('#hi'), (await has(app)).cards], ['Hi, Mum!', '']);
       await a.cdp.send('WebAuthn.addCredential', { authenticatorId: a.authenticatorId, credential: (await m.cdp.send('WebAuthn.getCredentials', { authenticatorId: m.authenticatorId })).credentials[0] });
       await app.evaluate(sameSecret, secret); await app.click('#unlock'); await app.waitForFunction("$('unlock').hidden"); await settle(app);
@@ -756,14 +758,14 @@ const account = route => new Promise((ok, no) => {
       const none = { caught: 'Catch one!', acorns: undefined, flowers: '', forest: 0, cards: '', plots: ',,,,', votes: {}, paint: {}, ontv: null, unsent: 0 };
       assert.deepEqual(await has(mum), none, 'the next person starts fresh');
       assert.equal(await mum.evaluate("drawer('readonly', s => s.count())"), 0, 'and the key is gone');
-      await mum.reload(); await mum.waitForFunction('eps.length'); assert.deepEqual(await has(mum), none);
+      await mum.reload(); await ready(mum); assert.deepEqual(await has(mum), none);
       await mum.click('#lin'); await says(mum, "You're in!"); await settle(mum);
       assert.deepEqual(await has(mum), before);
       // A catch that arrives after the server ended the login waits for the next one, and so does one that the old page hadn't sent.
       await ipad.evaluate("inTurn(() => account({ do: 'leave' }))"); await ipad.evaluate("add('caught'), sync()"); await ipad.waitForFunction('!me');
       await ipad.click('#lin'); await says(ipad, "You're in!");
       await ipad.evaluate("waiting.then(() => { save('tally', { ...tally, Musician: 3 }); localStorage.removeItem('thicket-owed'); localStorage.removeItem('thicket-caught'); save('me', { id: me.id, name: me.name }); })");
-      await ipad.reload(); await ipad.waitForFunction('eps.length'); await settle(ipad); await settle(mum);
+      await ipad.reload(); await ready(ipad); await settle(ipad); await settle(mum);
       assert.deepEqual([(await has(mum)).caught, await mum.evaluate('tally.Musician')], ['51 caught', 3]);
       // When only the last card can't be saved, only that one stays after logging out.
       await mum.route('**/account', route => route.request().postData().includes('"cards"') ? route.abort() : route.fallback());
@@ -779,7 +781,7 @@ const account = route => new Promise((ok, no) => {
       assert.equal(await ipad.evaluate('bdays.length'), count - 1, 'a removed card stays removed');
       assert.deepEqual(await ipad.evaluate("sent.filter(e => e.event === 'vote').map(e => [e.properties.show, e.properties.vote, e.properties.was])"), [['Bluey', 'none', 'down']], 'a thumb that gives way to the login\'s is taken back');
       // A passkey opened for one login never makes a key for the next one.
-      await ipad.evaluate("drawer('readwrite', s => s.clear())"); await ipad.reload(); await ipad.waitForFunction("eps.length && !$('unlock').hidden");
+      await ipad.evaluate("drawer('readwrite', s => s.clear())"); await ipad.reload(); await ready(ipad, "!$('unlock').hidden");
       await ipad.evaluate(() => { const get = navigator.credentials.get.bind(navigator.credentials); navigator.credentials.get = async o => { const c = await get(o); me = { ...me, id: 'someone else' }; stored = me.id; save('me', me); return c; }; $('unlock').click(); });
       await ipad.waitForFunction("$('bsay').textContent.startsWith('That passkey is for another')");
       assert.equal(await ipad.evaluate("drawer('readonly', s => s.count())"), 0);
@@ -813,7 +815,7 @@ const account = route => new Promise((ok, no) => {
       await plain.click('#leave'); await says(plain, 'See you soon! Everything is saved with your login.'); assert.equal((await has(plain)).cards, '');
       await plain.click('#lin'); await says(plain, "You're in!"); await settle(plain); assert.deepEqual([await plain.textContent('#hi'), (await has(plain)).cards], ['Hi, Plain!', 'Mole']);
       // Once cards are locked, a passkey that can't open them doesn't offer another one.
-      await plain.evaluate("drawer('readwrite', s => s.clear())"); await plain.reload(); await plain.waitForFunction("eps.length && sealed && !$('unlock').hidden");
+      await plain.evaluate("drawer('readwrite', s => s.clear())"); await plain.reload(); await ready(plain, "sealed && !$('unlock').hidden");
       await plain.evaluate(() => { PublicKeyCredential.prototype.getClientExtensionResults = () => ({}); });
       await plain.click('#unlock'); await plain.waitForFunction("$('bsay').textContent.startsWith('This passkey can') && $('bsay').textContent.includes('open') && $('another').hidden");
       for (const p of [mum, ipad, plain]) await p.context().close();
@@ -824,47 +826,47 @@ const account = route => new Promise((ok, no) => {
       const move = go => fs.writeFileSync(path.join(folder, 'moved.json'), JSON.stringify({ origins: [NEW], old: SITE, go }));
       const all = p => p.evaluate("waiting.then(() => ({ name: me?.name, favs: Object.keys(favs), acorns: tally['Acorn catcher'], cards: bdays.map(b => b.name).join(), vol: load('vol', null), game: load('game', null) }))");
       const play = p => p.evaluate(() => { favs = { Bluey: true }; keep('favs', favs, 'fav Bluey'); tick('Acorn catcher'); stampCard(cardKey({ name: 'Zoë #1', m: 3, d: 4 }), 1); save('vol', 33); save('game', 'color'); });
-      const arrives = async p => { await p.goto(`${SITE}/index.html`); await p.waitForURL(u => u.href === `${NEW}/`); await p.waitForFunction("eps.length && performance.getEntriesByType('navigation')[0].type === 'reload'"); };
+      const arrives = async p => { await p.goto(`${SITE}/index.html`); await p.waitForURL(u => u.href === `${NEW}/`); await ready(p, "performance.getEntriesByType('navigation')[0].type === 'reload'"); };
       const mine = { name: undefined, favs: ['Bluey'], acorns: 1, cards: 'Zoë #1', vol: 33, game: 'color' };
       const { p: guest } = await device(), { p: member } = await device();
       await play(guest); await play(member);
       await member.fill('#lname', 'Mover'); await member.click('#lform .green'); await says(member, "You're in!"); await member.evaluate('sync()');
-      move(false); await guest.reload(); await guest.waitForFunction('eps.length'); await guest.evaluate('moving');
+      move(false); await guest.reload(); await ready(guest); await guest.evaluate('moving');
       assert.equal(new URL(guest.url()).origin, SITE, 'nobody is sent on before "go"');
       move(true);
-      await member.route(`${NEW}/**`, route => route.abort()); await member.reload(); await member.waitForFunction('eps.length'); await member.evaluate('moving');
+      await member.route(`${NEW}/**`, route => route.abort()); await member.reload(); await ready(member); await member.evaluate('moving');
       assert.deepEqual([new URL(member.url()).origin, (await all(member)).name], [SITE, 'Mover'], 'nobody is sent to an address they cannot open');
       await member.unroute(`${NEW}/**`);
-      await member.route(`${NEW}/account`, route => route.fulfill({ status: 502, headers: { 'access-control-allow-origin': SITE } })); await member.reload(); await member.waitForFunction('eps.length'); await member.evaluate('moving');
+      await member.route(`${NEW}/account`, route => route.fulfill({ status: 502, headers: { 'access-control-allow-origin': SITE } })); await member.reload(); await ready(member); await member.evaluate('moving');
       assert.equal(new URL(member.url()).origin, SITE, 'nor to one where logging in is broken');
       await member.unroute(`${NEW}/account`);
       await member.evaluate(() => sessionStorage.setItem('fox', 1)); await member.addInitScript(() => { if (sessionStorage.getItem('fox')) PublicKeyCredential.getClientCapabilities = async () => ({ relatedOrigins: false }); });
-      await member.reload(); await member.waitForFunction('eps.length'); await member.evaluate('moving');
+      await member.reload(); await ready(member); await member.evaluate('moving');
       assert.equal(new URL(member.url()).origin, SITE, "nor to one where this browser can't log in");
       await member.evaluate(() => sessionStorage.removeItem('fox'));
       // Nor logged out while something isn't saved.
       const full = route => route.request().postDataJSON()?.do === 'save' ? route.fulfill({ status: 413 }) : route.fallback();
-      await member.route('**/account', full); await member.evaluate("unsent.add('fav Bluey'), owe()"); await member.reload(); await member.waitForFunction('eps.length'); await member.evaluate('moving');
+      await member.route('**/account', full); await member.evaluate("unsent.add('fav Bluey'), owe()"); await member.reload(); await ready(member); await member.evaluate('moving');
       assert.deepEqual([new URL(member.url()).origin, (await all(member)).name], [SITE, 'Mover'], 'nothing unsaved is lost');
       await member.unroute('**/account', full);
       // Someone who played at both addresses keeps both.
       move(false); const { p: twice } = await device();
       await play(twice); await twice.evaluate("plots[0] = { k: 'sunflower', s: 1, at: 1 }, keep('plots', plots), award('Bluey')");
-      await twice.goto(`${NEW}/`); await twice.waitForFunction('eps.length');
+      await twice.goto(`${NEW}/`); await ready(twice);
       await twice.evaluate(() => { favs = { Kipper: true }; keep('favs', favs); tick('Acorn catcher'); award('Kipper'); stampCard(cardKey({ name: 'Newt', m: 1, d: 1 }), 1); plots[0] = { k: 'tulip', s: 2, at: 2 }; keep('plots', plots); });
       move(true); await arrives(twice);
       assert.deepEqual(await all(twice), { name: undefined, favs: ['Bluey', 'Kipper'], acorns: 2, cards: 'Zoë #1,Newt', vol: 33, game: 'color' });
       assert.deepEqual(await twice.evaluate('[stickers, plots.map(p => p && p.k), owed["Acorn catcher"]]'), [['Bluey', 'Kipper'], ['tulip', 'sunflower', null, null, null], 2]);
       await twice.context().close();
       const down = route => route.request().method() === 'POST' ? route.fulfill({ status: 502 }) : route.fallback();
-      await guest.route(`${NEW}/account`, down); await guest.goto(`${SITE}/index.html`); await guest.waitForURL(u => u.href === `${NEW}/`); await guest.waitForFunction('eps.length'); await guest.evaluate('moving');
+      await guest.route(`${NEW}/account`, down); await guest.goto(`${SITE}/index.html`); await guest.waitForURL(u => u.href === `${NEW}/`); await ready(guest); await guest.evaluate('moving');
       assert.deepEqual((await all(guest)).favs, [], 'nothing is brought in before the server says who is logged in');
       await guest.unroute(`${NEW}/account`, down);
       await arrives(guest);
       assert.deepEqual(await all(guest), mine, 'what a browser kept comes along');
       assert.equal(await guest.evaluate("sent.filter(e => e.event === 'visit').length"), 1);
       await guest.evaluate("favs.Kipper = true, keep('favs', favs, 'fav Kipper')");
-      await guest.goto(`${SITE}/index.html`); await guest.waitForURL(u => u.href === `${NEW}/`); await guest.waitForFunction('eps.length');
+      await guest.goto(`${SITE}/index.html`); await guest.waitForURL(u => u.href === `${NEW}/`); await ready(guest);
       assert.deepEqual((await all(guest)).favs, ['Bluey', 'Kipper'], 'an old bookmark undoes nothing');
       await arrives(member);
       assert.equal(await member.textContent('#lsay'), 'Thicket has a new address! Log in once more, and everything comes back.');
@@ -878,7 +880,7 @@ const account = route => new Promise((ok, no) => {
       await arrives(late); assert.equal(await late.evaluate("load('moved', null)"), true, 'a login from another tab is not taken for nobody');
       await late.context().close();
       move(false); const { p: fresh } = await device();
-      await fresh.goto(`${NEW}/index.html#${encodeURIComponent('[["thicket-vol","1"]]')}`, { referer: 'https://evil.example/' }); await fresh.waitForFunction('eps.length'); await fresh.evaluate('moving');
+      await fresh.goto(`${NEW}/index.html#${encodeURIComponent('[["thicket-vol","1"]]')}`, { referer: 'https://evil.example/' }); await ready(fresh); await fresh.evaluate('moving');
       assert.deepEqual([(await all(fresh)).vol, fresh.url()], [null, `${NEW}/index.html`], 'only the old address may bring things, and nothing stays in the address');
       fs.rmSync(path.join(folder, 'moved.json'));
       for (const p of [guest, member, fresh]) await p.context().close();
@@ -890,20 +892,20 @@ const account = route => new Promise((ok, no) => {
     assert.deepEqual(await on('2026-12-20T17:00:00Z'), no, 'no Christmas without the flag, not even in December');
     await page.evaluate("flags(['christmas'])"); assert.deepEqual(await on('2026-12-20T17:01:00Z'), yes, 'the flag brings Christmas');
     await page.evaluate('flags([], {}, {errorsLoading: true})'); assert.deepEqual(await on('2026-12-20T17:02:00Z'), yes, 'flags that could not be read change nothing');
-    await page.reload(); await page.waitForFunction('eps.length'); assert.deepEqual(await on('2026-12-20T17:03:00Z'), yes, 'it is there from the start on the next visit');
-    await page.waitForFunction('window.flags'); await page.evaluate('flags([])'); assert.deepEqual(await on('2026-12-28T17:00:00Z'), no, 'and the flag ends it');
+    await page.reload(); await ready(page); assert.deepEqual(await on('2026-12-20T17:03:00Z'), yes, 'it is there from the start on the next visit');
+    await page.evaluate('flags([])'); assert.deepEqual(await on('2026-12-28T17:00:00Z'), no, 'and the flag ends it');
     await on('2027-02-28T17:00:00Z');
     assert.equal(await page.evaluate("bdays = [{name: 'Leap', m: 1, d: 29}], today().length"), 1);
 
     await page.evaluate("open('match')");
     await page.reload();
-    await page.waitForFunction("eps.length && $('deck').children.length"); // the last game played opens with its cards
+    await ready(page, "$('deck').children.length"); // the last game played opens with its cards
 
     // A page the browser kept from before an update loads itself again, once.
     const old = await browser.newPage(), dates = ['2026-01-01', '2026-02-01', '2026-03-01'].map(d => new Date(d).toUTCString()); let sentPages = 0;
     await old.route('**/*', serve);
     await old.route('**/index.html', route => route.fulfill({ path: path.join(__dirname, 'index.html'), headers: { 'last-modified': dates[Math.min(sentPages++, 2)] } }));
-    await old.goto(`${SITE}/index.html`); await old.waitForFunction('eps.length'); await old.waitForTimeout(300);
+    await old.goto(`${SITE}/index.html`); await ready(old); await old.waitForTimeout(300);
     assert.equal(sentPages, 3, 'an old page is reloaded once: the page, the check, the new page');
     // If the server never answers the check, the channel starts anyway.
     await old.route('**/index.html', route => sentPages++ === 3 ? route.fallback() : new Promise(() => {}));
@@ -912,7 +914,7 @@ const account = route => new Promise((ok, no) => {
     let answer; const typed = new Promise(ok => answer = ok); sentPages = 0;
     await old.route('**/index.html', async route => { const n = sentPages++; if (n) await typed; await route.fulfill({ path: path.join(__dirname, 'index.html'), headers: { 'last-modified': dates[Math.min(n, 2)] } }); });
     await old.goto(`${SITE}/index.html`); await old.keyboard.press('a'); answer();
-    await old.waitForFunction('eps.length'); await old.waitForTimeout(300);
+    await ready(old); await old.waitForTimeout(300);
     assert.equal(sentPages, 2, 'an old page stays while someone is using it');
     await old.close();
 
