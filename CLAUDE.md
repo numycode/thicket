@@ -491,7 +491,7 @@ The site can get a second address, a [Tailscale Service](https://tailscale.com/k
 - **The Eyes of Nye** (Bill Nye's 2005 show) isn't what people mean by Bill Nye. The owner turned it down in December 2026, so don't add it unless asked.
 - **Kratts' Creatures:** three episodes joined from clips on the Kratt brothers' own channel. No full episode is official.
 - **Rocky Mountain Holiday** (John Denver and the Muppets, 1983): two songs from John Denver's official channel, under The Muppets. The whole special is only on disc.
-- **Lilo & Stitch: The Series:** 12 full episodes. All but Richter have a Disney+ ad in the corner.
+- **Lilo & Stitch: The Series:** 10 full episodes. All but Richter have a Disney+ ad in the corner.
 - **Star Wars:** The Clone Wars, Rebels and LEGO Star Wars, from the official Star Wars Kids channel, which keeps adding episodes. Nearly all have a small logo and Disney+ line in the corner. Only four full Clone Wars episodes are out, so the other six are clips joined by story. Replace those as full ones arrive.
 - **Bluey:** keep each episode to two or three real ones. Split longer compilations.
 - **Bear in the Big Blue House:** only two official full episodes found.
