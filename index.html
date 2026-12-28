@@ -942,8 +942,8 @@ $('votes').onclick = e => { // pressing the same thumb again takes the vote back
 };
 function quiet() { sendWatched(); halt(); clearInterval(gliding); clearTimeout(stuck); playing = false; onScreen = null; $('file').pause(); yt?.stopVideo?.(); }
 
-function quip() { // in December, Bramble counts the days
-  const n = 25 - new Date().getDate(), l = xmas() && n >= 0 ? [n ? `${n} ${n === 1 ? 'sleep' : 'sleeps'} until Christmas!` : 'Merry Christmas!', ...LINES] : LINES;
+function quip() { // before Christmas, Bramble counts the days
+  const n = 25 - new Date().getDate(), l = xmas() && month === 12 && n >= 0 ? [n ? `${n} ${n === 1 ? 'sleep' : 'sleeps'} until Christmas!` : 'Merry Christmas!', ...LINES] : LINES;
   return l[line++ % l.length];
 }
 function air(ep, from, ctx) { // Bramble first, then the show
@@ -1443,7 +1443,11 @@ $('all').addEventListener('click', e => {
 /* ---- Thicket Wrapped: someone's year, worked out by wrapped.py on the server. Only shown while PostHog's "wrapped" flag is on for them ---- */
 const wraps = {}; // by login
 let released, tags = [], tagAt = 0, carryOn;
-counter.then(c => c?.onFeatureFlags((on, _, more) => { if (more?.errorsLoading) return; released = on.includes('wrapped') && c.get_distinct_id(); present(); })); // the login it is on for. No answer, or no PostHog: it stays hidden
+counter.then(c => c?.onFeatureFlags((on, _, more) => {
+  if (more?.errorsLoading) return;
+  released = on.includes('wrapped') && c.get_distinct_id(); present(); // the login it is on for. No answer, or no PostHog: it stays hidden
+  if (christmas !== on.includes('christmas')) { save('christmas', christmas = !christmas); if (all.length) { season(); paint(); } }
+}));
 function present() {
   const w = me && released === me.id && wraps[me.id]; $('wrapbar').hidden = !w;
   if (w) $('wrapsay').textContent = `Your ${w.year} Thicket Wrapped is here!`; else $('wrapped').close();
@@ -1607,8 +1611,8 @@ document.addEventListener('keydown', e => { if (e.key >= '1' && e.key <= '8' && 
 const CLOSET = {Hats: ['', 'party', 'crown', 'cap', 'beanie', 'flowers', 'chef', 'santa'], Faces: ['', 'round', 'stars', 'shades', 'nose'], Necks: ['', 'scarf', 'bow', 'bandana', 'medal']};
 const NAMES = {'': 'Nothing', party: 'Party hat', crown: 'Crown', cap: 'Cap', beanie: 'Woolly hat', flowers: 'Flower crown', chef: 'Chef hat', santa: 'Santa hat', round: 'Glasses', stars: 'Star glasses', shades: 'Sunglasses', nose: 'Red nose', scarf: 'Scarf', bow: 'Bow tie', bandana: 'Bandana', medal: 'Medal'};
 const THINGS = Object.values(CLOSET).flat().filter(Boolean);
-let wear = load('wear', null); // null: never dressed, so December's Santa hat applies
-const wearing = () => wear || {Hats: new Date().getMonth() === 11 ? 'santa' : '', Faces: '', Necks: ''};
+let wear = load('wear', null); // null: never dressed, so the Santa hat applies at Christmas
+const wearing = () => wear || {Hats: xmas() ? 'santa' : '', Faces: '', Necks: ''};
 const only = l => THINGS.map(t => `--${t}:${l.includes(t) ? 'visible' : 'hidden'}`).join(';');
 function dress() {
   const w = wearing(); THINGS.forEach(t => document.documentElement.style.setProperty('--' + t, Object.values(w).includes(t) ? 'visible' : 'hidden'));
@@ -1771,12 +1775,13 @@ jar();
   const see = new IntersectionObserver(all => all.forEach(x => { const a = document.querySelector(`nav a[href="#${x.target.id}"]`); x.isIntersecting ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'); }), {rootMargin: '-45% 0px -54% 0px'});
   document.querySelectorAll('nav a').forEach(a => see.observe(document.querySelector(a.hash)));
 }
-function season() { // a new month: its own episodes, and in December a Santa hat, snow, lights, tree and carols
-  month = new Date().getMonth() + 1; eps = all.filter(e => !e.month || e.month === month); lineups.clear();
-  document.body.classList.toggle('xmas', month === 12); dress();
-  $('lights').innerHTML = month === 12 ? Array.from({length: 19}, (_, i) => `<i style="--c:${['#ff5a4d', '#ffd23f', '#5ccf52', '#4db4ff'][i % 4]}"></i>`).join('') : '';
+let christmas = load('christmas', false); // PostHog's "christmas" flag, as this browser last heard it, so the page opens with the right schedule
+function season() { // a new month: its own episodes. While the flag is on: the Christmas ones, a Santa hat, snow, lights, tree and carols
+  month = new Date().getMonth() + 1; eps = all.filter(e => !e.month || (e.month === 12 ? christmas : e.month === month)); lineups.clear();
+  document.body.classList.toggle('xmas', christmas); dress();
+  $('lights').innerHTML = christmas ? Array.from({length: 19}, (_, i) => `<i style="--c:${['#ff5a4d', '#ffd23f', '#5ccf52', '#4db4ff'][i % 4]}"></i>`).join('') : '';
   document.querySelectorAll('.snow').forEach(s => s.remove());
-  if (month === 12 && !PHONE) $('scene').insertAdjacentHTML('beforeend', Array.from({length: 16}, () => `<i class="snow" style="left:${rnd(-4, 100)}%;scale:${rnd(.5, 1.2).toFixed(2)};animation-duration:${rnd(9, 20).toFixed(1)}s;animation-delay:-${rnd(0, 20).toFixed(1)}s"></i>`).join(''));
+  if (christmas && !PHONE) $('scene').insertAdjacentHTML('beforeend', Array.from({length: 16}, () => `<i class="snow" style="left:${rnd(-4, 100)}%;scale:${rnd(.5, 1.2).toFixed(2)};animation-duration:${rnd(9, 20).toFixed(1)}s;animation-delay:-${rnd(0, 20).toFixed(1)}s"></i>`).join(''));
   build(); book();
 }
 document.addEventListener('click', e => { if (e.target.closest('nav a,.arr,#log button,#hunt button,.go')) jingle([12], .05, .07); }, true);

@@ -863,10 +863,14 @@ const account = route => new Promise((ok, no) => {
       for (const p of [guest, member, fresh]) await p.context().close();
     }
 
-    // A page left open follows the months. 29 February birthdays move to the 28th.
-    const on = async day => { await page.clock.setSystemTime(day); return page.evaluate(() => { paint(); return [xmas(), eps.some(e => e.month === 12), !!document.querySelector('.snow')]; }); };
-    assert.deepEqual(await on('2026-12-20T17:00:00Z'), [true, true, true], 'Christmas in December');
-    assert.deepEqual(await on('2027-01-01T17:00:00Z'), [false, false, false], 'no Christmas in January');
+    // A page left open follows the months, and PostHog's flag turns Christmas on and off. 29 February birthdays move to the 28th.
+    const on = async day => { await page.clock.setSystemTime(day); return page.evaluate(() => { paint(); return [xmas(), eps.some(e => e.month === 12), !!document.querySelector('.snow'), wearing().Hats === 'santa']; }); };
+    const yes = [true, true, true, true], no = [false, false, false, false];
+    assert.deepEqual(await on('2026-12-20T17:00:00Z'), no, 'no Christmas without the flag, not even in December');
+    await page.evaluate("flags(['christmas'])"); assert.deepEqual(await on('2026-12-20T17:01:00Z'), yes, 'the flag brings Christmas');
+    await page.evaluate('flags([], {}, {errorsLoading: true})'); assert.deepEqual(await on('2026-12-20T17:02:00Z'), yes, 'flags that could not be read change nothing');
+    await page.reload(); await page.waitForFunction('eps.length'); assert.deepEqual(await on('2026-12-20T17:03:00Z'), yes, 'it is there from the start on the next visit');
+    await page.waitForFunction('window.flags'); await page.evaluate('flags([])'); assert.deepEqual(await on('2026-12-28T17:00:00Z'), no, 'and the flag ends it');
     await on('2027-02-28T17:00:00Z');
     assert.equal(await page.evaluate("bdays = [{name: 'Leap', m: 1, d: 29}], today().length"), 1);
 
