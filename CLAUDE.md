@@ -64,7 +64,7 @@ If YouTube's script can't load, the site switches to demo mode and shows "Previe
 | `block` | yes | Part of the day (see "Schedule") |
 | `seconds` | yes | Real length. The schedule depends on it. |
 | `start` | no | Start this many seconds in, and stop after `seconds`. Used to split long compilations. |
-| `month` | no | 1 to 12. Only loaded in that month (12 for Christmas). |
+| `month` | no | 1 to 12. Only loaded in that month, except 12: those are the Christmas ones and follow the flag (see "Christmas"). |
 | `parts` | no | Several short videos played as one episode: a list of `{id, title, seconds}`. The episode's `seconds` is their total. |
 | `parts[].day` | no | 0 (Sunday) to 6. That part only plays on that weekday. Count only one of the seven in the total. |
 | `parts[].start` | no | Works like `start`, for that part only. |
@@ -241,7 +241,7 @@ The look mixes Sprout's 2007 and 2012 sites, leaning toward 2007.
 - **Phones** get the same design, not a simplified one.
 - **The menu on phones** sits at the bottom and has Login and Write (to Bramble) instead of About, which is the last part of the page anyway. It hides while someone types. `--bar` is its height: the forest and `#glade` end above it, so change it if the menu's height changes.
 - **Safari's own bars** take their color from the `background-color` of the menu or the page, never from a gradient. Without one they turn white, so keep the plain color after each gradient there.
-- The page changes with day, dusk and night, and has a Christmas theme.
+- The page changes with day, dusk and night, and has a Christmas theme (see "Christmas").
 - Keep it light on phone battery. Constant animations are turned off on touch screens, and `prefers-reduced-motion` is respected.
 
 ## English and Spanish
@@ -397,6 +397,14 @@ These four also have `device` (`computer`, `tablet` or `phone`). For someone who
 - PostHog's servers still see the address a request comes from. `$ip` is filled with zeros so it isn't saved with the event.
 - YouTube error 150 can mean blocked or rate limited (see "Testing videos"), so one report doesn't prove a video is bad.
 - Ad blockers often block PostHog, so the numbers can be low.
+
+## Christmas
+
+PostHog's feature flag `christmas` turns all of it on and off for everyone: the episodes with `"month": 12`, the snow, lights, tree and colors, the carols and Bramble's Santa hat. The date doesn't matter, except that Bramble only counts the sleeps in December.
+
+- **Turn it on or off:** switch the flag in PostHog. Pages that are already open follow after a reload.
+- Keep the flag on 100% of everyone. If only some people have it, their schedules differ from the others'.
+- Each browser remembers the last answer (`thicket-christmas`), so the page opens with the right schedule and keeps it if PostHog doesn't answer. A browser that always blocks PostHog never gets Christmas.
 
 ## Wrapped
 
