@@ -496,6 +496,7 @@ The site can get a second address, a [Tailscale Service](https://tailscale.com/k
 - **Rocky Mountain Holiday** (John Denver and the Muppets, 1983): two songs from John Denver's official channel, under The Muppets. The whole special is only on disc.
 - **Lilo & Stitch: The Series:** 10 full episodes. All but Richter have a Disney+ ad in the corner.
 - **Star Wars:** The Clone Wars, Rebels and LEGO Star Wars, from the official Star Wars Kids channel, which keeps adding episodes. Nearly all have a small logo and Disney+ line in the corner. Only four full Clone Wars episodes are out, so the other six are clips joined by story. Replace those as full ones arrive.
+- **How It's Made:** half hours cut between the pieces of Science Channel's long compilations. Stop before the "Watch more" card at the end. `NOTES.md` says which are left.
 - **Bluey:** keep each episode to two or three real ones. Split longer compilations.
 - **Bear in the Big Blue House:** only two official full episodes found.
 - **LeapFrog:** wanted as TV shows, not the movies.
