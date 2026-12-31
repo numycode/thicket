@@ -106,7 +106,7 @@ After an episode that has questions in `quizzes.json`, Bramble offers a short qu
 
 - `id` is the episode's YouTube ID, or the first part's for one with `parts`. `episode` is only there for people reading the file. Episodes that share a video can't have a quiz yet.
 - **A new episode of a show that has quizzes needs one too,** or viewers think quizzes are broken. The data check lists the ones without. `NOTES.md` says which can't have one.
-- Three questions each. **The right answer comes first**; the page shuffles them. `es` has the same questions and answers in the same order.
+- Five questions each. **The right answer comes first**; the page shuffles them. `es` has the same questions and answers in the same order.
 - Only write questions from a written plot summary or the spoken words of that exact episode, never from its title or from memory. Ask about the main story, and make sure the wrong answers are clearly wrong.
 - **Handy Manny** asks what Spanish words from that episode mean, not about the plot. Only use a word that is really said in it. In Spanish the question asks for the English word, and the answers stay in English.
 - The page adds the Spanish to `ES`, so the same English words must always have the same Spanish. `test.js` checks this. If it complains, reword one of them.

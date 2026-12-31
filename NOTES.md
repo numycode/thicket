@@ -65,6 +65,7 @@ Background for anyone working on the code: how it got here, why things are the w
 | Wrapped has no page about everyone together | With a few viewers, a total would give away what the others watched. |
 | The quiz comes after a show, not during it | A viewer asked for either (26 December 2026). Nothing may be drawn on a playing video, and stopping the show for questions would feel less like TV. |
 | Only some episodes have a quiz | Every question has to match its episode, and nobody can watch 757 of them. Only episodes with a written summary or a readable transcript were used. |
+| Each quiz has five questions | They had three until a viewer asked for 5 to 10 (28 December 2026). Five is quick, and many episodes don't have ten good questions in their sources. |
 | Handy Manny's quiz is about Spanish words | A viewer asked for the important ones from the episode (26 December 2026), and teaching them is what the show is for. |
 | The sleep timer steps through 5, 10, 15, 30, 45, 60 and 90 minutes, then off | It started at 30, and a viewer asked for shorter times. |
 | The TV switches on from a dark screen | The white line used to open over a card that was already fading in, so the picture showed above and below it. The owner sent a recording of that (27 December 2026). |
@@ -314,9 +315,9 @@ The owner asked for a web app with a manifest, for computers and phones, on 26 D
 
 ## Where the quiz questions came from
 
-All were written on 26 and 27 December 2026 from episode summaries and transcripts, not by watching. A wrong one is possible, so fix or remove any that a viewer reports.
+All were written from episode summaries and transcripts, not by watching: the first three of each on 26 and 27 December 2026, the last two on 31 December. A wrong one is possible, so fix or remove any that a viewer reports.
 
-- **Phineas and Ferb** (31): Wikipedia's season 1 page, plus the fan wiki for a few. Vendpocalypse, Summer Is Starting Right Now and Doofenclaus are from their transcripts. Most uploads hold two stories. The questions are only about the one in the title.
+- **Phineas and Ferb** (31): Wikipedia's season 1 page and the fan wiki, which has no page for Boyfriend From 27,000 B.C. Vendpocalypse, Summer Is Starting Right Now and Doofenclaus are from their transcripts, and so are the last two questions of Mission Marvel and Star Wars. Most uploads hold two stories. The questions are only about the one in the title.
 - **Lilo & Stitch: The Series** (10) and **The Magic School Bus** (10): their fan wikis on Fandom. Topper, Link, Slushy, Amnesio and Swapper only have short summaries there.
 - **LazyTown** (19): the videos' transcripts and the fan wiki. The two Christmas videos are the same episode in two cuts, so they share their questions. Mr X is left out because it is a compilation. The wiki has only a line or two about Prince Stingy, The Blue Knight, Swiped Sweets and Mystery of the Pyramid, so those are from the transcripts alone.
 - **Bill Nye the Science Guy** (4): the transcripts of the pieces. The Sun, The Atmosphere, Pressure, Magnetism, Momentum, Balance, Plants and The Food Web had none, so nothing is asked about them.
