@@ -316,7 +316,7 @@ const ready = (p, more = true) => p.waitForFunction(`window.setup && eps.length 
     const quizList = JSON.parse(fs.readFileSync(path.join(__dirname, 'quizzes.json'))), onList = new Set(['episodes.json', 'removed-shows.json'].flatMap(f => JSON.parse(fs.readFileSync(path.join(__dirname, f))).map(e => e.id || e.parts?.[0].id)));
     for (const { id, episode, en, es } of quizList) {
       assert.ok(onList.has(id), `${episode}: no such episode`);
-      assert.ok(en.length === 3 && es.length === 3 && [...en, ...es].every(q => new Set(q).size === 4), `${episode}: three questions with three answers, in both languages`);
+      assert.ok(en.length === 5 && es.length === 5 && [...en, ...es].every(q => new Set(q).size === 4), `${episode}: five questions with three answers, in both languages`);
     }
     sendQuizzes(); await page.waitForFunction('Object.keys(quizzes).length');
     assert.deepEqual(await page.evaluate(l => l.flatMap(({ en, es }) => en.flat().filter((t, i) => ES[t] !== es.flat()[i])), quizList), [], 'the same words are always translated the same way');
@@ -334,7 +334,7 @@ const ready = (p, more = true) => p.waitForFunction(`window.setup && eps.length 
       assert.equal(await page.textContent('#signbody .yes'), q[1], 'the right answer is shown');
       await page.clock.runFor(2600);
     }
-    assert.equal(await page.textContent('#signbody p'), 'You got 2 of 3!');
+    assert.equal(await page.textContent('#signbody p'), 'You got 4 of 5!');
     await page.clock.runFor(5100);
     assert.equal(await page.evaluate('mode'), 'ads', 'the break follows the score');
     for (const button of ['[data-noquiz]', '[data-quiz]', null]) { // said no, walked away in the middle, or never answered
