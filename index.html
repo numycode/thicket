@@ -1140,13 +1140,15 @@ function live() { // join whatever is on right now
 }
 /* ---- a short quiz after some shows, for whoever wants it. Without an answer, the TV carries on ---- */
 let quizzes = {}, unasked = null, upNext = null; // the show whose quiz nobody has answered yet, and what follows a quiz that came back after the ads were skipped
-const quizOf = ep => quizzes[ep.id || ep.parts?.[0].id]; // a show made of several videos goes by the first one
+const quizES = {}; // the Spanish of the last quiz offered, apart from ES, so each quiz can translate the same words its own way
+const quizOf = ep => { const id = ep.id || ep.parts?.[0].id; return quizzes[`${id}@${ep.start}`] || quizzes[id]; }; // a show made of several videos goes by the first one, and one cut from a long video also by its start
 function quizCard(html, secs) { halt(); card(html); $('card').classList.add('quiz'); after(ended, secs * 1000); }
 function offerQuiz() { // true if there is one, and someone saw enough of the show to answer it
   if (!quizOf(cur.ep) || saw < cur.ep.seconds / 2) return false;
   offer(); return true;
 }
 function offer() {
+  const {en, es} = quizOf(cur.ep); en.flat().forEach((t, i) => quizES[t] = es.flat()[i]);
   unasked = cur; quiet(); fit(); mode = 'quiz'; label();
   quizCard(`${icon(ICONS[cur.ep.show])}<p>Bramble's quiz</p><h2>What do you remember?</h2><button class="skip" data-quiz>Quiz me!</button> <button class="skip" data-noquiz>No, thanks</button>`, 12);
   jingle([0, 4, 2, 5, 4, 7]);
@@ -1157,7 +1159,7 @@ function skipAds() { // an offer that ran out comes back once, before the next s
 }
 function ask(n, score) { // question n, or after the last one, the score
   unasked = null;
-  const l = quizOf(cur.ep);
+  const l = quizOf(cur.ep).en;
   if (n === l.length) return quizCard(`${icon('star')}<p>You got ${score} of ${n}!</p><h2>${score === n ? 'Perfect!' : 'Thanks for playing!'}</h2>`, 5), jingle([0, 4, 7, 12]);
   const [q, ...a] = l[n], mixed = a.map((t, i) => ({t, ok: !i, by: Math.random()})).sort((x, y) => x.by - y.by); // the right answer comes first in the file
   quizCard(`<p role="status">Question ${n + 1} of ${l.length}</p><h2 tabindex="-1">${esc(q)}</h2>${mixed.map(m => `<button class="skip">${esc(m.t)}</button>`).join('')}`, 30);
@@ -1851,7 +1853,7 @@ const SAY_ES = [ // sentences with something in the middle
   [/^(\w+), ready to pick$/, (_, n) => `${es(n)}, ya se puede recoger`], [/^(\w+), thirsty$/, (_, n) => `${es(n)}, tiene sed`], [/^(\w+), growing$/, (_, n) => `${es(n)}, creciendo`], [/^episodes\.json did not load\. .*$/, 'No se cargó episodes.json. Abre esta página desde un servidor web.']];
 function inSpanish(t) {
   const w = t.trim(); if (!w) return t;
-  let out = ES[w]; if (!out) for (const [a, b] of SAY_ES) if (a.test(w)) { out = w.replace(a, b); break; }
+  let out = ES[w] || quizES[w]; if (!out) for (const [a, b] of SAY_ES) if (a.test(w)) { out = w.replace(a, b); break; }
   return out ? t.replace(w, () => out) : t;
 }
 let lang = load('lang', 'en');
@@ -1974,7 +1976,7 @@ const latest = performance.getEntriesByType('navigation')[0]?.type === 'reload' 
   if (r.ok && Date.parse(r.headers.get('last-modified')) > Date.parse(document.lastModified)) { location.reload(); return new Promise(() => {}); }
 }).catch(() => {});
 fresh('quizzes.json').then(r => r.json()).then(l => { // by itself, so a slow answer never holds up the TV
-  for (const {id, en, es} of l) { quizzes[id] = en; en.flat().forEach((t, i) => ES[t] ??= es.flat()[i]); }
+  for (const q of l) quizzes[q.start === undefined ? q.id : `${q.id}@${q.start}`] = q;
 }).catch(() => {}); // no quizzes today
 Promise.all([fresh('episodes.json').then(r => r.json()), fresh('breaks.json').then(r => r.json()).catch(() => []), latest]).then(([list, breaks]) => {
   if (list.some(e => !e.file)) clips = breaks; // your own files only: never contact YouTube
