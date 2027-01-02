@@ -204,6 +204,7 @@ Set in `BLOCKS`. Times are the viewer's local time.
 | `commercials()` / `clip()` | Run a station break |
 | `ended()` | Quiz if there is one, break, then back to the schedule |
 | `offerQuiz()` / `ask()` | Offer the quiz / ask a question or show the score |
+| `skipAds()` | Leave a station break, past a quiz offer that ran out |
 | `retry()` | Load a video once more where it stopped, after YouTube's player crashed |
 | `broken()` / `another()` | Skip a video that won't play |
 | `pause()` / `resume()` | Pause and play |
@@ -227,7 +228,7 @@ Keep these behaviours. Each one was asked for or fixes a real bug:
 - Nothing is drawn on top of a playing video. Bumpers and games appear between videos.
 - The show named before a station break is the one that plays after it.
 - Each press of the Sleep button picks the next time in `NAPS` (5, 10, 15, 30, 45, 60 and 90 minutes), then off. When the time is up, the TV turns off.
-- The quiz never holds up the TV. It is offered for 12 seconds, only to someone who saw at least half of that episode, and each question waits 30 seconds. Then the station break starts. `quizzes.json` loads by itself, so the TV never waits for it.
+- The quiz never holds up the TV. It is offered for 12 seconds, only to someone who saw at least half of that episode, and each question waits 30 seconds. Then the station break starts. If nobody answered the offer, "Skip ads" brings it back once, before the show the break announced. `quizzes.json` loads by itself, so the TV never waits for it.
 - The thumbs vote for the show, show only while an episode is on or paused, and pressing the same one again takes the vote back.
 
 ## Look and feel
