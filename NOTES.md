@@ -4,7 +4,7 @@ Background for anyone working on the code: how it got here, why things are the w
 
 ## Where things stand (2 January 2027)
 
-- 1,714 episodes, 61 shows, about 651 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
+- 1,493 episodes, 57 shows, about 588 hours. 247 more episodes from 14 shows are in `removed-shows.json`.
 - `breaks.json` has about 100 commercials and 9 Sprout clips.
 - The finder's full check, run with a real API key, found no dead videos. It found 12 wrong lengths, which are fixed.
 - The site runs on an always-on server on a private network, and the owner confirmed it works. Before that it ran on a local web server on a Mac.
@@ -65,7 +65,7 @@ Background for anyone working on the code: how it got here, why things are the w
 | Wrapped has no page about everyone together | With a few viewers, a total would give away what the others watched. |
 | The quiz comes after a show, not during it | A viewer asked for either (26 December 2026). Nothing may be drawn on a playing video, and stopping the show for questions would feel less like TV. |
 | "Skip ads" offers a missed quiz again | A viewer wrote that skipping the ads loses the quiz (2 January 2027). The offer comes before the ads and is easy to miss in 12 seconds. Someone who said no or started the quiz isn't asked again. Both times that viewer had skipped ads, the episode had no quiz at all (My Little Pony's Boast Busters and The Magic School Bus's Season 1, episode 3), so more quizzes matter more than this. |
-| Only some episodes have a quiz | Every question has to match its episode, and nobody can watch 1,714 of them. Only episodes with a written summary or a readable transcript were used. |
+| Only some episodes have a quiz | Every question has to match its episode, and nobody can watch 1,493 of them. Only episodes with a written summary or a readable transcript were used. |
 | Each quiz has five questions | They had three until a viewer asked for 5 to 10 (28 December 2026). Five is quick, and many episodes don't have ten good questions in their sources. |
 | Handy Manny's quiz is about Spanish words | A viewer asked for the important ones from the episode (26 December 2026), and teaching them is what the show is for. |
 | The sleep timer steps through 5, 10, 15, 30, 45, 60 and 90 minutes, then off | It started at 30, and a viewer asked for shorter times. |
@@ -291,13 +291,8 @@ The owner asked for a web app with a manifest, for computers and phones, on 26 D
 - **Gone from YouTube** (2 January 2027): Dragon Tales' All That Glitters (`aXsL68-yCMQ`), Mister Rogers' Harvest Season (`DDGKJpuGTrs`) and LEGO Star Wars' Holiday Special (`IOTars5TPIw`). All 1,793 videos, commercials too, were looked up, and only these three were gone.
   - Fly with a New Friend and Neighborhood Arts Festival took the place of the first two. Both went up that same day, on Kidzuko, where the other Dragon Tales episodes come from, and on Mister Rogers' own channel.
   - No official full copy of the Holiday Special was found, only three short clips. Its December place went to Celebrate the Season: 11 LEGO Star Wars shorts from the same channel, joined. Each ends with a logo of about 3 seconds, which stays.
-- **Science shows** (2 January 2027): viewers asked for more science, more Bill Nye and more of The Magic School Bus. Three stills of every new video were looked at, and the ends of 2 to 9 videos per show. None had a "Subscribe" card, so nothing is cut.
-  - **The Magic School Bus:** all 52 episodes are on, from its own channel (`@themagicschoolbusofficial`). The 12 called "Season 1, episode 1" and so on came from one long video. The same stories are now single videos with real titles. Going Batty is set on Halloween and Gets Charged on Valentine's Day, so they have a `month`.
-  - **SciGirls** (2010 on): `@scigirlstv`, from Twin Cities PBS, who make it. All 40 English episodes found there are on. The channel also has Spanish versions of many, which were left out because episodes stay in English.
-  - **Science Max** (2015): `@sciencemax`. A man in a lab coat does big experiments, so it is the closest free thing to Bill Nye. All 39 full episodes are on.
-  - **The Zula Patrol** (2005 to 2008): `@zulapatrol`, now called "Zula STEM". 90 stories of 12 minutes, each uploaded several times; the newest copy is used. Two (`nI1C2TRw-qA`, `o9KJTWo6_fM`) have black bars all around.
-  - **Earth to Luna!** (2014): `@earthtoluna`. 52 stories of 12 to 15 minutes.
-  - **Left out:** Annedroids (39 full episodes, 2014), and Elinor Wonders Why, Nature Cat, Hero Elementary and Weather Hunters on PBS KIDS. They are newer, and nobody asked for them.
+- **The Magic School Bus** (2 January 2027): a viewer asked for more, and all 52 episodes are on now, from its own channel (`@themagicschoolbusofficial`). The 12 called "Season 1, episode 1" and so on came from one long video. The same stories are now single videos with real titles. Going Batty is set on Halloween and Gets Charged on Valentine's Day, so they have a `month`. Three stills of each new video were looked at, and the ends of a few. None had a "Subscribe" card, so nothing is cut.
+- **Science shows that were turned down** (2 January 2027): viewers asked for more science. SciGirls (`@scigirlstv`), Science Max (`@sciencemax`), The Zula Patrol (`@zulapatrol`) and Earth to Luna! (`@earthtoluna`) have full official episodes that can be embedded in the US, but the owner wants no other science shows, only Bill Nye. They never went on the site, so they aren't in `removed-shows.json`.
 - **The bumper that isn't from Sprout** (2 January 2027): a viewer said one is weird, without saying which. All 10 clips come from people who worked on Sprout. "Kaitlin and Chica highlights" (`XeMj0pbupRM`) was taken out of `breaks.json` as the best guess, because it is an actor's reel of scenes, not something Sprout showed. It is still part of two Sprout Mornings episodes. If that wasn't it, look at "Playing Dinosaurs with Sean" (`S84IvpnfcjY`) next.
 - **How It's Made:** the official Science Channel (`@sciencechannel`) has over 100 long videos of it, free in the US. They are compilations, not the TV episodes: each piece of about 5 minutes comes from the show, but from different seasons. 41 half hours were cut from 32 of them (28 December 2026), at the chapter times in their descriptions and between pieces, and pictures from around every cut were looked at.
   - The videos end with a card of 15 or 20 seconds ("Watch more", "Subscribe"). The cuts stop just before it and can be a few seconds off. Four older episodes still showed it and now stop earlier too.
