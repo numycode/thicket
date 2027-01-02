@@ -67,7 +67,7 @@ const ready = (p, more = true) => p.waitForFunction(`window.setup && eps.length 
       return route.abort();
     };
     await page.route('**/*', serve);
-    await page.clock.install({ time: '2026-07-01T15:20:00Z' }); // any moment you like
+    await page.clock.install({ time: '2026-07-01T15:10:00Z' }); // any moment inside a show; new episodes shift the schedule, so move it if this lands on a break
     // The fake clock swallows errors thrown in timers, so report them by hand.
     await page.addInitScript(() => {
       for (const name of ['setTimeout', 'setInterval', 'requestAnimationFrame']) {
