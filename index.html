@@ -953,7 +953,7 @@ function quip() { // before Christmas, Bramble counts the days
   return l[line++ % l.length];
 }
 function air(ep, from, ctx) { // Bramble first, then the show
-  quiet(); if (cur?.ep.show !== ep.show) watched = 0; if (cur?.ep !== ep) saw = 0;
+  quiet(); unasked = upNext = null; if (cur?.ep.show !== ep.show) watched = 0; if (cur?.ep !== ep) saw = 0;
   cur = {...ctx, ep}; at = from; mode = 'bumper'; paint(); label();
   const joining = from > 0;
   const kids = joining ? [] : today();
@@ -1136,24 +1136,31 @@ setInterval(() => { // once a second: stop at the end of a part, and count time 
   saw += gap; if ((watched += gap) >= 180) award(ep.show);
 }, 1000);
 function live() { // join whatever is on right now
-  pausedByHand = 0;
+  pausedByHand = 0; unasked = null;
   const [o, next] = upcoming(new Date(), 2), secs = o.ep.seconds || GUESS;
   if (clips.length && o.offset > secs - 60) return commercials(next.ep, {block: next.b, live: true});
   // just started: show it from the top
   air(o.ep, o.offset < 60 ? 0 : Math.min(o.offset, secs - 51), {block: o.b, live: true});
 }
 /* ---- a short quiz after some shows, for whoever wants it. Without an answer, the TV carries on ---- */
-let quizzes = {};
+let quizzes = {}, unasked = null, upNext = null; // the show whose quiz nobody has answered yet, and what follows a quiz that came back after the ads were skipped
 const quizOf = ep => quizzes[ep.id || ep.parts?.[0].id]; // a show made of several videos goes by the first one
 function quizCard(html, secs) { halt(); card(html); $('card').classList.add('quiz'); after(ended, secs * 1000); }
 function offerQuiz() { // true if there is one, and someone saw enough of the show to answer it
   if (!quizOf(cur.ep) || saw < cur.ep.seconds / 2) return false;
-  quiet(); fit(); mode = 'quiz'; label();
+  offer(); return true;
+}
+function offer() {
+  unasked = cur; quiet(); fit(); mode = 'quiz'; label();
   quizCard(`${icon(ICONS[cur.ep.show])}<p>Bramble's quiz</p><h2>What do you remember?</h2><button class="skip" data-quiz>Quiz me!</button> <button class="skip" data-noquiz>No, thanks</button>`, 12);
   jingle([0, 4, 2, 5, 4, 7]);
-  return true;
+}
+function skipAds() { // an offer that ran out comes back once, before the next show
+  if (!unasked) return afterAds();
+  upNext = cur; cur = unasked; offer();
 }
 function ask(n, score) { // question n, or after the last one, the score
+  unasked = null;
   const l = quizOf(cur.ep);
   if (n === l.length) return quizCard(`${icon('star')}<p>You got ${score} of ${n}!</p><h2>${score === n ? 'Perfect!' : 'Thanks for playing!'}</h2>`, 5), jingle([0, 4, 7, 12]);
   const [q, ...a] = l[n], mixed = a.map((t, i) => ({t, ok: !i, by: Math.random()})).sort((x, y) => x.by - y.by); // the right answer comes first in the file
@@ -1170,6 +1177,7 @@ function ask(n, score) { // question n, or after the last one, the score
 }
 function ended() { // a quiz or a break, then back to the schedule, also after a show that was picked by hand
   if (mode === 'show' ? offerQuiz() : mode !== 'quiz') return;
+  if (upNext) { cur = upNext; return afterAds(); }
   const l = upcoming(new Date(), 3), seen = l.findIndex((o, i) => i < 2 && o.ep === cur.ep) + 1; // this TV can be a little ahead
   const o = l[seen || +(l[1].startAt - Date.now() < 410e3)]; // with under 7 minutes until the next one starts, a show is over before the ads are
   commercials(o.ep, {block: o.b, live: true});
@@ -1236,7 +1244,7 @@ document.addEventListener('keydown', e => { // space pauses, unless a control ha
   if (e.key === ' ' && (e.target === document.body || e.target === $('watch')) && !$('play').disabled) { e.preventDefault(); $('play').click(); }
 });
 $('live').onclick = () => live();
-$('skipads').onclick = afterAds;
+$('skipads').onclick = skipAds;
 $('play').onclick = () => mode === 'break' ? resume() : pause(true);
 $('vol').value = PHONE ? 100 : load('vol', 70); // phones use their own volume buttons
 $('vol').onchange = e => save('vol', +e.target.value);
@@ -1255,7 +1263,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-resume]')) return resume();
   if (e.target.closest('[data-skip]')) { halt(); return roll(); }
   if (e.target.closest('[data-quiz]')) return ask(0, 0);
-  if (e.target.closest('[data-noquiz]')) return ended();
+  if (e.target.closest('[data-noquiz]')) { unasked = null; return ended(); }
   if (e.target.closest('[data-login]')) return $('login').scrollIntoView();
   pausedByHand = e.target.closest('[data-show],[data-block]') ? 0 : pausedByHand;
   const show = e.target.closest('[data-show]')?.dataset.show, id = e.target.closest('[data-block]')?.dataset.block;

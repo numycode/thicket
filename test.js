@@ -342,6 +342,23 @@ const ready = (p, more = true) => p.waitForFunction(`window.setup && eps.length 
       await page.clock.runFor(button === '[data-noquiz]' ? 0 : button ? 30100 : 12100);
       assert.equal(await page.evaluate('mode'), 'ads', `the TV carries on after ${button}`);
     }
+    // Skipping the ads brings back an offer nobody answered, once. After it comes the show the break announced.
+    for (const button of ['[data-noquiz]', '[data-quiz]', null]) {
+      await endShow(.6); await page.clock.runFor(12100);
+      const next = await page.evaluate('cur.ep.title'); await page.click('#skipads');
+      assert.ok(await page.isVisible('[data-quiz]'), 'the quiz is offered again');
+      if (button) await page.click(button);
+      if (button === '[data-quiz]') assert.equal(await page.textContent('#signbody h2'), quizList[0].en[0][0], 'the quiz is about the show that was on');
+      await page.clock.runFor(button === '[data-noquiz]' ? 0 : button ? 30100 : 12100);
+      assert.deepEqual(await page.evaluate('[mode, cur.ep.title]'), ['bumper', next], `the announced show follows after ${button}`);
+    }
+    await endShow(.6); await page.click('[data-noquiz]'); await page.click('#skipads');
+    assert.equal(await page.evaluate('mode'), 'bumper', 'no second offer after a no');
+    await endShow(.6); await page.clock.runFor(12100); await page.click('#off');
+    assert.equal(await page.evaluate(() => { turnOn(); commercials(eps[0], {}); skipAds(); return mode; }), 'bumper', 'an old offer does not come back after the TV was off');
+    await endShow(.6); await page.clock.runFor(12100); await page.click('#skipads');
+    await page.evaluate(() => { air(eps[0], 0, { show: eps[0].show }); mode = 'show'; ended(); });
+    assert.equal(await page.evaluate('mode'), 'ads', 'a show picked during the second offer ends with its own break');
 
     // The clip between two ads can't be paused, and an ad before your own video can.
     await page.evaluate(() => commercials({ ...eps[0], file: 'videos/x.mp4' }, { block: BLOCKS[1], live: true }));
