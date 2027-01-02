@@ -323,7 +323,7 @@ const ready = (p, more = true) => p.waitForFunction(`window.setup && eps.length 
     sendQuizzes(); await page.waitForFunction('Object.keys(quizzes).length');
     assert.deepEqual(await page.evaluate(l => l.flatMap(({ en, es }) => en.flat().filter((t, i) => (t in ES && ES[t] !== es.flat()[i]) || es.flat()[en.flat().indexOf(t)] !== es.flat()[i])), quizList), [], 'the same words are translated the same way in one quiz and on the page');
     // Each part of a long video has its own quiz, in its own Spanish.
-    const later = quizList.filter(q => q.start !== undefined).find((q, i, l) => i && l[i - 1].id === q.id);
+    const later = quizList.find(q => q.start && quizEps.filter(e => e.id === q.id).length > 1);
     assert.deepEqual(await page.evaluate(({ id, start }) => { const e = all.find(e => e.id === id && e.start === start); cur = { ep: e }; offer(); ask(0, 0); const said = inSpanish(quizOf(e).en[0][0]); return [quizOf(e).en[0][0], said]; }, later), [later.en[0][0], later.es[0][0]], 'the quiz of a later part of a long video');
     // The quiz comes only after enough of the show, counts right answers, and goes on to the break by itself.
     const endShow = share => page.evaluate(([id, share]) => { const e = all.find(e => e.id === id); air(e, 0, { show: e.show }); mode = 'show'; saw = e.seconds * share; ended(); return mode; }, [quizList[0].id, share]);
