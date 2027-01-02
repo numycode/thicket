@@ -312,14 +312,19 @@ const ready = (p, more = true) => p.waitForFunction(`window.setup && eps.length 
     const [over, said] = await page.evaluate(() => { const o = onAt(new Date()).ep; air(eps.find(e => e.show !== o.show), 0, {}); mode = 'show'; ended(); return [o, cur.ep].map(e => `${e.show}: ${e.title}`); });
     assert.notEqual(said, over, 'a show that is nearly over is not announced');
 
-    // Every quiz belongs to an episode, has its questions in both languages, and never says anything the page already says another way.
-    const quizList = JSON.parse(fs.readFileSync(path.join(__dirname, 'quizzes.json'))), onList = new Set(['episodes.json', 'removed-shows.json'].flatMap(f => JSON.parse(fs.readFileSync(path.join(__dirname, f))).map(e => e.id || e.parts?.[0].id)));
-    for (const { id, episode, en, es } of quizList) {
-      assert.ok(onList.has(id), `${episode}: no such episode`);
+    // Every quiz belongs to one episode (with "start" if several share its video), has its questions in both languages, and never says anything the page already says another way.
+    const quizList = JSON.parse(fs.readFileSync(path.join(__dirname, 'quizzes.json'))), keyOf = (id, start) => `${id}@${start}`;
+    const quizEps = ['episodes.json', 'removed-shows.json'].flatMap(f => JSON.parse(fs.readFileSync(path.join(__dirname, f)))).map(e => ({ id: e.id || e.parts?.[0].id, start: e.start }));
+    assert.equal(new Set(quizList.map(q => keyOf(q.id, q.start))).size, quizList.length, 'one quiz per episode');
+    for (const { id, start, episode, en, es } of quizList) {
+      assert.equal(quizEps.filter(e => e.id === id && (start === undefined || e.start === start)).length, 1, `${episode}: not exactly one such episode`);
       assert.ok(en.length === 5 && es.length === 5 && [...en, ...es].every(q => new Set(q).size === 4), `${episode}: five questions with three answers, in both languages`);
     }
     sendQuizzes(); await page.waitForFunction('Object.keys(quizzes).length');
-    assert.deepEqual(await page.evaluate(l => l.flatMap(({ en, es }) => en.flat().filter((t, i) => ES[t] !== es.flat()[i])), quizList), [], 'the same words are always translated the same way');
+    assert.deepEqual(await page.evaluate(l => l.flatMap(({ en, es }) => en.flat().filter((t, i) => (t in ES && ES[t] !== es.flat()[i]) || es.flat()[en.flat().indexOf(t)] !== es.flat()[i])), quizList), [], 'the same words are translated the same way in one quiz and on the page');
+    // Each part of a long video has its own quiz, in its own Spanish.
+    const later = quizList.filter(q => q.start !== undefined).find((q, i, l) => i && l[i - 1].id === q.id);
+    assert.deepEqual(await page.evaluate(({ id, start }) => { const e = all.find(e => e.id === id && e.start === start); cur = { ep: e }; offer(); ask(0, 0); const said = inSpanish(quizOf(e).en[0][0]); return [quizOf(e).en[0][0], said]; }, later), [later.en[0][0], later.es[0][0]], 'the quiz of a later part of a long video');
     // The quiz comes only after enough of the show, counts right answers, and goes on to the break by itself.
     const endShow = share => page.evaluate(([id, share]) => { const e = all.find(e => e.id === id); air(e, 0, { show: e.show }); mode = 'show'; saw = e.seconds * share; ended(); return mode; }, [quizList[0].id, share]);
     assert.equal(await endShow(.4), 'ads', 'no quiz for someone who missed most of the show');
@@ -539,7 +544,7 @@ const ready = (p, more = true) => p.waitForFunction(`window.setup && eps.length 
     await one.keyboard.press('Escape'); await one.waitForFunction("mode === 'show'"); // the TV carries on
     await one.click('#unwrap'); assert.equal(await one.evaluate('mode'), 'break');
     await one.click('#wclose'); await one.waitForFunction("mode === 'show'");
-    await one.evaluate("quizzes = {[cur.ep.id || cur.ep.parts[0].id]: [['Q', 'A', 'B', 'C']]}; saw = 1e4; ended()"); assert.equal(await one.evaluate('mode'), 'quiz');
+    await one.evaluate("quizzes = {[cur.ep.id || cur.ep.parts[0].id]: {en: [['Q', 'A', 'B', 'C']], es: [['Q', 'A', 'B', 'C']]}}; saw = 1e4; ended()"); assert.equal(await one.evaluate('mode'), 'quiz');
     await one.click('#unwrap'); await one.click('#wclose'); await one.waitForFunction("mode === 'ads'"); // the break comes after a quiz that was left
     await one.evaluate('turnOff()'); await one.evaluate('flags([])'); assert.equal(await bar(), false, 'hidden again when the flag is off');
     // The owner's inbox, once the server lists this login. Notes are strangers' words, so markup in them must stay text.

@@ -65,7 +65,8 @@ Background for anyone working on the code: how it got here, why things are the w
 | Wrapped has no page about everyone together | With a few viewers, a total would give away what the others watched. |
 | The quiz comes after a show, not during it | A viewer asked for either (26 December 2026). Nothing may be drawn on a playing video, and stopping the show for questions would feel less like TV. |
 | "Skip ads" offers a missed quiz again | A viewer wrote that skipping the ads loses the quiz (2 January 2027). The offer comes before the ads and is easy to miss in 12 seconds. Someone who said no or started the quiz isn't asked again. Both times that viewer had skipped ads, the episode had no quiz at all (My Little Pony's Boast Busters and The Magic School Bus's Season 1, episode 3), so more quizzes matter more than this. |
-| Only some episodes have a quiz | Every question has to match its episode, and nobody can watch 757 of them. Only episodes with a written summary or a readable transcript were used. |
+| Only some episodes have a quiz | Every question has to match its episode, and nobody can watch them all. Only episodes with a written summary or a readable transcript were used. 281 more were written on 2 January 2027, because the owner asked for a ton more, mostly for the most watched shows: 375 of 1,463 episodes have one now. |
+| Each quiz brings its own Spanish (`quizES`) | The words of all quizzes used to go into `ES` together, so "Yellow" or "Grandma" needed the same Spanish in every show. With hundreds of quizzes that forced odd wording. |
 | Each quiz has five questions | They had three until a viewer asked for 5 to 10 (28 December 2026). Five is quick, and many episodes don't have ten good questions in their sources. |
 | Handy Manny's quiz is about Spanish words | A viewer asked for the important ones from the episode (26 December 2026), and teaching them is what the show is for. |
 | The sleep timer steps through 5, 10, 15, 30, 45, 60 and 90 minutes, then off | It started at 30, and a viewer asked for shorter times. |
@@ -316,7 +317,7 @@ The owner asked for a web app with a manifest, for computers and phones, on 26 D
 
 ## Where the quiz questions came from
 
-All were written from episode summaries and transcripts, not by watching: the first three of each on 26 and 27 December 2026, the last two on 31 December. A wrong one is possible, so fix or remove any that a viewer reports.
+All were written from episode summaries and transcripts, not by watching: the first three of each on 26 and 27 December 2026, the last two on 31 December. The 281 from 2 January 2027 were written with all five at once. A wrong one is possible, so fix or remove any that a viewer reports.
 
 - **Phineas and Ferb** (31): Wikipedia's season 1 page and the fan wiki, which has no page for Boyfriend From 27,000 B.C. Vendpocalypse, Summer Is Starting Right Now and Doofenclaus are from their transcripts, and so are the last two questions of Mission Marvel and Star Wars. Most uploads hold two stories. The questions are only about the one in the title.
 - **Lilo & Stitch: The Series** (10) and **The Magic School Bus** (10): their fan wikis on Fandom. Topper, Link, Slushy, Amnesio and Swapper only have short summaries there.
@@ -326,7 +327,13 @@ All were written from episode summaries and transcripts, not by watching: the fi
 - **Sid the Science Kid** (15): the videos' transcripts, plus PBS's own transcript for Special Dad Day and transcripts on Forever Dreaming for Clean Air and Rock and Roll Easter, which were compared with PBS's or Henson's summaries.
 - **A viewer wrote that no quizzes show** (27 December 2026), right after LazyTown's Prince Stingy. It was one of 14 LazyTown and Sid episodes added after those shows got their quizzes, so it had no questions. All 14 have them now, and so do the last five of Phineas and Ferb.
 - **Not possible yet:** compilations (Mr X and four of Handy Manny's) and "Season 1, episode 4" style titles, because it isn't certain which story is in them. The same goes for numbered parts, unless a transcript shows what is in that part.
-- **Good next ones:** Liberty's Kids, The Backyardigans and VeggieTales, which have one story per video. Their summaries weren't checked.
+- **From 2 January 2027:**
+  - Episode lists and season pages on Wikipedia: My Little Pony, Octonauts, Franklin, Liberty's Kids, The Backyardigans, VeggieTales, The Berenstain Bears, The New Adventures of Winnie the Pooh, Dragon Tales and Star Wars Rebels. Wikipedia has only a sentence or two per Clone Wars episode, so those four quizzes are simple.
+  - The Magic School Bus: the 12 episodes in the long season 1 video, from its transcript.
+  - Everything else: the videos' own transcripts and descriptions.
+- **Can't have one:** Pingu (nobody speaks real words). Sprout Mornings and Kratts' Creatures, because several of their episodes start with the same video.
+- **No transcript could be read** for The Big Comfy Couch and Yo Gabba Gabba! (five and three videos tried), nor for Ned's Bicycle.
+- **Good next ones:** the other 167 episodes of My Little Pony. Wikipedia has about 100 words on each.
 
 ## Where the commercials came from
 
